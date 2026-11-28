@@ -53,6 +53,58 @@ test('children birthday needs an explicit authored activity; generic celebration
  assert.equal(check('experience.activity','children_birthday','experience.activity','private Feier',options).ranked.length,0);
 });
 
+test('generic model children_party finds documented birthdays without turning every party into a birthday',()=>{
+ const options={kind:'PRIVATE_CELEBRATION',activity:'children_party'};
+ assert.equal(check('experience.activity','children_party','experience.activity','Kindergeburtstag feiern',options).ranked.length,1);
+ assert.equal(check('experience.activity','kids_party','experience.activity','Kindergeburtstag feiern',options).ranked.length,1);
+ assert.equal(check('experience.activity','children_party','experience.activity','private Feier',options).ranked.length,0);
+ assert.equal(check('experience.activity','children_birthday','experience.activity','Kinderparty feiern',{...options,activity:'children_birthday'}).ranked.length,0);
+});
+
+test('language breadth preserves hard, preferred, excluded and offer-local evidence',()=>{
+ const a=area('inside',[prop('location.setting','drinnen')]);
+ const cafeArea=area('cafe-area',[]);
+ const p=profile([offer('celebration','PRIVATE_CELEBRATION',['inside'],[prop('experience.activity','Kindergeburtstag feiern')],[]),
+  offer('course','COURSE',['cafe-area'],[prop('participation.group_access','Einzelanmeldung möglich')],[])],[a,cafeArea],'RESTAURANT');
+ const catalog=[binding(704,p)];
+ const party=fact('activity','experience.activity','kids_party');
+ assert.equal(search(request([party,fact('inside','offer.area','indoors')]),catalog).ranked.length,1);
+ assert.equal(search(request([party,fact('outside','offer.area','outdoors')]),catalog).ranked.length,0);
+ assert.equal(search(request([party,fact('outside','offer.area','outdoors','PREFERRED')]),catalog).ranked.length,1);
+ assert.equal(search(request([party,fact('inside','offer.area','indoors','EXCLUDED')]),catalog).ranked.length,0);
+ const unrelated=search(request([party,fact('signup','participation.group_access','individual signup')]),catalog);
+ assert.equal(unrelated.ranked.length,0,'celebration cannot borrow registration rules on a different offer');
+});
+
+test('catalogue synonyms bridge both languages for sport, registration and accessibility',()=>{
+ const options={kind:'BOWLING',activity:'go bowling'};
+ assert.equal(check('participation.expertise','beginner friendly','sport.level','Anfänger',options).ranked.length,1);
+ assert.equal(check('participation.group_access','individual signup','participation.group_access','Einzelanmeldung möglich',options).ranked.length,1);
+ assert.equal(check('participation.subscription','no subscription required','participation.subscription','Ohne Mitgliedschaft oder Abo',options).ranked.length,1);
+ assert.equal(check('offer.facility','changing_facility','amenity.changing_table',true,{areaScoped:true}).ranked.length,1);
+});
+
+test('a generic children party does not invent the birthday prerequisite of a birthday-only package',()=>{
+ const o=offer('birthday','PRIVATE_CELEBRATION',['inside'],[prop('experience.activity','Kindergeburtstag feiern')],[]);
+ o.name='Kindergeburtstag mit dekoriertem Tisch';
+ const catalog=[binding(706,profile([o],[area()],'RESTAURANT'))];
+ const activity=fact('activity','experience.activity','children_party');
+ const broad=search(request([activity]),catalog);
+ assert.equal(broad.ranked.length,0);
+ assert.ok(broad.unresolved[0].facts.some(f=>f.reason==='OFFER_OCCASION_CONTEXT_NOT_PROVEN'));
+ const explicit=search(request([activity,fact('occasion','experience.occasion','children_birthday_party','CONTEXT')]),catalog);
+ assert.equal(explicit.ranked.length,1);
+ const excluded=search(request([activity,fact('occasion','experience.occasion','children_birthday_party','EXCLUDED')]),catalog);
+ assert.equal(excluded.ranked.length,0);
+});
+
+test('registration language never downgrades a real booking duty to walk-in access',()=>{
+ assert.equal(check('participation.booking','no booking required','participation.booking','Nicht erforderlich').ranked.length,1);
+ assert.equal(check('participation.booking','no booking required','participation.booking','Erforderlich').ranked.length,0);
+ assert.equal(check('participation.booking','no booking required','participation.booking','Empfohlen').ranked.length,1,'a recommendation is not a mandatory booking');
+ assert.equal(check('participation.booking','no booking required','participation.booking','Erforderlich',{modality:'PREFERRED'}).ranked.length,1);
+});
+
 test('no music is evidence for an excluded background music, quiet alone is not',()=>{
  const options={modality:'EXCLUDED',areaScoped:true};
  assert.equal(check('atmosphere.music','background_music','atmosphere.music','keine Musik',options).ranked.length,1);

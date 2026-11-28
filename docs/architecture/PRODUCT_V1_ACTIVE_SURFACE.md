@@ -313,3 +313,50 @@ This is a PRODUCT_RELEASE change in Decision core and its existing regression
 tests. It changes no client contract, database schema, grants, consent or
 learning policy. Publication still requires the exact-Main certified Product
 artifact and manual Production release; source code alone is not live evidence.
+
+## Shared Bibliothekar vocabulary, revision 29
+
+The existing World language resolver consumes the reviewed, data-only
+`experience-language-aliases.ts` catalogue for both typed model values and
+authored Spot values. Matching revision 69 binds its bytes, directed activity
+relations and family/source rules into the existing language hash. No model
+training, additional model call, provider change, database migration, or Spot
+content mutation is part of this implementation. It is a PRODUCT_RELEASE
+candidate; source completion is not evidence of publication.
+
+The catalogue declares 648 spellings in 137 meaning groups (646 distinct
+normalized spellings; 617 previously unrecognized spellings compared with
+revision 28). These are catalogue counts, not a language accuracy estimate or
+complete coverage of the historical training datasets. German everyday terms,
+selected Swiss terms and English handoff terms include activities, meals,
+facilities, access, registration and membership. Existing venue/offer catalogues
+and typed World values remain the canonical source. Unknown terms remain
+unknown; there is no substring, edit-distance or raw-wish parser. Compound
+duties, alternatives, ages and numeric limits still belong in the typed plan.
+
+Synonyms denote the same meaning. Directed support is a separate relation:
+`children_birthday` supports `children_party`, while the inverse is false.
+Neither an adult birthday nor a generic private celebration proves a children's
+party. Canonical model/World values and authoring labels resolve together;
+booking aliases use the same resolver without conflating recommended booking
+with required or spontaneous access. No fact modality, scope, condition,
+permission, source authority or existing hard eligibility rule is weakened.
+
+The observed NukNuk output `children_party` now denotes a generic children's
+party, not an invented birthday. A birthday-only package still needs explicit
+typed birthday context. If the model emits only generic children's-party facts,
+the catalogue cannot recover the lost specificity from the original sentence.
+That request remains unresolved at the existing occasion prerequisite. With
+typed context such as `children_birthday_party` or `Kindergeburtstag`, the
+language layer accepts the corresponding offer without requiring a particular
+internal spelling. Preserve this limitation when reporting a replay result.
+
+Adding vocabulary requires an existing meaning target, a source of the usage,
+positive phrase-to-authored-value examples and negative neighbouring meanings.
+New meanings require explicit directed relations and eligibility checks.
+Unknown targets and ambiguous aliases fail at module initialization. Catalogue
+data is frozen and release-hashed; regression coverage includes required,
+preferred and excluded conditions, unrelated offers, explicit birthday
+prerequisites, access distinctions and unrecognized compound/negated phrases.
+The existing World, Decision and Product gates own this validation; no new gate
+or historical recertification is introduced.
