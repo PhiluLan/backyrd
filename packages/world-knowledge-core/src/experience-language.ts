@@ -1,4 +1,6 @@
 import { SPOT_TYPE_CATALOG, OFFER_CATALOG, AREA_CATALOG } from "./spot-catalog.js";
+import { EXPERIENCE_LANGUAGE_ALIASES } from "./experience-language-aliases.js";
+export { EXPERIENCE_LANGUAGE_ALIASES, type ExperienceLanguageAlias } from "./experience-language-aliases.js";
 /** Finite product concepts, not a German-language parser. Exact labels only;
  * whole prose, substring similarity and model confidence are never truth. */
 export const librarianTerm = (text: string): string => text.normalize("NFKC").trim().toLocaleLowerCase("de-CH").replace(/\s+/gu, " ");
@@ -12,7 +14,13 @@ const bookingLabels: Readonly<Record<ExperienceBookingMode, readonly string[]>> 
     CONDITIONAL: ["CONDITIONAL", "Bedingt", "bedingt erforderlich", "conditional"],
 };
 const bookingByLabel = new Map(Object.entries(bookingLabels).flatMap(([mode, labels]) => labels.map(label => [librarianTerm(label), mode as ExperienceBookingMode] as const)));
-export const experienceBookingMode = (value: unknown): ExperienceBookingMode | null => typeof value === "string" ? bookingByLabel.get(librarianTerm(value)) ?? null : null;
+export const experienceBookingMode = (value: unknown): ExperienceBookingMode | null => {
+    if (typeof value !== "string") return null;
+    const direct = bookingByLabel.get(librarianTerm(value));
+    if (direct) return direct;
+    const concept = librarianConcept(value);
+    return concept === "spontaneous" ? "NOT_REQUIRED" : concept === "booking_required" ? "REQUIRED" : null;
+};
 export type LibrarianConcept = {
     readonly id: string;
     readonly labels: readonly string[];
@@ -24,6 +32,7 @@ const concepts: readonly LibrarianConcept[] = [
     { id: "play", labels: ["playing"] },
     { id: "birthday_party", labels: ["Geburtstagsfeier", "Geburtstagsfest", "Geburtstag feiern"] },
     { id: "children_birthday", labels: ["Kindergeburtstag", "Kindergeburtstag feiern", "Kindergeburtstagsfeier"] },
+    { id: "children_party", labels: ["Kinderparty feiern"] },
     { id: "individual_registration", labels: ["Einzelanmeldung möglich", "Einzelanmeldung"] },
     { id: "group_registration_only", labels: ["Nur Gruppenanmeldung"] },
     { id: "no_membership_required", labels: ["Ohne Mitgliedschaft oder Abo", "Ohne Mitgliedschaft", "Kein Abo erforderlich"] },
@@ -163,6 +172,8 @@ export const sameLibrarianText = (a: string, b: string): boolean => librarianTer
 /** Directed product knowledge: an offered visit can support an activity.
  * This is not synonym equivalence and never infers venue identity backwards. */
 export const EXPERIENCE_ACTIVITY_RELATIONS = Object.freeze([
+    Object.freeze({ offered: "children_birthday", requested: "children_party" }),
+    Object.freeze({ offered: "children_party", requested: "party" }),
     Object.freeze({ offered: "children_birthday", requested: "birthday_party" }),
     Object.freeze({ offered: "children_birthday", requested: "party" }),
     Object.freeze({ offered: "birthday_party", requested: "party" }),
@@ -179,6 +190,9 @@ export const EXPERIENCE_ACTIVITY_RELATIONS = Object.freeze([
     Object.freeze({ offered: "boat_cruise", requested: "excursion_ride" }),
     Object.freeze({ offered: "ferry_crossing", requested: "excursion_ride" }),
     Object.freeze({ offered: "children_course", requested: "children_activity" }),
+    Object.freeze({ offered: "children_course", requested: "course" }),
+    Object.freeze({ offered: "ceramics_course", requested: "course" }),
+    Object.freeze({ offered: "cooking_course", requested: "course" }),
     Object.freeze({ offered: "movement_play", requested: "children_activity" }),
     Object.freeze({ offered: "bouldering", requested: "climbing" }),
     Object.freeze({ offered: "bouldering", requested: "movement" }),
@@ -187,7 +201,7 @@ export const EXPERIENCE_ACTIVITY_RELATIONS = Object.freeze([
 ]);
 export const experienceActivitySupports = (offered: string, requested: string): boolean => offered === requested
     || EXPERIENCE_ACTIVITY_RELATIONS.some(relation => relation.offered === offered && relation.requested === requested);
-export const EXPERIENCE_LANGUAGE_VERSION = "backyrd.world-knowledge.experience-language@28" as const;
+export const EXPERIENCE_LANGUAGE_VERSION = "backyrd.world-knowledge.experience-language@29" as const;
 export const EXPERIENCE_LANGUAGE_CONCEPTS = concepts;
 const legacyOfferConcepts: Readonly<Record<string, readonly string[]>> = {
     ...Object.fromEntries(OFFER_CATALOG.map(o=>[o.kind,[o.concept]])),
@@ -225,7 +239,26 @@ for (const [token, label] of Object.entries(WORLD_VALUE_LABELS)) {
         throw new Error("experience_language_token_collision");
     byTerm.set(tokenTerm, id);
     byTerm.set(labelTerm, id);
+    byTerm.set(librarianTerm(id), id);
 }
+// Register reviewed synonyms only after both canonical catalogues are known.
+// No fuzzy similarity, substring matching, source-text rereading or silent
+// overriding of an existing meaning. Ambiguous catalogue edits fail at load.
+const knownConcepts = new Set(byTerm.values());
+const aliasErrors: string[] = [];
+for (const entry of EXPERIENCE_LANGUAGE_ALIASES) {
+    if (!knownConcepts.has(entry.concept)) {
+        aliasErrors.push(`unknown:${entry.concept}`);
+        continue;
+    }
+    for (const label of entry.labels) {
+        const term = librarianTerm(label);
+        if (!term || (byTerm.has(term) && byTerm.get(term) !== entry.concept))
+            aliasErrors.push(`collision:${term}`);
+        else byTerm.set(term, entry.concept);
+    }
+}
+if (aliasErrors.length) throw new Error(`experience_language_alias_invalid:${aliasErrors.join(",")}`);
 for (const c of concepts) {
     Object.freeze(c.labels);
     Object.freeze(c);
@@ -235,4 +268,4 @@ for (const values of Object.values(WORLD_OFFER_CONCEPTS))
     Object.freeze(values);
 Object.freeze(WORLD_VALUE_LABELS);
 Object.freeze(WORLD_OFFER_CONCEPTS);
-export const EXPERIENCE_LANGUAGE_DATA = Object.freeze({ version: EXPERIENCE_LANGUAGE_VERSION, catalogue: {places:SPOT_TYPE_CATALOG,offers:OFFER_CATALOG,areas:AREA_CATALOG}, concepts, bookingModes: bookingLabels, worldValueLabels: WORLD_VALUE_LABELS, worldOfferConcepts: WORLD_OFFER_CONCEPTS, activityRelations: EXPERIENCE_ACTIVITY_RELATIONS, offeringConcepts:OFFER_CONCEPTS, areaConcepts:AREA_CONCEPTS, booleanConcepts:BOOLEAN_CONCEPTS });
+export const EXPERIENCE_LANGUAGE_DATA = Object.freeze({ version: EXPERIENCE_LANGUAGE_VERSION, catalogue: {places:SPOT_TYPE_CATALOG,offers:OFFER_CATALOG,areas:AREA_CATALOG}, concepts, aliases: EXPERIENCE_LANGUAGE_ALIASES, bookingModes: bookingLabels, worldValueLabels: WORLD_VALUE_LABELS, worldOfferConcepts: WORLD_OFFER_CONCEPTS, activityRelations: EXPERIENCE_ACTIVITY_RELATIONS, offeringConcepts:OFFER_CONCEPTS, areaConcepts:AREA_CONCEPTS, booleanConcepts:BOOLEAN_CONCEPTS });
