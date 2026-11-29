@@ -44,7 +44,8 @@ export const LIBRARIAN_FACILITY_REQUEST_FAMILIES = Object.freeze(["offer.kind", 
 export function librarianFacilityConcept(fact: LibrarianFact): string | null {
     if (fact.value.kind !== "TEXT" || !LIBRARIAN_FACILITY_REQUEST_FAMILIES.includes(fact.key)) return null;
     const concept = librarianConcept(fact.value.text);
-    return concept && (Object.values(BOOLEAN_CONCEPTS).includes(concept) || concept === "wifi") ? concept : null;
+    return concept && (Object.values(BOOLEAN_CONCEPTS).includes(concept)
+        || ["wifi", "spa", "slot_machines"].includes(concept)) ? concept : null;
 }
 /** A meal/snack extent may be expressed as the consumption activity or its
  * catering field. Only these exact concepts share this evidence source. */
