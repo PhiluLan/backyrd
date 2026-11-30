@@ -45,6 +45,7 @@ export function NuknukRive({ height, active, reduceMotion }: NuknukRiveProps) {
     property.value = reduceMotion;
     if (active) rive.play(NUKNUK_CONTROLLER); else rive.pause();
   }, [active, reduceMotion]);
+  useEffect(() => { runtime.current?.resizeDrawingSurfaceToCanvas(); }, [height]);
   if (failed) return <NuknukStill height={height} />;
   return createElement("canvas", { ref: canvas, "aria-hidden": true, "data-testid": "nuknuk-rive-canvas", "data-ready": ready,
     width: height * .8 * 2, height: height * 2,

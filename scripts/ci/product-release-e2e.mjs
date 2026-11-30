@@ -358,7 +358,33 @@ try {
     const stillThinking = await thinkingCanvas.screenshot();
     await page.waitForTimeout(1_000);
     assert.deepEqual(await thinkingCanvas.screenshot(), stillThinking, "Reduce Motion settles into a genuinely static thinking pose");
-    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await page.emulateMedia({ reducedMotion: "no-preference", colorScheme: "dark" });
+    await page.getByText("Ich schau mich für dich um.", { exact: true }).evaluate(async node => {
+      for (let attempt = 0; attempt < 30; attempt++) {
+        if (getComputedStyle(node).color === "rgb(245, 246, 246)") return;
+        await new Promise(resolve => setTimeout(resolve, 30));
+      }
+      throw new Error("the loading heading must remain readable in dark appearance");
+    });
+    for (const [width, height] of [[320, 568], [390, 844]]) {
+      await page.setViewportSize({ width, height });
+      await page.waitForTimeout(300);
+      const figureBottom = await thinkingCanvas.evaluate(canvas => {
+        const context = canvas.getContext("2d");
+        if (!context) throw new Error("the Rive canvas must be measurable");
+        const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
+        for (let y = canvas.height - 1; y >= 0; y--) for (let x = 0; x < canvas.width; x++) {
+          if (pixels[(y * canvas.width + x) * 4 + 3] > 16) return y / canvas.height;
+        }
+        return 0;
+      });
+      assert.ok(figureBottom > .75 && figureBottom < .95, "Rive resizes the complete figure with the available space");
+      const cancelAction = await page.getByRole("button", { name: "Wunsch anpassen", exact: true }).boundingBox();
+      const pendingDock = await page.getByTestId("wohin-composer-dock").boundingBox();
+      assert.ok(cancelAction && pendingDock && cancelAction.y + cancelAction.height <= pendingDock.y,
+        `cancel remains visible above the composer at ${width} pixels`);
+      if (process.env.BACKYRD_PRODUCT_SCREENSHOT_DIR) await page.screenshot({path:`${process.env.BACKYRD_PRODUCT_SCREENSHOT_DIR}/gedankenblitz-dark-${width}.png`});
+    }
     assert.equal(await page.getByText(firstWish, { exact: true }).count(), 1, "the loading view shows the wish once");
     if (process.env.BACKYRD_PRODUCT_SCREENSHOT_DIR) await page.screenshot({path:`${process.env.BACKYRD_PRODUCT_SCREENSHOT_DIR}/wohin-search-progress-390.png`});
   } finally {
