@@ -30,6 +30,8 @@ const SOURCE_SETS = Object.freeze({
     "packages/decision-vnext-core/src",
     "packages/shared/src/event-decision.mjs",
     "packages/shared/src/event-decision.d.mts",
+    "packages/shared/src/decision-feedback-candidates.mjs",
+    "packages/shared/src/decision-feedback-candidates.d.mts",
     "mobile/packages/product-decision-contract",
     "mobile/lib/decision/productDecision.ts",
     "mobile/app/(tabs)/decision.tsx",

@@ -1,0 +1,30 @@
+{
+  "schemaVersion": "backyrd-database-evidence-v1",
+  "kind": "release",
+  "id": "nuknuk-beta-feedback",
+  "previousEvidence": "spot-knowledge-searchable-offer-details",
+  "previousFingerprints": {
+    "publicAclSha256": "9d7f1ffa69f4a0e127f1a4fa719170473c5da1cb4e60ad847b3b3967cb227856",
+    "applicationSchemaSha256": "e565bf113ba1f2005a49ab5e7bcf1429f9a5c59ccaad827261adf1a3dd991b0f"
+  },
+  "migrations": [
+    {
+      "path": "supabase/migrations/20261130092504_nuknuk_beta_feedback.sql",
+      "sha256": "ad3d8007f35023ca4aeef5b9df1c0d2856e157266e9b4c36592c297ca9bf6bf7"
+    },
+    {
+      "path": "supabase/migrations/20261130104523_allow_verified_consent_event_erasure.sql",
+      "sha256": "9310bd8a8c626d8e56eabcbb80fc17830cf7b412abc61d24ce92c36af03087e8"
+    }
+  ],
+  "tests": [
+    {
+      "path": "supabase/tests/nuknuk_beta_feedback.sql",
+      "sha256": "7f0c91dc8a3f50898a958f0e898ddc9d01c00cb17ac2a4660bb554e8b85e6362"
+    }
+  ],
+  "fingerprints": {
+    "publicAclSha256": "2c14640ed4be6968ac9ad711aaf2edff72af0a1f700296dc2d43db46845bdb90",
+    "applicationSchemaSha256": "c6bf8ead949830d090995aeb1cca1cd5db74392da28c033fdb246dd00755c3c2"
+  }
+}

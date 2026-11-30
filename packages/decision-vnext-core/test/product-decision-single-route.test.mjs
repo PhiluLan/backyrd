@@ -836,7 +836,14 @@ test("NukNuk beta route passes a usable plan and question through the authentica
       assert.equal(meaning.facts[0].key, "offer.kind");
       return evaluated;
     },
-    idempotency: { async commit() { commits++; return { status: "CREATED" }; } },
+    idempotency: { async commit(input) {
+      commits++;
+      assert.equal(input.feedbackSnapshot.query, request.naturalLanguage);
+      assert.equal(input.feedbackSnapshot.meaning.facts[0].key, 'offer.kind');
+      assert.deepEqual(input.feedbackSnapshot.reference, { now: SERVER_TIME, timezone: 'Europe/Zurich' });
+      assert.equal(Object.hasOwn(input.execution.response, 'feedbackSnapshot'), false, 'raw query stays out of public Decision contract');
+      return { status: "CREATED" };
+    } },
     interaction: { async resolve() { throw new Error("unexpected_interaction"); } },
     learning: {
       contractVersion: "backyrd.user-intelligence.product-decision-learning-port@1.0",

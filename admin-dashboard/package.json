@@ -5,14 +5,16 @@
   "scripts": {
     "dev": "next dev --turbopack",
     "prepare:world-knowledge": "tsc -p ../packages/world-knowledge-core/tsconfig.build.json --typeRoots ./node_modules/@types",
-    "prebuild": "npm run prepare:world-knowledge",
+    "prebuild": "npm run prepare:world-knowledge && npm run prepare:decision-learning",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
     "test:contracts": "node --test test/*.test.mjs",
-    "pretypecheck": "npm run prepare:world-knowledge",
+    "pretypecheck": "npm run prepare:world-knowledge && npm run prepare:decision-learning",
     "typecheck": "tsc --noEmit",
-    "pretest:contracts": "npm run prepare:world-knowledge"
+    "pretest:contracts": "npm run prepare:world-knowledge && npm run prepare:decision-learning",
+    "prepare:decision-learning": "npm --prefix .. run decision-vnext:build",
+    "test:feedback-ui": "node scripts/test-feedback-ui.mjs"
   },
   "dependencies": {
     "@backyrd/canonical-semantics": "file:../packages/canonical-semantics",

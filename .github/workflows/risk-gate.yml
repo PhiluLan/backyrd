@@ -116,10 +116,16 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with: { node-version: 20, cache: npm, cache-dependency-path: admin-dashboard/package-lock.json }
+      # The Admin learning validator consumes the canonical Decision core.
+      - run: npm ci --ignore-scripts
+        working-directory: .
       - run: npm ci
       - run: npm run test:contracts
       - run: npm run typecheck
       - run: npm run build
+      - run: npx playwright install --with-deps chromium
+        working-directory: .
+      - run: npm run test:feedback-ui
 
   shared:
     name: Shared contracts

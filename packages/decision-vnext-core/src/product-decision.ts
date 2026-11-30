@@ -1,3 +1,4 @@
+import { projectMobileDecisionCandidatesV1, MOBILE_DECISION_FEEDBACK_PROJECTION_VERSION } from '../../shared/src/decision-feedback-candidates.mjs';
 import { LIBRARIAN_EVALUATOR_VERSIONS } from "./product-librarian-language.js";
 import { isEventCandidateId } from "./product-event-candidates.js";
 import { prepareLibrarianRequest, LUNA_LIBRARIAN_CONTRACT_VERSION, type LibrarianRequest } from "./product-luna-librarian.js";
@@ -432,7 +433,7 @@ export interface DecisionProductRuntimePorts {
   readonly understand?: (request: DecisionProductRequest, actor: DecisionProductAuthenticatedActor, signal: AbortSignal) => Promise<DecisionProductUnderstanding>;
   readonly interpret?: (request: DecisionProductRequest, actor: DecisionProductAuthenticatedActor, signal: AbortSignal) => Promise<DecisionProductRequest>;
   readonly evaluate: (request: DecisionProductRequest, actor: DecisionProductAuthenticatedActor, signal: AbortSignal, meaning?: LibrarianRequest) => Promise<Omit<DecisionProductBuildInput, "request" | "actor">>;
-  readonly idempotency: { commit(input: { subjectBindingHash: string; idempotencyKey: string; payloadHash: string; execution: DecisionProductExecution }, signal: AbortSignal): Promise<{ status: "CREATED" } | { status: "REPLAYED"; execution: unknown } | { status: "CONFLICT" | "EXPIRED" }> };
+  readonly idempotency: { commit(input: { subjectBindingHash: string; idempotencyKey: string; payloadHash: string; execution: DecisionProductExecution; feedbackSnapshot?: { query: string; meaning: unknown; reference: unknown; visibleCandidateIds: readonly string[]; projectionVersion: string } }, signal: AbortSignal): Promise<{ status: "CREATED" } | { status: "REPLAYED"; execution: unknown } | { status: "CONFLICT" | "EXPIRED" }> };
   readonly interaction: { resolve(input: { request: DecisionProductInteractionRequest; actor: DecisionProductAuthenticatedActor }, signal: AbortSignal): Promise<
     { status: "AUTHORIZED"; sessionId: string; spotId: string; contextBindingHash: string; occurredAt: string }
     | { status: "SUPPRESSED_NO_CONSENT" }
@@ -571,7 +572,9 @@ export function createDecisionProductHttpHandler(ports: DecisionProductRuntimePo
       const evaluated = await at("EVALUATION", (signal) => ports.evaluate(productRequest, actor, signal, meaning));
       stage = "RESPONSE_BUILD";
       const expectedInput = { request: productRequest, actor, ...evaluated, ...(answer ? { clarification: answer.clarification } : {}) }; const execution = buildDecisionProductExecution(expectedInput);
-      const committed = await at("IDEMPOTENCY", (signal) => ports.idempotency.commit({ subjectBindingHash: actor.subjectBindingHash, idempotencyKey: productRequest.idempotencyKey, payloadHash: contentHash(productRequest), execution }, signal));
+      const committed = await at("IDEMPOTENCY", (signal) => ports.idempotency.commit({ subjectBindingHash: actor.subjectBindingHash, idempotencyKey: productRequest.idempotencyKey, payloadHash: contentHash(productRequest), execution,
+        feedbackSnapshot: { query: parsedRequest.naturalLanguage, meaning: meaning?.raw ?? null, reference: meaning?.source.reference ?? null,
+          visibleCandidateIds: projectMobileDecisionCandidatesV1(execution.response).map(candidate => candidate.spotId), projectionVersion: MOBILE_DECISION_FEEDBACK_PROJECTION_VERSION } }, signal));
       if (committed.status === "CONFLICT" || committed.status === "EXPIRED") throw new DecisionProductError("IDEMPOTENCY_CONFLICT", 409, "Diese Anfrage-ID wurde bereits mit anderen Eingaben verwendet oder ist abgelaufen.");
       const resolved = committed.status === "REPLAYED" ? validateDecisionProductExecution(expectedInput, committed.execution) : execution;
       await at("LEARNING", async (signal) => {

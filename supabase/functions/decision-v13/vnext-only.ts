@@ -220,6 +220,10 @@ Deno.serve(async (request: Request) => {
       interactionAuthority: createDecisionProductRpcInteractionAuthorityProvider(rpc),
       learningPort: createDecisionProductRpcLearningPort(rpc, config.identity),
       understandingProvider,
+      feedbackModelIdentity: () => ({ provider: selectedNuknuk ? "nuknuk" : "luna",
+        model: selectedNuknuk ? required("BACKYRD_NUKNUK_MODEL") : null,
+        weights_hash: selectedNuknuk ? Deno.env.get("BACKYRD_NUKNUK_WEIGHTS_HASH") ?? null : null,
+        instruction_profile: personalCandidate ? "r15" : "default" }),
       configuration: config,
     });
     const response = await createDecisionProductHttpHandler({

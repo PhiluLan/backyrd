@@ -6,7 +6,8 @@ import test from "node:test";
 import ts from "typescript";
 import { validateDecisionProductRequest } from "@backyrd/product-decision-contract";
 
-const source = fs.readFileSync(new URL("../lib/decision/wohinModel.ts", import.meta.url), "utf8");
+let source = fs.readFileSync(new URL("../lib/decision/wohinModel.ts", import.meta.url), "utf8");
+source = source.replace("'../../../packages/shared/src/decision-feedback-candidates.mjs'", JSON.stringify(new URL('../../packages/shared/src/decision-feedback-candidates.mjs', import.meta.url).href));
 const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText;
 const { wohinAvailability, createWohinRequest, visibleWohinCandidates, wohinRecommendation, wohinConsiderations, wohinClarificationQuery, wohinFollowUp, wohinLimitations, wohinPlaceMeta, wohinDiscoveryDirections, wohinIsDiscoveryPlaceholder, wohinDiscoveryCategories, wohinMessageKind } = await import(`data:text/javascript,${encodeURIComponent(compiled)}`);
 
