@@ -7,7 +7,7 @@ import { StateView } from '@/components/foundation/StateView';
 import { ProductText as Text, ProductTextInput as TextInput } from '@/components/foundation/AppText';
 import { supabase } from '@/lib/supabase';
 import { setMyConsent } from '@/lib/consent';
-import { decisionFeedbackUnderstanding } from '@/lib/decision-feedback-presentation';
+import { decisionFeedbackUnderstanding } from '../../../packages/shared/src/decision-feedback-presentation';
 import { backyrdTheme as theme } from '@/theme/backyrd';
 import { decisionFeedbackKinds, feedbackCandidateNames, feedbackCandidateDescriptions, parseDecisionFeedbackPage,
   type DecisionFeedbackHistory, type DecisionFeedbackKind } from '../../../packages/shared/src/decision-feedback';
