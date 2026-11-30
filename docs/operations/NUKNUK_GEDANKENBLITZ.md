@@ -26,7 +26,7 @@ The current Wohin transport exposes pending and final results, not a streamed ch
 
 The SDK introduces native modules. App/runtime 1.1.2 therefore requires a new iOS binary in TestFlight before compatible OTA updates. Old-runtime overrides fail closed; never publish this JavaScript to 1.1.0 or 1.1.1. The last observed EAS iOS build before this change was build 62, version/runtime 1.1.1, without the new SDK.
 
-Rive CLI 1.9.2 local verification and inspection pass. Build the export with the Rive CLI while authenticated in the existing workspace. Its current free plan inserts a Rive splash screen. On 2026-11-30 the owner explicitly approved this splash for the first TestFlight proposal and declined a subscription. Do not remove the watermark, upgrade a subscription automatically, or claim this draft is live.
+Rive CLI 1.9.2 local verification and inspection pass. Build the export with the Rive CLI while authenticated in the existing workspace. Its current free plan inserts a Rive splash screen. On 2026-11-30 the owner explicitly approved this splash for the first TestFlight proposal and declined a subscription. Do not remove the watermark or upgrade a subscription automatically. The first proposal intentionally retains the Rive splash.
 
 ## Acceptance and remaining release work
 
@@ -37,3 +37,9 @@ Native compilation, on-device frame rate, physical iPhone visual acceptance and 
 ## Web appearance reliability
 
 The shared web color-scheme hook uses React’s external-store subscription, matching the native hook’s snapshot semantics. The prior React Native Web hook could miss a media event while its effect unsubscribed and resubscribed during renders, leaving a real old color on screen. Theme, tab chrome and Wohin consume the existing shared hook; native keeps its existing React Native export. The original strict appearance assertion is retained and exercised with a four-times-throttled browser. The focused reproducer failed on the old hook and passes thirty alternating changes after this fix.
+
+## Native release evidence
+
+The native SDK requires a store-signed binary. The source-bound EAS Production CI artifact is downloaded, hash-verified and submitted unchanged through Apple’s official upload tool; submission does not rebuild it. Its embedded Hermes bundle and the manual `IOS_OTA` export are different artifact types, with separate hashes in the release receipt. The manual Main certificate does not turn the OTA export into an IPA. No OTA to an older runtime is part of this publication.
+
+See `releases/NUKNUK_GEDANKENBLITZ_2026_11_30.json` for the Main certificate, native CI build identity, signature/identifier/embedded-asset verification, Apple processing observation and physical-device limitation. The earlier build 63 is an unsubmitted candidate; build 64 contains the web appearance correction. The queued Expo submission was confirmed canceled before the direct Apple upload.
