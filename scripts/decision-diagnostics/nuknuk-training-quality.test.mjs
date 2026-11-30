@@ -91,3 +91,18 @@ test('a ceiling-level DEV tie does not prevent a genuine fresh TEST gain', () =>
   const input=evidence(); input.dev.baseline=structuredClone(input.dev.candidate);
   assert.equal(assessTrainingQuality(input).eligibleForPromotion,true);
 });
+
+test('R12 requires all fifteen DEV groups and cannot use DEV alone as release evidence',async()=>{
+ const {REPAIR_QUALITY_POLICY,assessDevReadiness}=await import('./nuknuk-training-quality.mjs');
+ const input={policyVersion:REPAIR_QUALITY_POLICY.version,dev:phase('DEV')};
+ assert.equal(assessDevReadiness(input).testAllowed,false);
+ for(const family of REPAIR_QUALITY_POLICY.families.slice(8))for(let i=0;i<2;i++){
+  const row={id:`DEV-${family}-${i}`,family,split:'DEV',scenarioGroup:`DEV-${family}`,query:`DEV ${family} ${i}`,locale:i?'de-CH':'de'};
+  input.dev.cases.push(row);input.dev.baseline.push({id:row.id,ok:false});input.dev.candidate.push({id:row.id,ok:true});
+ }
+ assert.equal(assessDevReadiness(input).testAllowed,true);
+ assert.equal(assessDevReadiness(input).eligibleForPromotion,false);
+ input.dev.candidate[1].ok=false;assert.equal(assessDevReadiness(input).testAllowed,true);
+ input.dev.candidate[2].ok=false;assert.equal(assessDevReadiness(input).testAllowed,false);
+ assert.equal(assessTrainingQuality(input).eligibleForPromotion,false);
+});

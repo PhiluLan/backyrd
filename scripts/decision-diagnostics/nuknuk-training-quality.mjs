@@ -10,6 +10,9 @@ export const QUALITY_POLICY = Object.freeze({
   maximumLatencyRatio: 1.10,
 });
 
+export const REPAIR_QUALITY_POLICY = Object.freeze({...QUALITY_POLICY,version:'nuknuk.training-quality@2',families:Object.freeze([...QUALITY_POLICY.families,'booking-polarity','guidance-polarity','area-grounding','sequence-same-place','location-intent','group-age','context-no-extra-demand'])});
+function policyFor(version){if(!version||version===QUALITY_POLICY.version)return QUALITY_POLICY;if(version===REPAIR_QUALITY_POLICY.version)return REPAIR_QUALITY_POLICY;throw Error('unknown_quality_policy');}
+
 // Exact one-sided paired sign test on discordant cases. Neither token loss nor
 // the number of correct JSON documents is evidence of semantic improvement.
 export function pairedTail(improved, regressed) {
@@ -37,7 +40,7 @@ function index(rows, label, valueKey, allowed) {
   return map;
 }
 
-function assessPhase(phase, name, reasons) {
+function assessPhase(phase, name, reasons, policy=QUALITY_POLICY) {
   if (!phase || phase.mode !== 'FREE_GENERATION') {
     reasons.push(`${name}_FREE_GENERATION_REQUIRED`);
     return null;
@@ -46,7 +49,7 @@ function assessPhase(phase, name, reasons) {
   if (phase.transportErrors?.baseline !== 0 || phase.transportErrors?.candidate !== 0) reasons.push(`${name}_CLEAN_TRANSPORT_REQUIRED`);
   if (!Array.isArray(phase.cases) || !phase.cases.length) throw Error(`${name}_cases_missing`);
   const cases = new Map(), scenarios = new Map();
-  const groups = Object.fromEntries(QUALITY_POLICY.families.map(f => [f, { total: 0, baseline: 0, candidate: 0, locales: new Set() }]));
+  const groups = Object.fromEntries(policy.families.map(f => [f, { total: 0, baseline: 0, candidate: 0, locales: new Set() }]));
   for (const row of phase.cases) {
     if (!row || typeof row.id !== 'string' || !row.id || typeof row.query !== 'string' || !row.query.trim() || typeof row.scenarioGroup !== 'string' || !row.scenarioGroup || cases.has(row.id) || row.split !== name || !groups[row.family] || !['de', 'de-CH'].includes(row.locale)) throw Error(`${name}_case_inventory_invalid`);
     cases.set(row.id, row);
@@ -76,7 +79,7 @@ function assessPhase(phase, name, reasons) {
   const scenarioImproved = [...scenarios.values()].filter(g => g.candidate > g.baseline).length;
   const scenarioRegressed = [...scenarios.values()].filter(g => g.candidate < g.baseline).length;
   const p = pairedTail(scenarioImproved, scenarioRegressed);
-  if (name === 'TEST' && p > QUALITY_POLICY.pairedTailMaximum) reasons.push('TEST_GAIN_NOT_ESTABLISHED');
+  if (name === 'TEST' && p > policy.pairedTailMaximum) reasons.push('TEST_GAIN_NOT_ESTABLISHED');
   return { total: cases.size, baselineCorrect, candidateCorrect, improved, regressed, scenarioImproved, scenarioRegressed, pairedScenarioTailProbability: p, groups };
 }
 
@@ -85,8 +88,9 @@ export function assessTrainingQuality(input) {
   const report = { policy: QUALITY_POLICY, eligibleForPromotion: false, automaticActivation: false, reasons };
   try {
     if (!input || typeof input !== 'object') throw Error('quality_evidence_required');
-    report.dev = assessPhase(input.dev, 'DEV', reasons);
-    report.test = assessPhase(input.test, 'TEST', reasons);
+    const policy=policyFor(input.policyVersion);report.policy=policy;
+    report.dev = assessPhase(input.dev, 'DEV', reasons,policy);
+    report.test = assessPhase(input.test, 'TEST', reasons,policy);
     if (input.dev && input.test) {
       const ids = new Set(input.dev.cases?.map(row => row.id));
       const queries = new Set(input.dev.cases?.map(row => row.query?.normalize('NFKC').trim().toLocaleLowerCase('de-CH')));
@@ -111,20 +115,30 @@ export function assessTrainingQuality(input) {
   return report;
 }
 
+// DEV may veto TEST, but never establish release eligibility on its own.
+export function assessDevReadiness(input){
+ const reasons=[];let dev=null;
+ try{dev=assessPhase(input.dev,'DEV',reasons,policyFor(input.policyVersion));}
+ catch(error){reasons.push(`INVALID_EVIDENCE:${error.message}`);}
+ return {testAllowed:reasons.length===0,eligibleForPromotion:false,automaticActivation:false,reasons,dev};
+}
+
 // Build evidence from completed native responses, not from caller-entered pass counts.
 export async function buildTrainingEvidence(devRoot, testRoot) {
   const { evaluateTemporalAnswer } = await import('./nuknuk-temporal-evaluate.mjs');
   const { contentHash } = await import('../../packages/decision-vnext-core/dist/canonical.js');
   const json = async path => JSON.parse(await readFile(path, 'utf8'));
   const digest = bytes => createHash('sha256').update(bytes).digest('hex');
-  const bindings = {};
+  const bindings = {};let policyVersion=QUALITY_POLICY.version;
   async function loadPhase(root, name) {
     if (!root) return null;
     const cases = await json(resolve(root, 'cases.json'));
     const freeze = await json(resolve(root, 'freeze.json'));
     if (freeze.casesHash !== contentHash(cases)) throw Error('frozen_cases_changed');
+    if(freeze.policyVersion)policyVersion=policyFor(freeze.policyVersion).version;
+    const candidate=freeze.candidateKind??'r11';if(!['r11','r12'].includes(candidate))throw Error('candidate_profile_invalid');
     const data = { mode: 'FREE_GENERATION', holdoutStatus: name === 'TEST' ? freeze.holdoutStatus ?? 'UNVERIFIED' : 'DEV', cases: cases.filter(row => !row.control), transportErrors: {} };
-    for (const kind of ['r10', 'r11']) {
+    for (const kind of ['r10', candidate]) {
       const receipt = await json(resolve(root, kind + '-receipt.json'));
       const requestRaw = await readFile(resolve(root, kind + '-requests.json'));
       const responseRaw = await readFile(resolve(root, kind + '-responses.jsonl'));
@@ -138,7 +152,7 @@ export async function buildTrainingEvidence(devRoot, testRoot) {
         if (!Number.isFinite(record.seconds) || record.seconds <= 0) throw Error('native_latency_invalid');
       }
       const key = kind === 'r10' ? 'baseline' : 'candidate';
-      data[key] = data.cases.map(row => ({ id: row.id, ok: evaluateTemporalAnswer(row, byId.get(row.id), { kind, model: `nuknuk-9b-${kind}` }).ok }));
+      data[key] = data.cases.map(row => ({ id: row.id, ok: evaluateTemporalAnswer(row, byId.get(row.id), { kind:kind==='r10'?(freeze.baselineProtocol??kind):kind, model: `nuknuk-9b-${kind}` }).ok }));
       data.transportErrors[key] = records.filter(row => row.status !== 200).length;
       bindings[name + '-' + kind] = { adapterSha256: receipt.adapterSha256, requestsSha256: digest(requestRaw), responsesSha256: digest(responseRaw), casesHash: freeze.casesHash };
       if (name === 'TEST') {
@@ -149,10 +163,12 @@ export async function buildTrainingEvidence(devRoot, testRoot) {
     return data;
   }
   const dev = await loadPhase(devRoot, 'DEV'), test = await loadPhase(testRoot, 'TEST');
+  if(!testRoot)return {policyVersion,dev,bindings};
   const controls = {};
+  const candidate=(await json(resolve(testRoot,'freeze.json'))).candidateKind??'r11';
   const allCases = await json(resolve(testRoot, 'cases.json'));
   const expected = new Set(allCases.filter(row => row.control).map(row => row.id));
-  for (const kind of ['r10', 'r11']) {
+  for (const kind of ['r10', candidate]) {
     const reviewRaw = await readFile(resolve(testRoot, kind + '-control-review.json'));
     const review = JSON.parse(reviewRaw);
     const rows = review.reviews.map(row => ({ id: row.id, status: typeof row.understandingPassed === 'boolean' ? row.understandingPassed ? 'PASS' : 'FAIL' : row.understandingReview }));
@@ -163,7 +179,7 @@ export async function buildTrainingEvidence(devRoot, testRoot) {
   const latency = { baseline: test.baselineLatency, candidate: test.candidateLatency };
   delete test.baselineLatency; delete test.candidateLatency;
   bindings.evaluatorSha256 = digest(await readFile(new URL('./nuknuk-temporal-evaluate.mjs', import.meta.url)));
-  return { dev, test, controls, latency, bindings, testUse: 'first sealed inference only; exposed tests cannot be reused to select another candidate' };
+  return { policyVersion, dev, test, controls, latency, bindings, testUse: 'first sealed inference only; exposed tests cannot be reused to select another candidate' };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
@@ -171,6 +187,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   if (mode === 'build' && a && b && c) {
     const evidence = await buildTrainingEvidence(a === '-' ? null : resolve(a), resolve(b));
     await writeFile(c, JSON.stringify(evidence, null, 2) + '\n', { flag: 'wx' });
+  } else if (mode === 'dev-gate' && a && b) {
+    const evidence=await buildTrainingEvidence(resolve(a),null);const report={...assessDevReadiness(evidence),bindings:evidence.bindings};
+    await writeFile(b,JSON.stringify(report,null,2)+'\n',{flag:'wx'});console.log(JSON.stringify({testAllowed:report.testAllowed,reasons:report.reasons}));process.exitCode=report.testAllowed?0:2;
   } else if (mode === 'assess' && a && b) {
     const raw = await readFile(a);
     const report = { ...assessTrainingQuality(JSON.parse(raw)), evidenceSha256: createHash('sha256').update(raw).digest('hex') };

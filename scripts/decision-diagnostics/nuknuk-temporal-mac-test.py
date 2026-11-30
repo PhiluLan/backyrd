@@ -45,6 +45,57 @@ def prepare(root,operation,checkpoint,evaluation):
  write(root/'plan.json',{'kind':'R11_AUTHORIZED_MATCHED_MAC_TEST','candidateAdapterSha256':receipt['mlxAdapterSha256'],'originalAdapterSha256':R10,'originalPlistSha256':sha(PLIST),'configSha256':sha(root/'model-config.json'),'evaluation':str(evaluation),'requestsSha256':sha(evaluation/'r11-requests.json'),'casesSha256':sha(evaluation/'cases.json'),'sourceGuardSha256':sha(source/'nuknuk-resource-guard.py'),'runtimeHttpSha256':sha(root/'runtime/nuknuk-http.py'),'checkpoint':str(checkpoint),'maxOutageSeconds':2400,'evaluationBudgetSeconds':2100,'independentRestoreAtSeconds':2160,'python':str(PYTHON),'productionActivation':False})
  print(json.dumps({'phase':'MAC_TEST_PREPARED','cases':164,'maxPauseMinutes':40}),flush=True)
 
+def prepare_repair(root,operation,evaluation,kind,authorization,checkpoint=None):
+ if kind not in ('r10','r12')or root.exists():raise ValueError('repair_operation_invalid')
+ authority=read(authorization);windows=authority.get('macTestWindows',{})
+ if windows.get('count')!=2 or windows.get('maximumSecondsEach')!=3600 or windows.get('maximumRequestsEach')!=292:raise ValueError('fresh_r12_window_authorization_required')
+ current=health()
+ if not current or current.get('model')!='nuknuk-9b-r10'or current.get('adapterSha256')!=R10:raise ValueError('original_r10_not_ready')
+ config=read(LIVE/'model-config.json');deployment=read(LIVE/'deployment.json')
+ for name,digest in deployment['modelBaseFiles'].items():
+  if sha(Path(config['model'])/name)!=digest:raise ValueError('mac_base_changed')
+ digest=R10
+ if kind=='r12':
+  state=read(operation/'cloud-attempt/state.json');receipt=read(checkpoint/'receipt.json')
+  if state.get('phase')!='REMOVED'or state.get('resourcesRemoved')is not True or state.get('failure')is not None or receipt.get('step')!=174:raise ValueError('closed_selected_candidate_required')
+  digest=receipt['mlxAdapterSha256']
+  if sha(checkpoint/'adapters.safetensors')!=digest:raise ValueError('candidate_adapter_changed')
+  for phase,count in [('dev',128),('test',164)]:
+   baseline=read(evaluation/phase/'r10-receipt.json')
+   if baseline.get('completed')!=count or baseline.get('adapterSha256')!=R10:raise ValueError('complete_matched_r10_baseline_required')
+ root.mkdir(mode=0o700);(root/'runtime').mkdir();source=Path(__file__).parent
+ for name in ['nuknuk-resource-guard.py','nuknuk-temporal-http-evaluate.py']:shutil.copyfile(source/name,root/'runtime'/name)
+ http=(source/'nuknuk-http.py').read_text()
+ for before,after in [("ALIAS = 'nuknuk-9b-r10'",f"ALIAS = 'nuknuk-9b-{kind}'"),(f"ADAPTER_HASH = '{R10}'",f"ADAPTER_HASH = '{digest}'")]:
+  if http.count(before)!=1:raise ValueError('candidate_http_source_unexpected')
+  http=http.replace(before,after)
+ (root/'runtime/nuknuk-http.py').write_text(http)
+ if kind=='r12':
+  adapter=root/'adapter';adapter.mkdir();shutil.copyfile(checkpoint/'adapters.safetensors',adapter/'adapters.safetensors');shutil.copyfile(checkpoint/'mlx-adapter-config.json',adapter/'adapter_config.json')
+  if sha(adapter/'adapter_config.json')!='b31013cd9d43e92b94b6c23f8459f64cdd8de87eeeaa6eb2e813e8cd5590f68a':raise ValueError('candidate_lora_configuration_changed')
+  config['adapter']=str(adapter)
+  config['schema']=read(evaluation/'dev/r12-requests.json')[0]['body']['response_format']['json_schema']['schema'];config['additionalSchemas']=[]
+  warm=read(operation/'candidate-warmup.json');config['warmup']=warm
+ else:
+  config['additionalSchemas']=[read(evaluation/'dev/r10-requests.json')[0]['body']['response_format']['json_schema']['schema']]
+ write(root/'model-config.json',config)
+ blocks=[{'root':str(evaluation/phase),'kind':kind,'count':count}for phase,count in [('dev',128),('test',164)]]
+ files=[PLIST,authorization,root/'model-config.json',root/'runtime/nuknuk-resource-guard.py',root/'runtime/nuknuk-http.py',root/'runtime/nuknuk-temporal-http-evaluate.py',source/'nuknuk-training-quality.mjs',source/'nuknuk-temporal-evaluate.mjs']
+ for block in blocks:
+  path=Path(block['root']);requests=read(path/(kind+'-requests.json'))
+  if len(requests)!=block['count']:raise ValueError('repair_evaluation_inventory_changed')
+  files.extend([path/(kind+'-requests.json'),path/'cases.json',path/'freeze.json'])
+ if kind=='r12':files.extend([root/'adapter/adapters.safetensors',root/'adapter/adapter_config.json'])
+ write(root/'plan.json',{'kind':'R12_AUTHORIZED_MATCHED_MAC_TEST','testKind':kind,'candidateAdapterSha256':digest,'originalAdapterSha256':R10,'originalPlistSha256':sha(PLIST),'configSha256':sha(root/'model-config.json'),'evaluation':str(evaluation),'blocks':blocks,'boundFiles':{str(p):sha(p)for p in files},'maxOutageSeconds':3600,'evaluationBudgetSeconds':3300,'independentRestoreAtSeconds':3360,'python':str(PYTHON),'productionActivation':False})
+ print(json.dumps({'phase':'MAC_TEST_PREPARED','kind':kind,'cases':292,'maxPauseMinutes':60}),flush=True)
+
+def validate_pause_budget(plan):
+ if plan.get('kind')=='R12_AUTHORIZED_MATCHED_MAC_TEST':
+  if plan.get('testKind')not in ('r10','r12') or plan['maxOutageSeconds']!=3600 or plan['evaluationBudgetSeconds']!=3300 or plan['independentRestoreAtSeconds']!=3360 or sum(b['count']for b in plan['blocks'])!=292:raise ValueError('unapproved_mac_outage_budget')
+  if any(sha(path)!=digest for path,digest in plan['boundFiles'].items()):raise ValueError('mac_frozen_input_changed')
+ elif plan['maxOutageSeconds']!=2400 or not 0<plan['evaluationBudgetSeconds']<=2100 or not plan['evaluationBudgetSeconds']<plan['independentRestoreAtSeconds']<=2160:raise ValueError('unapproved_mac_outage_budget')
+
+
 def original_released():
  if health():return False
  commands=subprocess.run(['/bin/ps','-axo','command='],capture_output=True,text=True,check=True).stdout
@@ -93,12 +144,13 @@ def watch(root):
 
 def run(root):
  plan=read(root/'plan.json');evaluation=Path(plan['evaluation'])
- if plan['maxOutageSeconds']!=2400 or not 0<plan['evaluationBudgetSeconds']<=2100 or not plan['evaluationBudgetSeconds']<plan['independentRestoreAtSeconds']<=2160:raise ValueError('unapproved_mac_outage_budget')
- if any(sha(path)!=digest for path,digest in [(PLIST,plan['originalPlistSha256']),(root/'model-config.json',plan['configSha256']),(evaluation/'r11-requests.json',plan['requestsSha256']),(evaluation/'cases.json',plan['casesSha256']),(root/'runtime/nuknuk-http.py',plan['runtimeHttpSha256']),(root/'runtime/nuknuk-resource-guard.py',plan['sourceGuardSha256'])]):raise ValueError('mac_frozen_input_changed')
+ validate_pause_budget(plan)
+ repair=plan.get('kind')=='R12_AUTHORIZED_MATCHED_MAC_TEST';kind=plan['testKind']if repair else'r11'
+ if not repair and any(sha(path)!=digest for path,digest in [(PLIST,plan['originalPlistSha256']),(root/'model-config.json',plan['configSha256']),(evaluation/'r11-requests.json',plan['requestsSha256']),(evaluation/'cases.json',plan['casesSha256']),(root/'runtime/nuknuk-http.py',plan['runtimeHttpSha256']),(root/'runtime/nuknuk-resource-guard.py',plan['sourceGuardSha256'])]):raise ValueError('mac_frozen_input_changed')
  if (root/'timing.json').exists():raise ValueError('mac_test_already_started')
  h=health()
  if not h or h.get('adapterSha256')!=R10:raise ValueError('original_r10_not_ready')
- started=time.time();write(root/'timing.json',{'parentPid':os.getpid(),'pauseStartedAt':started,'watchdogRestoreAt':started+plan['independentRestoreAtSeconds'],'maxOutageSeconds':2400})
+ started=time.time();write(root/'timing.json',{'parentPid':os.getpid(),'pauseStartedAt':started,'watchdogRestoreAt':started+plan['independentRestoreAtSeconds'],'maxOutageSeconds':plan['maxOutageSeconds']})
  watcher=subprocess.Popen([str(PYTHON),'-B',__file__,'watch','--root',str(root)],start_new_session=True,stdout=(root/'restoration-watch.log').open('w'),stderr=subprocess.STDOUT)
  subprocess.Popen(['/usr/bin/caffeinate','-i','-w',str(watcher.pid)],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
  try:
@@ -113,24 +165,32 @@ def run(root):
   for _ in range(120):
    if candidate.poll()is not None:raise ValueError('candidate_exited_before_ready')
    h=health()
-   if h and h.get('model')=='nuknuk-9b-r11'and h.get('adapterSha256')==plan['candidateAdapterSha256']:break
+   if h and h.get('model')=='nuknuk-9b-'+kind and h.get('adapterSha256')==plan['candidateAdapterSha256']:break
    time.sleep(1)
   else:raise ValueError('candidate_not_ready')
   write(root/'candidate-health.json',h)
   print(json.dumps({'phase':'CANDIDATE_READY','model':h['model']}),flush=True)
-  timeout=started+plan['evaluationBudgetSeconds']-time.time()
-  if timeout<=0:raise TimeoutError('candidate_budget_exhausted')
-  subprocess.run([str(PYTHON),'-B',str(Path(__file__).with_name('nuknuk-temporal-http-evaluate.py')),'--root',str(evaluation),'--kind','r11'],check=True,timeout=timeout)
+  blocks=plan['blocks']if repair else[{'root':str(evaluation),'kind':'r11'}]
+  for index,block in enumerate(blocks):
+   timeout=started+plan['evaluationBudgetSeconds']-time.time()
+   if timeout<=0:raise TimeoutError('candidate_budget_exhausted')
+   evaluator=root/'runtime/nuknuk-temporal-http-evaluate.py'if repair else Path(__file__).with_name('nuknuk-temporal-http-evaluate.py')
+   subprocess.run([str(PYTHON),'-B',str(evaluator),'--root',block['root'],'--kind',kind],check=True,timeout=timeout)
+   if repair and kind=='r12'and index==0:
+    timeout=started+plan['evaluationBudgetSeconds']-time.time()
+    subprocess.run(['node',str(Path(__file__).with_name('nuknuk-training-quality.mjs')),'dev-gate',block['root'],str(root/'dev-gate.json')],check=True,timeout=max(.1,min(30,timeout)))
+
  finally:
   signal.signal(signal.SIGTERM,signal.SIG_IGN);signal.signal(signal.SIGINT,signal.SIG_IGN)
   restore(root)
   print(json.dumps({'phase':'R10_RESTORED','pauseSeconds':round(time.time()-started,2)}),flush=True)
 
 if __name__=='__main__':
- p=argparse.ArgumentParser(description=__doc__);p.add_argument('mode',choices=['prepare','run','watch']);p.add_argument('--root',type=Path,required=True)
+ p=argparse.ArgumentParser(description=__doc__);p.add_argument('mode',choices=['prepare','prepare-r12','run','watch']);p.add_argument('--root',type=Path,required=True)
  for name in ['operation','checkpoint','evaluation']:p.add_argument('--'+name,type=Path)
- a=p.parse_args();root=a.root.resolve()
+ p.add_argument('--kind',choices=['r10','r12']);p.add_argument('--authorization',type=Path);a=p.parse_args();root=a.root.resolve()
  if a.mode=='prepare':prepare(root,a.operation.resolve(),a.checkpoint.resolve(),a.evaluation.resolve())
+ elif a.mode=='prepare-r12':prepare_repair(root,a.operation.resolve(),a.evaluation.resolve(),a.kind,a.authorization.resolve(),a.checkpoint.resolve()if a.checkpoint else None)
  elif a.mode=='watch':watch(root)
  else:
   def interrupted(_s,_f):raise KeyboardInterrupt()

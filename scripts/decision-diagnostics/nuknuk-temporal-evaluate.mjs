@@ -1,4 +1,4 @@
-import { validateNuknukR12Search } from '../../packages/decision-vnext-core/dist/nuknuk-r12-profile.js';
+import { buildNuknukR12SearchRequest, validateNuknukR12Search } from '../../packages/decision-vnext-core/dist/nuknuk-r12-profile.js';
 import { readFile,writeFile,mkdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -107,20 +107,21 @@ export function evaluateRepairFacts(row,plan){
  if(expected.openNoise)checks.openNoise=!facts.some(f=>f.key==='atmosphere.noise'&&hard(f));
  return {id:row.id,ok:Object.values(checks).every(Boolean),stage:'SEMANTIC',family:row.family,locale:row.locale,checks};
 }
-export async function freezeEvaluation(packageDir,controlsPath,out,phase='TEST'){
+export async function freezeEvaluation(packageDir,controlsPath,out,phase='TEST',options={}){
  if(!['DEV','TEST'].includes(phase))throw Error('evaluation_phase_invalid');
  const rows=(await readFile(resolve(packageDir,phase.toLowerCase()+'-authored.jsonl'),'utf8')).trim().split('\n').map(JSON.parse);
- const old=phase==='TEST'?JSON.parse(await readFile(controlsPath,'utf8')).evaluation:[];
- const controls=[...old.slice(112,122),...old.slice(132,142)].map(r=>({...r,control:true}));
- if(rows.length!==(phase==='TEST'?144:96)||controls.length!==(phase==='TEST'?20:0)||rows.some(r=>r.split!==phase))throw Error('r11_evaluation_inventory_changed');
+ const repair=options.repair===true;
+ const old=phase==='TEST'&&!options.controls?JSON.parse(await readFile(controlsPath,'utf8')).evaluation:[];
+ const controls=(phase==='TEST'&&options.controls?options.controls:[...old.slice(112,122),...old.slice(132,142)]).map(r=>({...r,control:true}));
+ if(rows.length!==(phase==='TEST'?144:repair?128:96)||controls.length!==(phase==='TEST'?20:0)||rows.some(r=>r.split!==phase))throw Error('r11_evaluation_inventory_changed');
  await mkdir(out,{recursive:false});
  const cases=[...rows,...controls];
  await writeFile(resolve(out,'cases.json'),JSON.stringify(cases)+'\n',{flag:'wx'});
- for(const kind of ['r10','r11']){
-  const requests=cases.map(row=>{const p=(kind==='r10'?buildNuknukR10SearchRequest:buildNuknukR11SearchRequest)(row);return {id:row.id,body:{model:`nuknuk-9b-${kind}`,stream:false,temperature:0,max_tokens:2048,chat_template_kwargs:{enable_thinking:false},messages:[{role:'system',content:p.instructions},{role:'user',content:p.input}],response_format:{type:'json_schema',json_schema:{name:'nuknuk_compact_search',strict:true,schema:p.outputSchema}}}};});
+ for(const kind of ['r10',repair?'r12':'r11']){
+  const requests=cases.map(row=>{const p=(kind==='r12'||repair&&phase==='DEV'?buildNuknukR12SearchRequest:kind==='r10'?buildNuknukR10SearchRequest:buildNuknukR11SearchRequest)(row);return {id:row.id,body:{model:`nuknuk-9b-${kind}`,stream:false,temperature:0,max_tokens:2048,chat_template_kwargs:{enable_thinking:false},messages:[{role:'system',content:p.instructions},{role:'user',content:p.input}],response_format:{type:'json_schema',json_schema:{name:'nuknuk_compact_search',strict:true,schema:p.outputSchema}}}};});
   await writeFile(resolve(out,kind+'-requests.json'),JSON.stringify(requests)+'\n',{flag:'wx'});
  }
- await writeFile(resolve(out,'freeze.json'),JSON.stringify({source:'POST_R10_SOURCE_BOUND_TEMPORAL_INTENT',phase,mode:'FREE_GENERATION',holdoutStatus:phase==='TEST'?'UNVERIFIED':'DEV',casesHash:contentHash(cases),testCases:phase==='TEST'?144:0,devCases:phase==='DEV'?96:0,knownControls:controls.length,controlPurpose:'paired canonical/semantic regression checks; not an independent new quality score',modelSelection:'checkpoint128 a priori',maxCandidatePauseSeconds:2400,productionActivation:false},null,2)+'\n',{flag:'wx'});
+ await writeFile(resolve(out,'freeze.json'),JSON.stringify({source:repair?'R12_TYPED_VISIT_AND_CTO_REPAIR':'POST_R10_SOURCE_BOUND_TEMPORAL_INTENT',...(repair?{candidateKind:'r12',baselineProtocol:phase==='DEV'?'r12':'r10',policyVersion:'nuknuk.training-quality@2',modelSelection:'checkpoint174 a priori'}:{}),phase,mode:'FREE_GENERATION',holdoutStatus:phase==='TEST'?'UNVERIFIED':'DEV',casesHash:contentHash(cases),testCases:phase==='TEST'?144:0,devCases:phase==='DEV'?(repair?128:96):0,knownControls:controls.length,controlPurpose:'paired canonical/semantic regression checks; not an independent new quality score',modelSelection:repair?'checkpoint174 a priori':'checkpoint128 a priori',maxCandidatePauseSeconds:repair?3600:2400,productionActivation:false},null,2)+'\n',{flag:'wx'});
  return {cases:cases.length,phase,heldOut:phase==='TEST'?144:0,controls:controls.length};
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href){

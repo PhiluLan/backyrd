@@ -90,6 +90,15 @@ class RestorationTests(unittest.TestCase):
                     mac.run(root)
                 launch.assert_not_called()
 
+    def test_r12_window_requires_exact_bounds_and_unchanged_inputs(self):
+        plan={'kind':'R12_AUTHORIZED_MATCHED_MAC_TEST','testKind':'r10','maxOutageSeconds':3600,'evaluationBudgetSeconds':3300,'independentRestoreAtSeconds':3360,'blocks':[{'count':128},{'count':164}],'boundFiles':{'frozen':'same'}}
+        with patch.object(mac,'sha',return_value='same'):
+            mac.validate_pause_budget(plan)
+            for key,value in [('maxOutageSeconds',3601),('evaluationBudgetSeconds',3361),('independentRestoreAtSeconds',3500),('blocks',[{'count':293}])]:
+                with self.assertRaisesRegex(ValueError,'unapproved_mac_outage_budget'):mac.validate_pause_budget({**plan,key:value})
+        with patch.object(mac,'sha',return_value='changed'):
+            with self.assertRaisesRegex(ValueError,'frozen_input_changed'):mac.validate_pause_budget(plan)
+
     def test_changed_original_plist_prevents_silent_bootstrap(self):
         with TemporaryDirectory() as folder:
             root = Path(folder)

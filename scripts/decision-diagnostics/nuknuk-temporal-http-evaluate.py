@@ -33,4 +33,4 @@ def evaluate(root,kind,limit=None):
             time.sleep(.5)
     (root/(kind+'-receipt.json')).write_text(json.dumps({'kind':kind,'completed':len(requests),'adapterSha256':adapter,'requestsSha256':hashlib.sha256((root/(kind+'-requests.json')).read_bytes()).hexdigest(),'responsesSha256':hashlib.sha256(output.read_bytes()).hexdigest(),'productionDataUsed':False},indent=2)+'\n')
 if __name__=='__main__':
-    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--root',type=Path,required=True);p.add_argument('--kind',choices=['r10','r11'],required=True);p.add_argument('--limit',type=int);a=p.parse_args();evaluate(a.root,a.kind,a.limit)
+    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--root',type=Path,required=True);p.add_argument('--kind',choices=['r10','r11','r12'],required=True);p.add_argument('--limit',type=int);a=p.parse_args();evaluate(a.root,a.kind,a.limit)
