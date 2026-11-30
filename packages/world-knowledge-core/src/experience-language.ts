@@ -22,8 +22,8 @@ const concepts: readonly LibrarianConcept[] = [
     { id: "cooking_course", labels: ["Kochkurs", "Kochen lernen"] },
     { id: "billiards", labels: ["Billard", "Billard spielen", "Billiard"] },
     { id: "play", labels: ["playing"] },
-    { id: "birthday_party", labels: ["Geburtstagsfeier", "Geburtstagsfest", "Geburtstag feiern"] },
-    { id: "children_birthday", labels: ["Kindergeburtstag", "Kindergeburtstag feiern", "Kindergeburtstagsfeier"] },
+    { id: "birthday_party", labels: ["Geburtstagsfeier", "Geburtstagsfest", "Geburtstag feiern", "Geburtstag", "Geburtstagsparty", "birthday", "birthday party"] },
+    { id: "children_birthday", labels: ["Kindergeburtstag", "Kindergeburtstag feiern", "Kindergeburtstagsfeier", "Kindergeburtstagsfest", "Kindergeburtstagsparty", "Kindgeburtstag", "Kindgeburtstag feiern", "children birthday party", "kids birthday party"] },
     { id: "individual_registration", labels: ["Einzelanmeldung möglich", "Einzelanmeldung"] },
     { id: "group_registration_only", labels: ["Nur Gruppenanmeldung"] },
     { id: "no_membership_required", labels: ["Ohne Mitgliedschaft oder Abo", "Ohne Mitgliedschaft", "Kein Abo erforderlich"] },
@@ -187,7 +187,7 @@ export const EXPERIENCE_ACTIVITY_RELATIONS = Object.freeze([
 ]);
 export const experienceActivitySupports = (offered: string, requested: string): boolean => offered === requested
     || EXPERIENCE_ACTIVITY_RELATIONS.some(relation => relation.offered === offered && relation.requested === requested);
-export const EXPERIENCE_LANGUAGE_VERSION = "backyrd.world-knowledge.experience-language@28" as const;
+export const EXPERIENCE_LANGUAGE_VERSION = "backyrd.world-knowledge.experience-language@30" as const;
 export const EXPERIENCE_LANGUAGE_CONCEPTS = concepts;
 const legacyOfferConcepts: Readonly<Record<string, readonly string[]>> = {
     ...Object.fromEntries(OFFER_CATALOG.map(o=>[o.kind,[o.concept]])),

@@ -456,3 +456,148 @@ test('conversation_possible reaches scoped profile evidence without implying qui
  assert.equal(search(q,[quiet]).ranked.length,0);
  assert.equal(state(search(q,[quiet]),'talk'),'UNKNOWN');
 });
+
+test('celebration goals execute against scoped activities without rewriting the model handoff',async()=>{
+ const {validateNuknukCompactSearch}=await import('../dist/nuknuk-understanding.js');
+ const {inspectLunaMeaning}=await import('../dist/product-luna-meaning-contract.js');
+ const {compileLibrarianPlan}=await import('../dist/product-librarian-plan.js');
+ const party={...offer('birthday','PRIVATE_CELEBRATION',['inside'],[prop('experience.activity','Kindergeburtstag feiern')]),name:'Kindergeburtstag – Paket 1'};
+ const p=profile([party],[area()], 'ACTIVITIES_PLAY');
+ const b=binding(1970,p);
+ for(const key of ['experience.outcome','experience.activity','offer.kind']){
+  const f=fact('goal',key,'Kindgeburtstag feiern');
+  const raw={meaning:{entities:[{id:'a1',kind:'ACTIVITY',label:'Besuch'}],facts:[f]}};
+  const before=structuredClone(raw);
+  const parsed=validateNuknukCompactSearch(raw,{query:'Ich suche einen Ort für eine Kindergeburtstagsfeier.',reference:{now:'2026-11-30T12:00:00Z',timezone:'Europe/Zurich'}});
+  assert.deepEqual(raw,before);
+  assert.equal(parsed.requestState,'EXECUTABLE',key);
+  assert.equal(parsed.searchMeaning.facts[0].key,key);
+  assert.equal(parsed.searchMeaning.facts[0].modality,'REQUIRED');
+  assert.deepEqual(inspectLunaMeaning(parsed.searchMeaning),[]);
+  const plan=compileLibrarianPlan(parsed.plan);
+  assert.equal(plan.requirements.find(x=>x.factId==='goal').support,'SUPPORTED');
+  const r=search(parsed.plan,[b]);assert.equal(r.ranked.length,1,JSON.stringify(candidate(r)));
+  assert.equal(state(r,'goal'),'MET');assert.deepEqual(candidate(r).offerIds,['birthday']);
+ }
+ const generic=binding(1971,profile([{...party,id:'generic',properties:[],name:'Private Feier'}],[area()],'ACTIVITIES_PLAY'));
+ assert.equal(search(request([fact('goal','experience.outcome','Kindergeburtstag')]),[generic]).ranked.length,0);
+ const outcome=fact('goal','experience.outcome','Töpfern lernen');
+ assert.ok(inspectLunaMeaning({facts:[outcome],extensions:[]}).some(x=>x.code==='UNSUPPORTED_REQUIREMENT'||x.code==='CONCEPT_FAMILY_MISMATCH'));
+ assert.equal(search(request([outcome]),[b]).ranked.length,0);
+ const missing=structuredClone(p);missing.offers[0].properties=[prop('experience.activity',null,{state:'UNKNOWN'})];missing.offers[0].name='Paket';
+ assert.equal(search(request([fact('goal','experience.outcome','Kindergeburtstag')]),[binding(1972,missing)]).ranked.length,0);
+ const themed={...offer('exhibit','PERMANENT_EXHIBITION',['inside'],[],[]),name:'Geburtstag'};
+ assert.equal(search(request([fact('goal','experience.outcome','Geburtstag')]),[binding(1979,profile([themed],[area()],'MUSEUM'))]).ranked.length,0,'a birthday-themed exhibition is not a party service');
+ const roomOnly=profile([offer('regular','FULL_MEAL')],[area('inside',[prop('experience.activity','Kindergeburtstag feiern')])]);
+ assert.throws(()=>search(request([fact('goal','experience.outcome','Kindergeburtstag')]),[binding(1980,roomOnly)]),/experience_property_scope_invalid/,'the authoring boundary rejects activity evidence in a room');
+ const context=request([meal(),fact('occasion','experience.occasion','Geburtstag','CONTEXT')]);
+ assert.equal(search(context,[binding(1973,profile())]).ranked.length,1);
+ const excluded=request([fact('visit','experience.activity','private feier'),fact('no','experience.outcome','Kindergeburtstag','EXCLUDED')]);
+ assert.equal(search(excluded,[b]).ranked.length,0);
+ const generalBirthday=request([fact('goal','experience.outcome','Geburtstag')]);
+ assert.equal(search(generalBirthday,[b]).ranked.length,1);
+ const route=await exercise({text:'Eine Kindergeburtstagsfeier in Basel.',meaning:request([fact('goal','experience.outcome','Kindergeburtstag')]),catalog:[b]});
+ assert.equal(route.status,200);assert.ok(route.body.primaryCandidateId);
+});
+
+test('equally eligible museum offers match the visit instead of a neutral child-track lottery',()=>{
+ const main={...offer('ordinary','PERMANENT_EXHIBITION',['inside'],[],[]),name:'Reguläre Ausstellung'};
+ const child={...offer('child','SELF_GUIDED_VISIT',['inside'],[prop('participation.audience','Kinder von vier bis zwölf Jahren')],[]),name:'Interaktive Kinderspur durch die Ausstellung'};
+ const guided={...offer('guided','GUIDED_TOUR',['inside'],[],[]),name:'Museumsführung'};
+ const p=profile([child,guided,main],[area()],'MUSEUM');
+ const q=request([fact('museum','offer.kind','museum'),fact('father','people.relationship','father','CONTEXT',['p2'])]);
+ for(const offers of [[child,guided,main],[main,child,guided]]){
+  const r=search(q,[binding(1974,{...p,offers})]);assert.equal(r.ranked.length,1);assert.deepEqual(candidate(r).offerIds,['ordinary']);
+ }
+ const guidedRequest=request([fact('museum','offer.kind','museum'),fact('guide','experience.activity','guided')]);
+ const selected=candidate(search(guidedRequest,[binding(1974,p)])).offerIds;
+ assert.ok(selected.includes('guided'));assert.ok(!selected.includes('child'));
+ // A guided tour may accompany the separately evidenced exhibition visit.
+ const family=request([fact('museum','offer.kind','museum'),fact('daughter','people.relationship','daughter','CONTEXT',['p2']),fact('age','people.age',{amount:4,operator:'EQ',unit:'YEARS'},'CONTEXT',['p2'])]);
+ assert.deepEqual(candidate(search(family,[binding(1974,p)])).offerIds,['child']);
+ const adultDaughter=request([fact('museum','offer.kind','museum'),fact('daughter','people.relationship','daughter','CONTEXT',['p2']),fact('age','people.age',{amount:40,operator:'EQ',unit:'YEARS'},'CONTEXT',['p2'])]);
+ assert.deepEqual(candidate(search(adultDaughter,[binding(1974,p)])).offerIds,['ordinary']);
+ const teenager=request([fact('museum','offer.kind','museum'),fact('self','people.role','self','CONTEXT',['p1']),fact('age','people.age',{amount:17,operator:'EQ',unit:'YEARS'},'CONTEXT',['p1'])]);
+ assert.deepEqual(candidate(search(teenager,[binding(1974,p)])).offerIds,['ordinary']);
+ const familyMeal=request([meal(),fact('daughter','people.relationship','daughter','CONTEXT',['p2']),fact('age','people.age',{amount:4,operator:'EQ',unit:'YEARS'},'CONTEXT',['p2'])]);
+ const regularMeal=offer('regular-meal','DINNER',['inside'],[],[]);
+ const childMeal=offer('child-meal','DINNER',['inside'],[prop('participation.audience','Kinder')],[]);
+ assert.deepEqual(candidate(search(familyMeal,[binding(1981,profile([childMeal,regularMeal]))])).offerIds,['regular-meal'],'a family context must not substitute a child menu for the adult meal');
+ const dated=request([fact('museum','offer.kind','museum'),date()]);
+ const unavailable={...main,schedule:[{weekday:3,start:'09:00',end:'10:00'}]};
+ const r=search(dated,[binding(1974,{...p,offers:[unavailable,child]})]);
+ assert.equal(r.ranked.length,1);assert.deepEqual(candidate(r).offerIds,['child'],'offer purpose cannot override availability');
+});
+
+test('generic mixed-area visits cannot turn an indoor subsection into an entirely indoor visit',()=>{
+ const inside={...area('inside',[prop('location.setting','drinnen')]),name:'Tierhaus'};
+ const outside={...area('outside',[prop('location.setting','draussen')]),kind:'OUTDOOR',name:'Aussengelände'};
+ const visit={...offer('visit','VISIT',['inside','outside'],[prop('experience.activity','Zoo besuchen')],[]),name:'Zoobesuch'};
+ const q=request([fact('visit','experience.activity','Zoo besuchen'),fact('setting','offer.area','indoor')]);
+ const mixed=search(q,[binding(1975,profile([visit],[inside,outside],'ZOO'))]);
+ assert.equal(mixed.ranked.length,0);assert.equal(state(mixed,'setting'),'UNKNOWN');
+ assert.equal(candidate(mixed).facts.find(f=>f.factId==='setting').reason,'VISIT_AREA_SCOPE_NOT_PROVEN');
+ const onlyInside={...visit,areaIds:['inside']};
+ assert.equal(search(q,[binding(1976,profile([onlyInside],[inside,outside],'ZOO'))]).ranked.length,1);
+ const secondInside={...area('inside2',[prop('location.setting','drinnen')]),name:'Zweites Tierhaus'};
+ assert.equal(search(q,[binding(1977,profile([{...visit,areaIds:['inside','inside2']}],[inside,secondInside],'ZOO'))]).ranked.length,1);
+ const mealInside=request([meal(),fact('setting','offer.area','indoor')]);
+ assert.equal(search(mealInside,[binding(1978,profile([offer('meal','FULL_MEAL',['inside','terrace'])],[area(),area('terrace')]))]).ranked.length,1,'restaurant seating alternatives remain executable');
+});
+
+test('standalone beer and bar drinks prefer actual drink venues, not restaurants with a drinks list',async()=>{
+ for(const drink of ['Bier','Craft-Bier','Wein','Cocktails','Spirituosen','drinks']){
+  const q=request([fact('drink','food.drink',drink)]);
+  const r=originalBinding(1990,profile([offer('menu','DRINKS',['inside'],[prop('food.drink',drink)])]),[worldFact('classification.primary_category','EAT')]);
+  const pub=originalBinding(1991,profile([offer('bar','DRINKS',['inside'],[prop('food.drink',drink)])],[area()],'BAR'),[worldFact('classification.primary_category','DRINKS')]);
+  for(const catalog of [[r,pub],[pub,r]]){
+   const result=await exercise({text:drink+' trinken gehen',meaning:q,catalog});assert.equal(result.status,200);
+   assert.deepEqual(result.body.candidates.filter(c=>c.rank!==null).map(c=>c.spotId),[pub.decisionProjection.spotId,r.decisionProjection.spotId]);
+   assert.ok(result.body.candidates[0].reasons.some(r=>r.code==='primary-purpose-drinks'));
+   assert.equal(result.body.candidates[1].rankVector.primaryVisitPurposeState,'NOT_APPLICABLE');
+  }
+ }
+ const beer=request([fact('drink','food.drink','Bier')]);
+ const restaurant=originalBinding(1992,profile([offer('meal','DINNER',['inside'],[prop('food.drink','Bier')])]),[worldFact('classification.primary_category','EAT')]);
+ const closed=originalBinding(1993,profile([offer('bar','DRINKS',['inside'],[prop('food.drink','Bier'),prop('participation.permission','Vorübergehend geschlossen')])],[area()],'BAR'),[worldFact('classification.primary_category','DRINKS')]);
+ const missing=originalBinding(1994,profile([offer('bar','DRINKS')],[area()],'BAR'),[worldFact('classification.primary_category','DRINKS')]);
+ const result=await exercise({text:'Bier trinken gehen',meaning:beer,catalog:[closed,missing,restaurant]});
+ assert.deepEqual(result.body.candidates.filter(c=>c.rank!==null).map(c=>c.spotId),[restaurant.decisionProjection.spotId]);
+ const eatAndDrink=request([meal(),fact('beer','food.drink','Bier')]);
+ const mixed=await exercise({text:'Essen gehen und ein Bier dazu',meaning:eatAndDrink,catalog:[restaurant]});
+ assert.ok(mixed.body.primaryCandidateId);
+ assert.equal(mixed.body.candidates[0].rankVector.primaryVisitPurposeState,'CONFIRMED');
+ assert.ok(!mixed.body.candidates[0].reasons.some(r=>r.code==='primary-purpose-drinks'));
+ const cultural=profile([offer('exhibit','PERMANENT_EXHIBITION'),offer('bar','DRINKS',['inside'],[prop('food.drink','Bier')])],[area()],'MUSEUM');
+ const museum=originalBinding(1995,cultural,[worldFact('classification.primary_category','CULTURE_ARTS')]);
+ const exhibitAndBeer=request([fact('exhibit','experience.activity','exhibition'),fact('beer','food.drink','Bier','REQUIRED',['a2'])]);
+ const culture=await exercise({text:'Ausstellung anschauen und ein Bier trinken',meaning:exhibitAndBeer,catalog:[museum]});
+ assert.ok(culture.body.primaryCandidateId);assert.ok(!culture.body.candidates[0].reasons.some(r=>r.code==='primary-purpose-drinks'));
+});
+
+
+test('an aperitif meal-family fact keeps drinks-venue priority while explicit soft drinks do not invent a bar purpose',async()=>{
+ const r=originalBinding(1996,profile([offer('snacks','APERITIF')]),[worldFact('classification.primary_category','EAT')]);
+ const pub=originalBinding(1997,profile([offer('snacks','APERITIF')],[area()],'BAR'),[worldFact('classification.primary_category','DRINKS')]);
+ const result=await exercise({text:'Apéro',meaning:request([fact('drink','food.meal','aperitif')]),catalog:[r,pub]});
+ assert.equal(result.status,200);assert.equal(result.body.candidates[0].spotId,pub.decisionProjection.spotId);
+ assert.ok(result.body.candidates[0].reasons.some(r=>r.code==='primary-purpose-drinks'));
+ const tea=originalBinding(1998,profile([offer('tea','CAFE',['inside'],[prop('food.drink','Tee')])]),[worldFact('classification.primary_category','COFFEE_DAYTIME')]);
+ const soft=await exercise({text:'Tee trinken',meaning:request([fact('drink','food.drink','Tee')]),catalog:[tea]});
+ assert.ok(soft.body.primaryCandidateId);assert.ok(!soft.body.candidates[0].reasons.some(r=>r.code==='primary-purpose-drinks'));
+});
+
+test('a drinks visit selects the actual aperitif offer inside a pub while meals and closure keep precedence',()=>{
+ const food=offer('food','FULL_MEAL',['inside'],[prop('food.drink','Bier')]);
+ const aperitif=offer('aperitif','APERITIF',['inside'],[prop('food.drink','Bier')]);
+ const p=profile([food,aperitif],[area()],'BAR');
+ const beer=request([fact('beer','food.drink','Bier')]);
+ for(const offers of [[food,aperitif],[aperitif,food]]){
+  const r=search(beer,[binding(1999,{...p,offers})]);assert.equal(r.ranked.length,1);assert.deepEqual(candidate(r).offerIds,['aperitif']);
+ }
+ const dining=search(request([meal(),fact('beer','food.drink','Bier')]),[binding(1999,p)]);
+ assert.equal(dining.ranked.length,1);assert.deepEqual(candidate(dining).offerIds,['food']);
+ const closed={...aperitif,properties:[...aperitif.properties,prop('participation.permission','Vorübergehend geschlossen')]};
+ const available=search(beer,[binding(1999,{...p,offers:[food,closed]})]);
+ assert.equal(available.ranked.length,1);assert.deepEqual(candidate(available).offerIds,['food']);
+});

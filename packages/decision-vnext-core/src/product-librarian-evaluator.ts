@@ -2,9 +2,9 @@ import { baselSearchAnchor, librarianCityIdentifier, librarianDiscoveryLocalitie
 import { requiredRequestIssue, librarianSearchCriterion } from "./product-librarian-plan.js";
 import { librarianCompanionContext } from "./product-librarian-eligibility.js";
 import { decodeWorldQueryConstraint } from "./product-query-semantics.js";
-import { PRODUCT_LIBRARIAN_EVALUATOR_VERSION, PRODUCT_EVENT_LIBRARIAN_EVALUATOR_VERSION, librarianMandatoryEvidenceSatisfied } from "./product-librarian-language.js";
+import { PRODUCT_LIBRARIAN_EVALUATOR_VERSION, PRODUCT_EVENT_LIBRARIAN_EVALUATOR_VERSION, librarianMandatoryEvidenceSatisfied, librarianVisitPurpose } from "./product-librarian-language.js";
 import { projectDecisionEventOccurrences } from "./product-event-candidates.js";
-import { ACCEPTED_SOURCE_POLICY, REGISTRY_HASH, REGISTRY_VERSION, experienceBookingMode, librarianConcept, parseExperienceProfile } from "@backyrd/world-knowledge-core";
+import { ACCEPTED_SOURCE_POLICY, REGISTRY_HASH, REGISTRY_VERSION, experienceBookingMode, librarianConcept, parseExperienceProfile, spotTypeSupports } from "@backyrd/world-knowledge-core";
 import type { RelevantUserProjection } from "@backyrd/user-intelligence-vnext-core";
 import { contentHash, deepFreeze, withContentHash } from "./canonical.js";
 import { prepareLibrarianRequest, LUNA_LIBRARIAN_CONTRACT_VERSION, type LibrarianRequest, type LibrarianFact, type LunaExpression } from "./product-luna-librarian.js";
@@ -172,7 +172,7 @@ function assessment(candidate: LibrarianCandidate, world: ProductWorldView, cont
       : explanationLabels.get(`${f.family}:${rawValue}`) ?? explanationLabels.get(`${f.family}:${concept}`);
     const label = (smallVenue && f.modality !== "EXCLUDED" ? proven ? "ein kleines Lokal" : "die Grösse des Lokals" : detail) ?? familyLabels[f.family] ?? (f.family.startsWith("budget.") ? "dein Budget" : f.family.startsWith("time.") ? "die gewünschte Besuchszeit" : "dieser Teil deines Wunsches");
     return { reasonCode: ageRequirement ? "librarian-age-requirement" : ageNotice ? "librarian-age-rules-unconfirmed" : f.reason === "QUALITATIVE_PRICE_LEVEL_COMPARED" ? "librarian-relative-price-level" : proven ? `LBR_EVIDENCE:${semanticKey(f.factId)}` : factCode(f), domain: proven && f.family === "eligibility" ? "CONTEXT" : proven ? "WORLD" : "LIMITATION", sourceHash: contentHash({ candidateHash: candidate.candidateHash, fact: f }),
-      statementDe: ageRequirementText ?? (f.reason === "QUALITATIVE_PRICE_SCOPE_UNBOUND" ? "Das Preisniveau des gesamten Ortes belegt nicht die Kosten dieses Essensangebots." : f.reason === "QUALITATIVE_PRICE_EVIDENCE_MISSING" ? "Für dieses Angebot ist kein auswertbares Preisniveau hinterlegt." : f.reason === "QUALITATIVE_PRICE_EVIDENCE_CONFLICT" ? "Die hinterlegten Preisangaben widersprechen sich." : f.reason === "QUALITATIVE_PRICE_LEVEL_COMPARED" ? proven ? "Das hinterlegte Preisniveau passt zu deinem Preiswunsch. Konkrete Preise können abweichen." : "Das hinterlegte Preisniveau liegt über deinem Preiswunsch. Konkrete Preise bitte prüfen." : f.reason === "PARTICIPANT_AGES_MEET_VERIFIED_MINIMUM" ? "Die hinterlegte Altersgrenze wird von den berücksichtigten Personen erfüllt." : ageNotice ? "Die konkrete Alterseignung ist hier nicht vollständig dokumentiert. Bekannte Alters- und Begleitregeln werden berücksichtigt." : f.reason === "ADULT_ACCOMPANIMENT_CONTEXT_CONFIRMED" ? "Die nötige erwachsene Begleitung wird aus deinem Besuchskontext berücksichtigt." : f.reason === "REQUIRED_ADULT_ACCOMPANIMENT_EXPLICITLY_ABSENT" ? "Für das genannte Kinderalter ist erwachsene Begleitung erforderlich; die Kinder sollen aber allein teilnehmen." : f.reason === "OFFER_OCCASION_CONTEXT_NOT_PROVEN" ? "Dieses Angebot ist für einen besonderen Anlass vorgesehen. Dass dieser Anlass zu deiner Suche passt, ist nicht bestätigt." : f.reason === "OFFER_OCCASION_EXCLUDED" ? "Dieses Angebot gehört zu einem Anlass, den du ausgeschlossen hast." : proven ? f.reason === "BOOKING_RECOMMENDED_NOT_MANDATORY" ? "Eine Reservation ist empfohlen, aber nicht vorgeschrieben. Freie Plätze sind nicht bestätigt." : f.reason === "SCOPED_PRICE_RANGE_BUDGET_CONFIRMED" ? "Dein Budget passt zur hinterlegten Preisspanne." : f.modality === "EXCLUDED" ? "Dein Ausschluss ist berücksichtigt." : `Bestätigt: ${label}.` : f.state === "FAILED" ? f.modality === "EXCLUDED" ? "Ein ausdrücklich ausgeschlossener Inhalt ist hier vorhanden." : `Nicht passend: ${label}.` : f.diagnosis === "UNSUPPORTED_REQUIREMENT" ? `Diesen Wunsch können wir noch nicht zuverlässig prüfen: ${label}.` : f.diagnosis === "REQUEST_NEEDS_CLARIFICATION" ? "Welches Budget pro Person passt für dich?" : `Noch nicht bestätigt: ${label}.`),
+      statementDe: ageRequirementText ?? (f.reason === "QUALITATIVE_PRICE_SCOPE_UNBOUND" ? "Das Preisniveau des gesamten Ortes belegt nicht die Kosten dieses Essensangebots." : f.reason === "QUALITATIVE_PRICE_EVIDENCE_MISSING" ? "Für dieses Angebot ist kein auswertbares Preisniveau hinterlegt." : f.reason === "QUALITATIVE_PRICE_EVIDENCE_CONFLICT" ? "Die hinterlegten Preisangaben widersprechen sich." : f.reason === "QUALITATIVE_PRICE_LEVEL_COMPARED" ? proven ? "Das hinterlegte Preisniveau passt zu deinem Preiswunsch. Konkrete Preise können abweichen." : "Das hinterlegte Preisniveau liegt über deinem Preiswunsch. Konkrete Preise bitte prüfen." : f.reason === "PARTICIPANT_AGES_MEET_VERIFIED_MINIMUM" ? "Die hinterlegte Altersgrenze wird von den berücksichtigten Personen erfüllt." : ageNotice ? "Die konkrete Alterseignung ist hier nicht vollständig dokumentiert. Bekannte Alters- und Begleitregeln werden berücksichtigt." : f.reason === "ADULT_ACCOMPANIMENT_CONTEXT_CONFIRMED" ? "Die nötige erwachsene Begleitung wird aus deinem Besuchskontext berücksichtigt." : f.reason === "REQUIRED_ADULT_ACCOMPANIMENT_EXPLICITLY_ABSENT" ? "Für das genannte Kinderalter ist erwachsene Begleitung erforderlich; die Kinder sollen aber allein teilnehmen." : f.reason === "VISIT_AREA_SCOPE_NOT_PROVEN" ? "Ein passender Teilbereich ist dokumentiert. Dass der gesamte Besuch im gewünschten Innen- oder Aussenbereich stattfinden kann, ist nicht belegt." : f.reason === "OFFER_OCCASION_CONTEXT_NOT_PROVEN" ? "Dieses Angebot ist für einen besonderen Anlass vorgesehen. Dass dieser Anlass zu deiner Suche passt, ist nicht bestätigt." : f.reason === "OFFER_OCCASION_EXCLUDED" ? "Dieses Angebot gehört zu einem Anlass, den du ausgeschlossen hast." : proven ? f.reason === "BOOKING_RECOMMENDED_NOT_MANDATORY" ? "Eine Reservation ist empfohlen, aber nicht vorgeschrieben. Freie Plätze sind nicht bestätigt." : f.reason === "SCOPED_PRICE_RANGE_BUDGET_CONFIRMED" ? "Dein Budget passt zur hinterlegten Preisspanne." : f.modality === "EXCLUDED" ? "Dein Ausschluss ist berücksichtigt." : `Bestätigt: ${label}.` : f.state === "FAILED" ? f.modality === "EXCLUDED" ? "Ein ausdrücklich ausgeschlossener Inhalt ist hier vorhanden." : `Nicht passend: ${label}.` : f.diagnosis === "UNSUPPORTED_REQUIREMENT" ? `Diesen Wunsch können wir noch nicht zuverlässig prüfen: ${label}.` : f.diagnosis === "REQUEST_NEEDS_CLARIFICATION" ? "Welches Budget pro Person passt für dich?" : `Noch nicht bestätigt: ${label}.`),
       confirmed: proven };
   }).filter((reason, index, rows) => reason.reasonCode !== "librarian-age-rules-unconfirmed" || rows.findIndex(row => row.reasonCode === reason.reasonCode) === index);
   // Branch evidence is conditional, even if the visit is fully supported in that branch.
@@ -245,7 +245,7 @@ function assessment(candidate: LibrarianCandidate, world: ProductWorldView, cont
     : undefined;
   const explanatoryProfile = profileEntry ? parseExperienceProfile(profileEntry.value) : null;
   if (profileEntry && candidate.offerIds.length) {
-    const activityIds = new Set(candidate.facts.filter(f => f.state === "MET" && (["experience.activity", "offer.kind", "condition.children"].includes(f.family) || f.family.startsWith("food."))).flatMap(f => f.offerIds));
+    const activityIds = new Set(candidate.facts.filter(f => f.state === "MET" && (["experience.activity", "offer.kind", "condition.children", "experience.outcome", "experience.occasion"].includes(f.family) || f.family.startsWith("food."))).flatMap(f => f.offerIds));
     const offers = explanatoryProfile!.offers.filter(o => activityIds.has(o.id));
     const conditional = candidate.conditionalPlans.length > 0 || candidate.status !== "CONFIRMED";
     if (offers.length) reasons.unshift({ reasonCode: "librarian-selected-offers", domain: conditional ? "LIMITATION" : "WORLD", sourceHash: contentHash({ entryHash: profileEntry.entryHash, offerIds: offers.map(o => o.id) }),
@@ -292,27 +292,26 @@ function assessment(candidate: LibrarianCandidate, world: ProductWorldView, cont
   // different primary venue. Positive classification evidence affects order
   // only, never proves meals, access or availability and never excludes a café
   // inside a museum. A requested non-food activity disables this preference.
-  const foodConcepts = new Set(["pizzeria","meal","lunch","dinner","breakfast","brunch","snacks","aperitif","drinks","coffee"]);
-  const activeDuties = meaning.facts.filter(f => f.modality === "REQUIRED");
-  const foodCore = activeDuties.some(f => ["experience.activity","offer.kind","food.meal","food.drink","food.dish"].includes(f.key));
-  const otherCore = activeDuties.some(f => ["experience.activity","offer.kind","condition.children"].includes(f.key)
-    && (f.value.kind !== "TEXT" || !foodConcepts.has(librarianConcept(f.value.text) ?? "")))
-    || activeDuties.some(f => ["offer.feature","offer.facility"].includes(f.key) && f.value.kind === "TEXT" && librarianConcept(f.value.text) === "playground");
-  const primaryGastronomy = !event && foodCore && !otherCore && ["EAT","DRINKS","COFFEE_DAYTIME"].includes(world.spot.classification.primaryCategory ?? "");
-  const consumption = activeDuties.filter(f => ["experience.activity","offer.kind","food.meal","food.drink","food.dish"].includes(f.key));
-  const coffeeVisit = !otherCore && consumption.some(f=>f.value.kind === "TEXT" && librarianConcept(f.value.text) === "coffee")
-    && consumption.every(f => f.value.kind === "TEXT" && (librarianConcept(f.value.text) === "coffee"
-      || f.key === "food.dish" && ["world-value:CAKE","world-value:BAKED_GOODS"].includes(librarianConcept(f.value.text) ?? "")));
+  const activeDuties = meaning.facts.filter(f => f.modality === "REQUIRED" && candidate.selectedFactIds.includes(f.id));
+  const visitPurpose = librarianVisitPurpose(activeDuties);
+  const primaryGastronomy = !event && visitPurpose !== null && ["EAT","DRINKS","COFFEE_DAYTIME"].includes(world.spot.classification.primaryCategory ?? "");
+  const coffeeVisit = visitPurpose === "COFFEE", drinksVisit = visitPurpose === "DRINKS";
   // A consumable coffee is sufficient for eligibility, but a dedicated cafe
   // is better evidence for a standalone coffee visit than incidental catering.
   // Mixed museum/coffee visits keep their own main purpose and offer proofs.
   const dedicatedCoffee = !event && coffeeVisit && (world.spot.classification.primaryCategory === "COFFEE_DAYTIME"
     || explanatoryProfile?.offers.some(o => candidate.offerIds.includes(o.id) && o.kind === "CAFE") === true);
-  const primaryPurpose = coffeeVisit ? dedicatedCoffee : primaryGastronomy;
+  // A restaurant's generic drinks offer is not evidence of an independent bar.
+  // The beverage itself must already be proven by the normal eligibility path.
+  const dedicatedDrinks = !event && drinksVisit && (world.spot.classification.primaryCategory === "DRINKS"
+    || world.spot.classification.placeTypes.some(type => spotTypeSupports(type, "BAR") || spotTypeSupports(type, "BREWERY")));
+  const primaryPurpose = coffeeVisit ? dedicatedCoffee : drinksVisit ? dedicatedDrinks : primaryGastronomy;
   if (dedicatedCoffee) reasons.push({reasonCode:"primary-purpose-coffee",domain:"WORLD",
     sourceHash:contentHash({world:world.snapshotHash,offers:candidate.offerIds,policy:"DEDICATED_COFFEE_VISIT"}),
     statementDe:"Ein eigenständiges Café- oder Kaffeeangebot passt zum Hauptanlass deines Besuchs.",confirmed:true});
-  if (primaryGastronomy && !coffeeVisit) reasons.push({reasonCode:"primary-purpose-gastronomy",domain:"WORLD",sourceHash:world.snapshotHash,
+  if (dedicatedDrinks) reasons.push({reasonCode:"primary-purpose-drinks",domain:"WORLD",sourceHash:world.snapshotHash,
+    statementDe:"Der Ort ist als Bar, Pub oder vergleichbarer Getränkeort eingeordnet und passt zum Hauptanlass deines Besuchs.",confirmed:true});
+  if (primaryGastronomy && !coffeeVisit && !drinksVisit) reasons.push({reasonCode:"primary-purpose-gastronomy",domain:"WORLD",sourceHash:world.snapshotHash,
     statementDe:"Der Ort ist als Gastronomie eingeordnet und passt damit zum gewünschten Essens- oder Getränkebesuch.",confirmed:true});
   const youngChildDiscovery = activeDuties.some(f=>f.key==="experience.activity" && f.value.kind==="TEXT" && librarianConcept(f.value.text)==="open_discovery")
     && librarianCompanionContext(meaning,meaning.facts).familyCompanionship

@@ -2,10 +2,10 @@ import { BASEL_PROXIMITY_METERS, baselCityCentreEvidence, baselNeighborhoodAt, b
 import { eventVisitAvailability, eventFactMatch } from "./product-event-candidates.js";
 import { compileLibrarianPlan, librarianDecisionProof, combineLibrarianDecisionProof, librarianFacilityIsVisit, librarianFacilityVisitAreaKinds, librarianDiagnosis, type LibrarianDiagnosis } from "./product-librarian-plan.js";
 import { bookingEvidence, takeawayEvidence, externalConsumptionEvidence, qualitativePriceEvidence, LIBRARIAN_KNOWLEDGE_POLICY, type DomainEvidence } from "./product-librarian-knowledge.js";
-import { librarianAllAgesSuitability, librarianRankingPreference, librarianMandatoryEvidenceSatisfied, librarianFactPropertySourceKeys, librarianFacilityConcept, librarianMealExtentConcept } from "./product-librarian-language.js";
+import { librarianAllAgesSuitability, librarianRankingPreference, librarianMandatoryEvidenceSatisfied, librarianFactPropertySourceKeys, librarianFacilityConcept, librarianMealExtentConcept, librarianFactStrategy, librarianCelebrationConcept, librarianVisitPurpose } from "./product-librarian-language.js";
 import { assessLibrarianAccessibility, assessLegacyLibrarianFact, assessLibrarianPlaceType, requestedLibrarianPlaceType, LIBRARIAN_PLACE_TYPE_LANGUAGE, LIBRARIAN_WORLD_LANGUAGE_VERSION } from "./product-librarian-world-language.js";
 import { LibrarianSemanticIndex, parseAcceptedLibrarianMeaningRegistry } from "./product-librarian-semantics.js";
-import { librarianGlobalEligibility, librarianCompanionContext } from "./product-librarian-eligibility.js";
+import { librarianGlobalEligibility, librarianCompanionContext, librarianOfferOccasions } from "./product-librarian-eligibility.js";
 import { ACCEPTED_SOURCE_POLICY, experienceBookingMode, spotTypeSupports, experienceActivitySupports, declaredExperienceConcepts, parseExperienceProfile, hasOfferModule, SPOT_TYPE_CATALOG, OFFER_CATALOG, type ExperienceProfile, type ExperienceProperty, type ExperienceOffer, type ExperiencePrice } from "@backyrd/world-knowledge-core";
 import { contentHash, deepFreeze } from "./canonical.js";
 import { prepareLibrarianRequest, LUNA_LIBRARIAN_CONTRACT_VERSION, type LibrarianFact, type LibrarianRequest, type LunaExpression } from "./product-luna-librarian.js";
@@ -147,7 +147,7 @@ function collectFacts(node: LunaExpression): readonly string[] {
  * emitted family; only establish which typed offer can witness it. Specific
  * drinks (wine, beer, etc.) still need their own property evidence. */
 function offerDuty(fact: LibrarianFact): boolean {
-    if (["experience.activity", "offer.kind"].includes(fact.key)) return true;
+    if (["experience.activity", "offer.kind"].includes(fact.key) || librarianCelebrationConcept(fact)) return true;
     if (fact.value.kind !== "TEXT") return false;
     const concept = librarianConcept(fact.value.text);
     return ["food.meal", "food.option"].includes(fact.key) && ["meal", "lunch", "dinner", "breakfast", "brunch", "snacks", "aperitif"].includes(concept ?? "")
@@ -276,7 +276,7 @@ function propertyTruth(property: ExperienceProperty, fact: LibrarianFact): Match
             const actual = librarianConcept(property.value);
             if (actual && desired && experienceActivitySupports(actual, desired)) return "MET";
         }
-        if (fact.key === "experience.activity" && property.key === "experience.activity") {
+        if ((fact.key === "experience.activity" || librarianCelebrationConcept(fact)) && property.key === "experience.activity") {
             const actual = librarianConcept(property.value);
             if (actual && desired && experienceActivitySupports(actual, desired)) return "MET";
             if (desired && declaredExperienceConcepts(property.value, "ITEM_LIST").includes(desired)) return "MET";
@@ -358,7 +358,7 @@ function atom(request: LibrarianRequest, fact: LibrarianFact, world: ProductWorl
         return report("NOT_REQUIRED", "NO_MATCHING_DUTY");
     if (contextual(fact))
         return report("CONTEXT", "RETAINED_AS_REQUEST_CONTEXT");
-    if (LIBRARIAN_FAMILY_STRATEGIES[fact.key] === "UNSUPPORTED" && !semantics?.sourceKeys(fact).length)
+    if (librarianFactStrategy(fact) === "UNSUPPORTED" && !semantics?.sourceKeys(fact).length)
         return report("UNKNOWN", "REQUEST_EVALUATOR_NOT_IMPLEMENTED");
     if (fact.key === "people.count" && fact.value.kind === "COUNT")
         return report("UNKNOWN", "DEFERRED_TO_SCOPED_GROUP_CAPACITY");
@@ -503,11 +503,25 @@ function atom(request: LibrarianRequest, fact: LibrarianFact, world: ProductWorl
     const familyDiscovery = fact.modality !== "EXCLUDED" && concept === "open_discovery"
         && librarianCompanionContext(request, request.facts).hasMinorChild;
     let familySuitabilityMissing = false;
+    let partialVisitArea = false;
     let steamBathNotImmersion = false;
     const positives: Witness[] = [], negatives: Witness[] = [], uncertain: Witness[] = [];
     const add = (truth: MatchTruth, offer: ExperienceOffer | null, areaId: string | null, evidence: unknown, conditional = false, sourceHashes: readonly string[] = []) => {
         // A nonmatching/unknown value is not evidence of semantic support.
         if (truth === "UNKNOWN") return;
+        // A generic visit spanning indoor and outdoor areas is not proof that
+        // the whole requested experience can stay in the chosen setting.
+        // Apply this to every evidence source, including location.setting.
+        if (truth === "MET" && physicalArea && offer?.kind === "VISIT"
+            && ["indoor", "outdoor"].includes(concept ?? "")) {
+            const opposite = concept === "indoor" ? "outdoor" : "indoor";
+            const mixed = profile.areas.some(area => offer.areaIds.includes(area.id)
+                && ((AREA_CONCEPTS[area.kind] ?? []).includes(opposite)
+                    || area.properties.some(p => p.key === "location.setting" && p.state === "KNOWN"
+                        && typeof p.value === "string" && librarianConcept(p.value) === opposite
+                        && librarianConditions(p.conditions, visit) !== "FAILED")));
+            if (mixed) { conditional = true; partialVisitArea = true; }
+        }
         // Registration, membership, level, stay and water conditions concern
         // the selected service. Sharing a room is not sharing those rules.
         if (offerBoundCondition && conditionActivities.length
@@ -666,12 +680,13 @@ function atom(request: LibrarianRequest, fact: LibrarianFact, world: ProductWorl
                     add("MET", offer, areaId, { kind: offer.kind, exhibitionVisit: offer.name });
         }
     }
-    if (desired && ["experience.activity", "offer.kind", "offer.feature", "atmosphere.music", "condition.children"].includes(fact.key)) {
+    if (desired && (["experience.activity", "offer.kind", "offer.feature", "atmosphere.music", "condition.children"].includes(fact.key) || librarianCelebrationConcept(fact))) {
         for (const offer of profile.offers) {
             const declared = declaredExperienceConcepts(offer.name, "OFFER_NAME");
             const genericChildMeal = ["condition.children", "experience.activity", "offer.kind"].includes(fact.key) && desired === "children_activity"
                 && (OFFER_CONCEPTS[offer.kind] ?? []).some(activity => ["meal", "drinks", "snacks"].includes(activity));
-            if (!genericChildMeal && declared.some(actual => experienceActivitySupports(actual, desired)))
+            if (!genericChildMeal && (!librarianCelebrationConcept(fact) || librarianOfferOccasions(offer).length > 0)
+                && declared.some(actual => experienceActivitySupports(actual, desired)))
                 for (const areaId of offer.areaIds.length ? offer.areaIds : [null]) add("MET", offer, areaId, {declaredOfferName: offer.name});
             if (["condition.children", "experience.activity", "offer.kind"].includes(fact.key) && desired === "children_activity") {
                 // "All ages" is explicit suitability, independent of offer
@@ -708,7 +723,7 @@ function atom(request: LibrarianRequest, fact: LibrarianFact, world: ProductWorl
                     || typeof p.value === "string" && ["indoor", "outdoor", "terrace"].includes(librarianConcept(p.value) ?? "")))) {
                 const offers = profile.offers.filter(o => o.areaIds.includes(area.id));
                 for (const offer of offers)
-                    add("MET", offer, area.id, area, offer.kind === "VISIT" && offer.areaIds.length > 1);
+                    add("MET", offer, area.id, area);
             }
     }
     // An authored offer or area can identify the setting of this activity.
@@ -734,6 +749,8 @@ function atom(request: LibrarianRequest, fact: LibrarianFact, world: ProductWorl
     let knownValueChecks = 0, unknownValueChecks = 0, outsideConditionChecks = 0;
     let typedWorldLimitation: string | null = null;
     const inspect = (properties: readonly ExperienceProperty[], offer: ExperienceOffer | null, areaId: string | null, areaScoped = false) => {
+        // Organising a celebration needs its own offering, not a theme or room.
+        if (librarianCelebrationConcept(fact) && (!offer || areaScoped)) return;
         for (const property of properties.filter(p => keys.includes(p.key) || viewFromOffer && p.key === "experience.activity"
             && offer?.kind === "SELF_GUIDED_VISIT" && areaId !== null)) {
             if (property.key === "stay.minimum_nights" && fact.key === "participation.requirement"
@@ -846,7 +863,7 @@ function atom(request: LibrarianRequest, fact: LibrarianFact, world: ProductWorl
     const unresolvedReason = familySuitabilityMissing ? "FAMILY_ACTIVITY_SUITABILITY_NOT_DOCUMENTED" : steamBathNotImmersion ? "STEAM_BATH_NOT_IMMERSION_EVIDENCE" : !observedKeys.size && typedWorldLimitation ? typedWorldLimitation : !observedKeys.size ? "PROPERTY_FAMILY_NOT_RECORDED"
         : !knownValueChecks && outsideConditionChecks && !unknownValueChecks ? "PROPERTY_OUTSIDE_REQUESTED_CONDITIONS"
         : !knownValueChecks ? "PROPERTY_VALUE_NOT_KNOWN" : "PROPERTY_VALUE_NOT_PROVEN";
-    return report("UNKNOWN", uncertain.length ? "CONDITIONS_OR_AVAILABILITY_UNKNOWN" : unresolvedReason, unique(uncertain));
+    return report("UNKNOWN", uncertain.length ? partialVisitArea ? "VISIT_AREA_SCOPE_NOT_PROVEN" : "CONDITIONS_OR_AVAILABILITY_UNKNOWN" : unresolvedReason, unique(uncertain));
 }
 function countPeople(facts: readonly LibrarianFact[], request: LibrarianRequest): number | null {
     const counts = facts.filter(f => f.key === "people.count" && !["EXCLUDED", "PREFERRED", "NOT_REQUIRED"].includes(f.modality) && f.value.kind === "COUNT" && f.value.operator === "EQ");
@@ -1218,6 +1235,37 @@ function prepareScenario(request: LibrarianRequest, scenario: Scenario, timezone
     return { scenario, selected, activeRequest, preferenceIds, visit, temporalVisits };
 }
 
+/** Select among equally eligible physical alternatives using authored audience
+ * and explicit requested format. This never asserts age eligibility or changes
+ * a hard duty; generic visits prefer ordinary exhibitions over special formats. */
+function offerVisitFit(request: LibrarianRequest, facts: readonly LibrarianFact[], profile: ExperienceProfile | null, state: State, visit: VisitWindow): {readonly purposeMismatch: number; readonly specialization: number} {
+    if (!profile) return {purposeMismatch:0,specialization:0};
+    const companion = librarianCompanionContext(request, facts);
+    const childVisit = companion.familyWithMinor && companion.hasYoungChild
+        || facts.some(f => f.modality === "REQUIRED" && f.value.kind === "TEXT"
+            && ["children_activity", "children_course"].includes(librarianConcept(f.value.text) ?? ""));
+    const offers = profile.offers.filter(o => state.offerIds.includes(o.id));
+    const purpose = librarianVisitPurpose(facts);
+    const purposeMismatch = offers.filter(o => purpose === "COFFEE" ? o.kind !== "CAFE"
+        : purpose === "DRINKS" ? !["DRINKS", "APERITIF"].includes(o.kind) : false).length;
+    const specialization = offers.reduce((score, offer) => {
+        const childSpecific = offer.kind === "CHILDREN_COURSE" || offer.properties.some(p =>
+            p.key === "participation.audience" && p.state === "KNOWN" && typeof p.value === "string"
+            && /^(?:nur (?:für )?)?(?:kinder|kleinkinder|jugendliche|familien)(?:\s|$)/iu.test(librarianTerm(p.value))
+            && !/\b(?:und erwachsene|alle altersgruppen)\b/iu.test(p.value)
+            && librarianConditions(p.conditions, visit) === "MET");
+        const explicitFormat = facts.some(f => ["REQUIRED", "PREFERRED"].includes(f.modality)
+            && ["experience.activity", "offer.kind", "participation.format"].includes(f.key)
+            && f.value.kind === "TEXT" && (OFFER_CONCEPTS[offer.kind] ?? []).includes(librarianConcept(f.value.text) ?? "")
+            && !["museum", "exhibition", "visit", "open_discovery"].includes(librarianConcept(f.value.text) ?? ""));
+        const programme = offer.kind === "GUIDED_TOUR" || hasOfferModule(offer.kind, "instructed");
+        // Accompanying a child does not turn an adult meal or room into a child offer.
+        const childActivityVisit = childVisit && !hasOfferModule(offer.kind, "food") && !hasOfferModule(offer.kind, "stay");
+        return score + (childSpecific !== childActivityVisit ? 1 : 0) + (programme && !explicitFormat ? 1 : 0);
+    }, 0);
+    return {purposeMismatch,specialization};
+}
+
 function assessScenario(request: LibrarianRequest, world: ProductWorldView, prepared: ReturnType<typeof prepareScenario>, now: string, semantics: LibrarianSemanticIndex | null, profiles: Map<string, ExperienceProfile>): Omit<LibrarianCandidate, "candidateHash"> {
     const { scenario, selected, activeRequest, preferenceIds, visit, temporalVisits } = prepared;
     const source = profileFor(world, visit, now, profiles), profile = source?.profile ?? null;
@@ -1353,8 +1401,8 @@ function assessScenario(request: LibrarianRequest, world: ProductWorldView, prep
         const proof = librarianDecisionProof(request, next, selected.map(f => f.id));
         const failures = next.filter(r => proof.failedFactIds.includes(r.factId)), unknown = next.filter(r => proof.unknownFactIds.includes(r.factId));
         const preferenceMatches = next.filter(r => r.modality === "PREFERRED" && r.state === "MET" && (!allAtoms.find(a => a.report.factId === r.factId)?.witnesses.length || allAtoms.find(a => a.report.factId === r.factId)!.witnesses.some(w => join(state, w) !== null))).map(r => r.factId);
-        return { state, next, failures, unknown, preferences: preferenceMatches, tieBreaker: contentHash(state) };
-    }).sort((a, b) => a.failures.length - b.failures.length || a.unknown.length - b.unknown.length || b.preferences.length - a.preferences.length || a.state.offerIds.length - b.state.offerIds.length || a.state.areaIds.length - b.state.areaIds.length || a.tieBreaker.localeCompare(b.tieBreaker));
+        return { state, next, failures, unknown, preferences: preferenceMatches, offerFit: offerVisitFit(activeRequest, selected, profile, state, visit), tieBreaker: contentHash(state) };
+    }).sort((a, b) => a.failures.length - b.failures.length || a.unknown.length - b.unknown.length || b.preferences.length - a.preferences.length || a.state.offerIds.length - b.state.offerIds.length || a.offerFit.purposeMismatch - b.offerFit.purposeMismatch || a.offerFit.specialization - b.offerFit.specialization || a.state.areaIds.length - b.state.areaIds.length || a.tieBreaker.localeCompare(b.tieBreaker));
     const best = scored[0], facts = (best?.next ?? reports).map(r => limited && r.state === "FAILED" && !["LOCATION", "eligibility"].includes(r.family) ? { ...r, state: "UNKNOWN" as const, reason: "WITNESS_SEARCH_LIMIT" } : r).map(r => {
         const diagnosis = r.state === "UNKNOWN" ? librarianDiagnosis(r.reason) : undefined;
         return diagnosis ? { ...r, diagnosis } : r;

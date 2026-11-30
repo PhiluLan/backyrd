@@ -1,6 +1,6 @@
 import { BOOLEAN_CONCEPTS, OFFER_CATALOG, librarianConcept } from '@backyrd/world-knowledge-core';
 import { contentHash, deepFreeze } from './canonical.js';
-import { LIBRARIAN_FAMILY_STRATEGIES } from './product-librarian-language.js';
+import { LIBRARIAN_FAMILY_STRATEGIES, librarianFactStrategy, librarianCelebrationConcept } from './product-librarian-language.js';
 import type { LunaFactKey, LunaMeaningOutput } from './product-luna-librarian.js';
 
 /** Shared provider instruction and executable boundary. These are exact domain
@@ -68,8 +68,8 @@ export function inspectLunaMeaning(output: LunaMeaningOutput, sourceText?: strin
       && fact.value.text.trim() === 'Baden' && /\b(?:in|nach|bei|aus)\s+Baden\b/iu.test(sourceText ?? '')) return [];
     const concept = 'text' in fact.value ? librarianConcept(fact.value.text) : null;
     const allowed = concept ? rules[concept] : undefined;
-    if (allowed && !allowed.includes(fact.key)) return [{factId:fact.id,code:'CONCEPT_FAMILY_MISMATCH' as const,allowedFamilies:allowed}];
-    if (['REQUIRED', 'EXCLUDED'].includes(fact.modality) && LIBRARIAN_FAMILY_STRATEGIES[fact.key] === 'UNSUPPORTED') return [{factId:fact.id,code:'UNSUPPORTED_REQUIREMENT' as const,allowedFamilies:[]}];
+    if (allowed && !allowed.includes(fact.key) && !librarianCelebrationConcept(fact)) return [{factId:fact.id,code:'CONCEPT_FAMILY_MISMATCH' as const,allowedFamilies:allowed}];
+    if (['REQUIRED', 'EXCLUDED'].includes(fact.modality) && librarianFactStrategy(fact) === 'UNSUPPORTED') return [{factId:fact.id,code:'UNSUPPORTED_REQUIREMENT' as const,allowedFamilies:[]}];
     return [];
   }).concat(output.extensions.filter(extension => ['REQUIRED', 'EXCLUDED'].includes(extension.modality)).map<LunaMeaningIssue>(extension => {
     const concept=librarianConcept(extension.description);

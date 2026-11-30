@@ -349,3 +349,50 @@ This is a PRODUCT_RELEASE change in Decision core and its existing regression
 tests. It changes no client contract, database schema, grants, consent or
 learning policy. Publication still requires the exact-Main certified Product
 artifact and manual Production release; source code alone is not live evidence.
+
+
+### Celebration handoff and offer selection
+
+Matching revision 71, World experience language revision 30 and evaluators
+29/30 extend the existing Bibliothekar path. Known party/birthday/children's
+birthday concepts can use scoped activity evidence when emitted as
+`experience.outcome`, `experience.activity` or `offer.kind`. The original model
+family, ID, scope and modality remain unchanged. `experience.occasion` retains
+its context-only contract. Arbitrary outcomes, learning goals, unrelated themes,
+generic child friendliness and a generic private-party offering cannot prove a
+children's birthday. Explicit party exclusions remain binding. No new Spot field,
+provider instruction, prompt, adapter or model training is introduced.
+
+After mandatory evidence, availability and preferences, equally eligible offer
+alternatives prefer an ordinary visit over an unrequested guided/instructed
+format or a documented child-specific offer. An explicitly requested child
+activity or known young-child family visit can prefer the child-specific offer;
+this is relevance, not proof of age eligibility. Explicit formats, required
+constraints and availability retain precedence. Authored audience data and typed
+offer kinds supply the signal; the user sentence is not reparsed.
+
+A generic `VISIT` spanning documented indoor and outdoor areas cannot confirm a
+required setting from one matching subsection alone. Every evidence path,
+including authored `location.setting`, retains this scope uncertainty. Purely
+indoor visits and restaurant seating alternatives remain supported. Such mixed
+visits stay unconfirmed with a specific scope explanation instead of claiming a
+fully indoor or outdoor experience.
+
+
+For a standalone beer, wine, cocktail, spirits, generic drinks or apéro visit,
+the same primary-purpose axis prefers positively classified bars, pubs,
+breweries and other drinks venues over incidental restaurant beverages. A
+restaurant's generic `DRINKS` offer alone cannot earn this priority. Beverage
+availability, entry rules, requested time and all other hard conditions are
+still proven first. A meal or museum plus a drink retains its main purpose;
+unselected alternative branches do not supply ranking duties. Coffee keeps its
+separate dedicated-café rule. Restaurant alternatives are retained, not declared
+unable to serve drinks.
+
+The same typed visit-purpose helper also chooses between eligible offers within
+a spot: standalone coffee prefers an actual `CAFE` offer, while a drinks visit
+prefers an existing `DRINKS` or `APERITIF` offer over a meal or tasting that merely
+lists that beverage. A missing dedicated offer is never invented and does not
+remove an otherwise valid alternative. Mandatory constraints, availability,
+preferences and the minimal complete offer set remain ahead of these purpose
+and audience tie-breakers.
