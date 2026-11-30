@@ -37,6 +37,14 @@ class TemporalTrainingGuards(unittest.TestCase):
   self.assertEqual(len(training.training_batches(list(range(696)),training.R12_RECIPE)),174)
   self.assertEqual(training.r12_warmstart()['mlxSha256'],training.SYMBOLIC_MLX)
 
+ def test_r12_worker_accepts_only_exact_prepaid_authority_and_live_guard(self):
+  root=Path('/workspace/backyrd-cloud-speed');authority={'optimizerAllowed':True,'productionActivation':False,'totalCeilingUsd':8,'budgetMode':'CURRENT_PREPAID_BALANCE_V1','balanceAtAllocationUsd':17,'runDebitCapUsd':6,'reserveUsd':2,'podId':'owned','deadline':200};heartbeat={'podId':'owned','deadline':200,'heartbeat':100}
+  self.assertTrue(training.worker_authority_valid(root,authority,heartbeat,110,ceiling=8))
+  for field,value in [('reserveUsd',1),('runDebitCapUsd',7),('balanceAtAllocationUsd',7.99),('productionActivation',True)]:
+   self.assertFalse(training.worker_authority_valid(root,{**authority,field:value},heartbeat,110,ceiling=8))
+  self.assertFalse(training.worker_authority_valid(root,authority,{**heartbeat,'podId':'foreign'},110,ceiling=8))
+  self.assertFalse(training.worker_authority_valid(root,authority,heartbeat,110,True,ceiling=8))
+
  def test_selected_r10_and_train_only_rows_are_required(self):
   with TemporaryDirectory()as folder:
    root=Path(folder);warm=root/'repair-parent';warm.mkdir()

@@ -1111,7 +1111,7 @@ def worker_authority_valid(root, authority, heartbeat, now, guard_failed=False, 
         and ((ceiling in (50,60)) or (authority.get('budgetMode')=='CURRENT_PREPAID_BALANCE_V1'
             and isinstance(ceiling,(int,float)) and not isinstance(ceiling,bool) and math.isfinite(ceiling)
             and 0<ceiling<=authority.get('balanceAtAllocationUsd',0)
-            and ((authority.get('runDebitCapUsd')in(4,6,10) and authority.get('reserveUsd')==5) or (ceiling==7 and authority.get('runDebitCapUsd')==5 and authority.get('reserveUsd')==2))
+            and ((authority.get('runDebitCapUsd')in(4,6,10) and authority.get('reserveUsd')==5) or (ceiling==7 and authority.get('runDebitCapUsd')==5 and authority.get('reserveUsd')==2) or (ceiling==8 and authority.get('runDebitCapUsd')==6 and authority.get('reserveUsd')==2))
             and authority.get('runDebitCapUsd')+authority.get('reserveUsd')==ceiling))
         and authority.get('totalCeilingUsd') == ceiling
         and heartbeat.get('podId') == authority.get('podId')
