@@ -26,10 +26,14 @@ The current Wohin transport exposes pending and final results, not a streamed ch
 
 The SDK introduces native modules. App/runtime 1.1.2 therefore requires a new iOS binary in TestFlight before compatible OTA updates. Old-runtime overrides fail closed; never publish this JavaScript to 1.1.0 or 1.1.1. The last observed EAS iOS build before this change was build 62, version/runtime 1.1.1, without the new SDK.
 
-Rive CLI 1.9.2 local verification and inspection pass. Build the export with the Rive CLI while authenticated in the existing workspace. Its current free plan inserts a Rive splash screen; the export is a draft until the owner chooses a watermark-free plan or explicitly accepts the splash for a first test. Do not remove the watermark, upgrade a subscription automatically, or claim this draft is live.
+Rive CLI 1.9.2 local verification and inspection pass. Build the export with the Rive CLI while authenticated in the existing workspace. Its current free plan inserts a Rive splash screen. On 2026-11-30 the owner explicitly approved this splash for the first TestFlight proposal and declined a subscription. Do not remove the watermark, upgrade a subscription automatically, or claim this draft is live.
 
 ## Acceptance and remaining release work
 
 Local Rive captures cover breathing/thought phases, irregular blinks, the loop boundary and ten seconds of a static reduced-motion pose. TypeScript, mobile contracts, lint, the real iOS/Hermes export and the real Expo browser journey are the affected checks. The browser journey uses synthetic intercepted transport, including long loading, a static canvas under Reduce Motion, immediate result handoff and cancellation with a late response.
 
 Native compilation, on-device frame rate, physical iPhone visual acceptance and TestFlight delivery are distinct checks. A successful JavaScript export or browser journey does not establish them. The focused viewport reproducer additionally verifies readable dark-mode text, a visible edit action above the composer at 320 × 568 and 390 × 844, and the full character bounds after resizing. The physical iPhone has not been validated for this change while the Mac is locked. No model, adapter, prompt, retrieval, ranking, consent, backend, database or authorization change belongs to this release.
+
+## Web appearance reliability
+
+The shared web color-scheme hook uses React’s external-store subscription, matching the native hook’s snapshot semantics. The prior React Native Web hook could miss a media event while its effect unsubscribed and resubscribed during renders, leaving a real old color on screen. Theme, tab chrome and Wohin consume the existing shared hook; native keeps its existing React Native export. The original strict appearance assertion is retained and exercised with a four-times-throttled browser. The focused reproducer failed on the old hook and passes thirty alternating changes after this fix.

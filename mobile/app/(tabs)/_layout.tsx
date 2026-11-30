@@ -1,10 +1,11 @@
+import { useColorScheme } from "../../hooks/use-color-scheme";
 // mobile/app/(tabs)/_layout.tsx
 import { AppText } from "../../components/foundation/AppText";
 import { Ionicons } from "@expo/vector-icons";
 import { BlurView } from "expo-blur";
 import { Tabs, useGlobalSearchParams, usePathname, useRouter } from "expo-router";
 import React from "react";
-import { ActivityIndicator, Alert, Pressable, StyleSheet, useColorScheme, View } from "react-native";
+import { ActivityIndicator, Alert, Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { trackAnalyticsEvent } from "../../lib/analytics";
