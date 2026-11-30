@@ -13,8 +13,18 @@
   "auditArtifactId": 15391658825,
   "auditArtifactDigest": "sha256:e4f32df02aa0581639ccc417281b0c3c10e5e1102bf050cac1c563b35202d814",
   "functions": [
-    {"slug":"decision-v13","version":295,"verifyJwt":true,"bundleHash":"3057a065bddacea70271c5e2c1942bced2a2a9a76a62609a836f6cc73be00360"},
-    {"slug":"decision-admin-diagnostic","version":91,"verifyJwt":true,"bundleHash":"763225224f1b542c31345507da93b7cf170e59aacf43083270d26c45ee7ff8ca"}
+    {
+      "slug": "decision-v13",
+      "version": 295,
+      "verifyJwt": true,
+      "bundleHash": "3057a065bddacea70271c5e2c1942bced2a2a9a76a62609a836f6cc73be00360"
+    },
+    {
+      "slug": "decision-admin-diagnostic",
+      "version": 91,
+      "verifyJwt": true,
+      "bundleHash": "763225224f1b542c31345507da93b7cf170e59aacf43083270d26c45ee7ff8ca"
+    }
   ],
   "verification": {
     "auditHashRecomputed": true,
@@ -32,6 +42,24 @@
     "modelBusyIndependentlyObservedAtLocalTransport": true,
     "cause": "Concurrent R10 baseline evaluation in Mike's training workstream occupies the single-model runtime. No interpretation or ranking results were produced by these attempts.",
     "understandingScore": null,
-    "consumerEndToEndAcceptance": "NOT_PROVEN"
+    "consumerEndToEndAcceptance": "NOT_PROVEN",
+    "tenQueriesCompletedAfterCoordinatedWindow": true,
+    "publicModelHttp200Responses": 10,
+    "modelCallsPerSelectedQuery": 1,
+    "syntheticQuerySetSha256": "9e1a127475e69739bc3ccd3443afaedd78280250d17eae29b63fd436792d3581",
+    "approvedSpotCount": 438,
+    "eventOccurrenceCount": 25,
+    "inferenceToLocalEvaluationMinSeconds": 9.357,
+    "inferenceToLocalEvaluationMaxSeconds": 15.4,
+    "inferenceToLocalEvaluationMeanSeconds": 12.2833,
+    "semanticReview": {
+      "contentPreserved": 6,
+      "clearUnderstandingDefects": 4,
+      "rubric": "Human product meaning; field/capability failures separately classified; selected diagnostic cases, not an overall model accuracy score"
+    },
+    "scope": "Public authenticated R10 inference plus local canonical deployed-source evaluation/ranking on fresh approved Production data, neutral identity; no authenticated consumer Edge/UI/learning test",
+    "modelAndAdapterHashUnchanged": true,
+    "baselineSafelyPausedAtCase": 86,
+    "baselineContinuationIndependentlyObservedAtCase": 95
   }
 }
