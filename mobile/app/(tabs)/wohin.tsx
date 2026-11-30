@@ -474,7 +474,7 @@ function WohinExperience() {
   };
   const searchProgress = pendingSearch ? <>
     {pendingSearch.isReply ? <View style={styles.userMessage}><AppText role="caption" tone="pink">Deine Ergänzung</AppText><AppText role="body">{pendingSearch.message}</AppText></View> : null}
-    <View style={styles.assistantPresence} onLayout={showNuknukCharacter ? event => setAssistantTop(event.nativeEvent.layout.y) : undefined}><WohinWaitCard key={requestGeneration.current} isReply={pendingSearch.isReply} onLeave={leaveSearch} /></View>
+    <View style={styles.assistantPresence} onLayout={showNuknukCharacter ? event => setAssistantTop(event.nativeEvent.layout.y) : undefined}><WohinWaitCard key={requestGeneration.current} isReply={pendingSearch.isReply} colors={color} onLeave={leaveSearch} active={focused && !historyOpen && !selectedDetails} /></View>
   </> : null;
   const discoveryPlaceholder = !editing && wohinIsDiscoveryPlaceholder(submittedQuery);
   const needsDiscovery = Boolean(city && authenticated && conversation && !editing && !loading && !clarificationQuestion

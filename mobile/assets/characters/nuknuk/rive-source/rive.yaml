@@ -1,0 +1,7 @@
+name: nuknuk
+push:
+  projectId: 2055675
+  fileId: 2727049
+logs:
+  file: build/rive.log
+  problems: build/problems.log

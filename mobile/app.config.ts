@@ -1,6 +1,6 @@
 import "dotenv/config";
 
-const APP_VERSION = "1.1.1";
+const APP_VERSION = "1.1.2";
 const IOS_PRODUCTION_BUNDLE_IDENTIFIER = "com.philipplanger.backyrd";
 const IOS_DEVELOPMENT_BUNDLE_IDENTIFIER = `${IOS_PRODUCTION_BUNDLE_IDENTIFIER}.dev`;
 const PRODUCTION_SUPABASE_PROJECT_REF = "hjgcrrzfjchzqoegcywn";
@@ -39,8 +39,8 @@ export default (context = { config: {} }) => {
 
   const isEasBuild = process.env.EAS_BUILD === "true";
   const iosOtaRuntime = process.env.BACKYRD_IOS_OTA_RUNTIME;
-  if (iosOtaRuntime && (iosOtaRuntime !== "1.1.0" || isDev || isEasBuild || process.env.BACKYRD_RELEASE_BUILD !== "1")) {
-    throw new Error("The iOS 1.1.0 runtime override is only supported for Production OTA releases.");
+  if (iosOtaRuntime) {
+    throw new Error("NukNuk Rive requires the new native 1.1.2 runtime; older iOS OTA runtime overrides are not compatible.");
   }
   if (isDev && isEasBuild && (!supabaseUrl || !supabaseAnonKey)) {
     throw new Error("Development and preview builds require isolated Supabase public configuration from their EAS environment.");
