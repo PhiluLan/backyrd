@@ -34,3 +34,57 @@ CPU checks for this operational boundary:
 node --test scripts/decision-diagnostics/nuknuk-temporal-evaluate.test.mjs
 python3 -B -m unittest discover -s scripts/decision-diagnostics -p test_nuknuk_temporal_mac_test.py
 ```
+
+## Experiment receipt — 2026-11-30
+
+**R11 did not pass the promotion gate. R10 remains live.** The complete paired Mac test finished, and the original R10 LaunchAgent, exact adapter identity, local authenticated gateway and public tunnel were verified after automatic restoration. The authorized interruption lasted 1,833.92 seconds (30 minutes 34 seconds), below the approved 40 minutes. No permanent model/configuration switch, production feedback import or App Decision was performed by this benchmark.
+
+Training used the frozen 384 new TRAIN examples plus 128 previous TRAIN replay examples, one epoch and 128 updates. The selected checkpoint was 128 before TEST inference. All 64 adapter factors changed, were finite and exactly transposed between the HF and MLX exports; the original represented base and adapter configuration remained pinned. GPU training itself took 1,328.77 seconds. The owned Pod was deleted before the Mac candidate loaded; the nine pre-existing stopped Pods remained untouched, with no active spend or persistent volumes.
+
+- Training source commit: `ae3cd4a2e3e716673c571de9ce85d29d88b6dcb3`.
+- R10 adapter: `8ce019ee73a672fb138b147601fbf4cc481132963cc18527a449978e4fd9a53f`.
+- R11 checkpoint 128 adapter: `f9a217738a4613692cb54a5f51f69408ecd97ee065c577579ad05163b99b23ab`.
+- Comparison: R10 with its existing profile versus R11 with the new prompt/schema and deterministic temporal resolver. This does **not** isolate the adapter's causal contribution.
+- Inputs: 144 fresh synthetic temporal TEST cases plus 20 known regression controls, each answered once per model on the same Mac, base, resource guard, cache policy and 5,120-token context limit. Every model returned HTTP 200 for all 164 requests. HTTP success is separate from semantic/canonical acceptance.
+
+| New temporal family | R10 | R11 + resolver |
+| --- | ---: | ---: |
+| Now | 20/20 | 13/20 |
+| Next weekday | 11/20 | 16/20 |
+| Add 90 minutes | 13/20 | 13/20 |
+| Add 120 minutes | 6/20 | 13/20 |
+| Today / tomorrow / day after tomorrow | 20/20 | 20/20 |
+| Month next year | 8/20 | 19/20 |
+| Duration budget, not start delay | 10/12 | 0/12 |
+| Negated delay, explicit now | 12/12 | 6/12 |
+| **Total** | **100/144 (69.44%)** | **100/144 (69.44%)** |
+
+There were 25 paired improvements and 25 paired regressions. This is a new, targeted temporal test rate; it is not a recalculation of historical overall understanding scores. R11's 44 failures were all temporal validation rejections: 11 unsupported selected fragments, 11 missing/exact-source binding failures, four typed intent/source mismatches and 18 references to an ineligible fact family. The 100 admitted temporal responses all passed the frozen city/goal/calendar checks. Rejected responses still count as failures; the gates were not weakened to turn them into passes.
+
+Observed examples distinguish the causes:
+
+- `r11-test-now-2`: request contains `Termin: jetzt.`; the model selects that entire exact fragment. NOW is correct, but the narrow parser accepts only the bare supported phrase. This is a formatting/contract boundary failure, not proof that the word "jetzt" was misunderstood.
+- `r11-test-plus-90-1`: source says `i 90 Minute`; the model writes `in 90 Minuten`. The 90-minute intent is correct, but the promised verbatim source quotation is absent.
+- `r11-test-next-weekday-1`: `Zischtig` is quoted correctly but mapped to ISO weekday 1 rather than 2. This is a genuine semantic parameter error.
+- `r11-test-duration-not-delay-0`: the raw duration budget is correct, but an extra MINUTES_FROM_NOW entry incorrectly references the coffee fact. The typed interface is not learned reliably for this negative family.
+- `r11-test-negated-delay-1`: Zürich becomes Winterthur, and the new intent references a concrete clock fact instead of a source marker. This includes a real location regression as well as an interface failure.
+
+The pre-existing user rule allowing today's date when no date is given was initially implemented incompletely for pure duration cases. The evaluator was corrected equally for both models before inspecting R11 duration responses; a positive/negative regression test was added. R10 remained 100/144 after the correction. Input requests, targets, candidate selection and model weights were unchanged. The implementation receipt records both evaluator hashes and this correction; this is not described as an entirely untouched scoring implementation.
+
+The 20 known controls were also reviewed semantically using the user's relevance rules. R10: 19 understood, 19 canonical executable, 18 both. Its group/age failure is `fresh-r4-042`; its separately unsupported chess-registration outcome is `fresh-r4-015`. R11: 20 canonical executable, but only 18 clear semantic passes, one clear failure and one review case. `fresh-r4-049` loses Willisau and invents REQUIRED outdoor despite retaining step-free access. In `fresh-r4-042`, the total five people is correct, but three adults/two children and age nine are not clearly retained; keep this open for product review rather than declaring a confirmed pass or treating it as R10's different 4+9-children error. The remaining controls retain the primary intent under the user's rules, including flexible vegan assignment and irrelevant child relationship/gender. These controls are known regression checks, not independent new quality gold.
+
+| Native localhost HTTP latency, 164 requests each | R10 | R11 |
+| --- | ---: | ---: |
+| Mean | 9.94 s | 10.24 s |
+| Median | 9.56 s | 9.89 s |
+| p95, nearest rank | 11.11 s | 12.61 s |
+
+These are native model transport timings, excluding App retrieval/ranking/network and subsequent calendar resolution; they are not App end-to-end latency. R10's iterator was paused after completed case 86 for a separately authorized 196.75-second CTO test window, then resumed without restarting or replacing requests. That wait is outside recorded request latency. The ten separate chain tests were not imported as training labels or merged into this test denominator.
+
+Actual prepaid balance was USD 20.9407965308 before allocation and USD 17.9797310226 at the final observation, a debit of **USD 2.9610655082**. The conservative runtime cost was USD 3.0017843984, below this run's USD 5 debit cap and with the USD 2 reserve intact. The earlier immediate post-deletion observation was USD 18.2402994726; use the later observation above for the report. No continuing GPU spend remains.
+
+Validation: 813 core tests, six evaluator tests, nine CPU-only Mac restoration tests and the lineage/budget/controller/base tests passed. All 608 uploaded TRAIN/DEV surfaces passed the actual tokenizer/constrained-decoder audit; the independent calendar/duration oracle checked 624 authored cases. Those checks are not model-understanding scores. The operational test-code baseline passed CI run `46453815419` at commit `02ee3e167373e188cab77af0d87710987a998fd5`; the small evaluator correction is separately covered by its local regression test. Authored Swiss variants have assistant review, not independent native-speaker gold, and the clean temporal templates do not establish unrestricted dialect or complex multi-branch time understanding.
+
+The diagnostic weakness is now concrete: the DEV loss check covered only the first 16 positive DEV rows (14 NOW, two weekday) and used teacher forcing. Its improvement from 0.56627 to 0.01144 did not test freely generated empty intent lists, fact references or contrast cases. Before another training run, require balanced freely generated DEV admission across all eight families; expand TRAIN with varied exact source spans, Swiss source copying, explicit empty intent lists for duration budgets, weekday parameters and non-temporal replay. Changes to permissible source-fragment formatting must be an explicit versioned contract decision with negative tests, not silent relabelling. Preserve this exposed TEST set as regression evidence and author a separate new holdout for the next claimed generalization result.
+
+Local reproducibility receipts remain under the isolated training worktree's `.local/r11-temporal/`: `cloud-plan.json`, `cloud-attempt/state.json`, `checkpoint-admission.json`, `mac-evaluation/{cases,summary,r10-scores,r11-scores,r10-control-review,r11-control-review,implementation-freeze}.json`, the two raw response JSONL files, `mac-candidate/{plan,timing,restored}.json`, `public-restoration-check.json` and `account-final-observation.json`. Generated weights, raw outputs, billing data and secrets are not committed.

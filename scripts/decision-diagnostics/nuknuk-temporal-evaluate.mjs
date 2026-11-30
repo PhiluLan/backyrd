@@ -25,13 +25,13 @@ export function evaluateTemporalAnswer(row,record,profile){
   const dates=facts.filter(f=>f.modality==='REQUIRED'&&f.value.kind==='DATE');
   const clocks=facts.filter(f=>f.modality==='REQUIRED'&&f.value.kind==='CLOCK');
   const durations=facts.filter(f=>f.modality==='REQUIRED'&&f.value.kind==='DURATION');
+  const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Zurich',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(row.reference.now));
   let calendar=false,exactDate=false;
   if(row.expectedTime===null){
-   calendar=dates.length===0&&clocks.length===0&&durations.length>0&&durations.every(f=>f.value.amount===row.durationMinutes&&f.value.operator==='LTE'&&f.value.measurementScope==='AVAILABLE_TOTAL'&&['TRAVEL','RETURN'].every(v=>f.value.includes.includes(v)));
+   calendar=dates.every(f=>f.value.date===today&&f.value.operator==='EQ'&&f.value.timezone==='Europe/Zurich')&&clocks.length===0&&durations.length>0&&durations.every(f=>f.value.amount===row.durationMinutes&&f.value.operator==='LTE'&&f.value.measurementScope==='AVAILABLE_TOTAL'&&['TRAVEL','RETURN'].every(v=>f.value.includes.includes(v)));
   }else{
    const e=row.expectedTime;
    const exact=(date,operator)=>dates.some(f=>f.value.date===date&&f.value.operator===operator&&f.value.timezone==='Europe/Zurich');
-   const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Zurich',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(row.reference.now));
    exactDate=e.endDate?exact(e.date,'GTE')&&exact(e.endDate,'LTE'):exact(e.date,'EQ');
    const effectiveDate=exactDate||!e.endDate&&dates.length===0&&e.date===today;
    const clock=e.time?clocks.some(f=>['time.clock','time.clock_start'].includes(f.key)&&f.value.time===e.time&&f.value.operator==='EQ'&&f.value.timezone==='Europe/Zurich'):clocks.length===0;

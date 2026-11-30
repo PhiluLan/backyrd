@@ -50,3 +50,15 @@ test('truncated and different-model completions are never accepted', () => {
   different.response.model = 'nuknuk-9b-r10';
   assert.equal(evaluateTemporalAnswer(row, different, profile).ok, false);
 });
+
+
+test('the user-approved today default also applies to a pure duration budget', () => {
+  const row = rows.find(row => row.family === 'duration-not-delay');
+  const target = structuredClone(row.target);
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Zurich', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(row.reference.now));
+  const date = { id: 'defaultToday', key: 'time.date', value: { date: today, operator: 'EQ', timezone: 'Europe/Zurich' }, modality: 'REQUIRED', basis: 'INFERRED', subjectIds: [] };
+  target.meaning.facts.push(date);
+  assert.equal(evaluateTemporalAnswer(row, record(target), profile).ok, true);
+  date.value.date = '2000-01-01';
+  assert.equal(evaluateTemporalAnswer(row, record(target), profile).ok, false);
+});
