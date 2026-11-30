@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { temporalCases } from './nuknuk-temporal-cases.mjs';
-import { evaluateTemporalAnswer } from './nuknuk-temporal-evaluate.mjs';
+import { evaluateTemporalAnswer, freezeEvaluation } from './nuknuk-temporal-evaluate.mjs';
 
-const rows = temporalCases().filter(row => row.split === 'TEST');
+const allCases = temporalCases();
+const rows = allCases.filter(row => row.split === 'TEST');
 const profile = { kind: 'r11', model: 'nuknuk-9b-r11' };
 function record(target) {
   return { status: 200, response: { model: profile.model, choices: [{ finish_reason: 'stop', message: { content: JSON.stringify(target) } }] } };
@@ -61,4 +62,25 @@ test('the user-approved today default also applies to a pure duration budget', (
   assert.equal(evaluateTemporalAnswer(row, record(target), profile).ok, true);
   date.value.date = '2000-01-01';
   assert.equal(evaluateTemporalAnswer(row, record(target), profile).ok, false);
+});
+
+
+test('DEV preflight freezes the full inventory including both negative families', async () => {
+  const { mkdtemp, writeFile, readFile, rm } = await import('node:fs/promises');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const root = await mkdtemp(join(tmpdir(),'nuknuk-dev-'));
+  try {
+    const dev = allCases.filter(row=>row.split==='DEV');
+    await writeFile(join(root,'dev-authored.jsonl'),dev.map(row=>JSON.stringify(row)).join('\n')+'\n');
+    const out=join(root,'evaluation');
+    assert.equal((await freezeEvaluation(root,null,out,'DEV')).cases,96);
+    const cases=JSON.parse(await readFile(join(out,'cases.json'),'utf8'));
+    assert.equal(cases.filter(row=>row.family==='duration-not-delay').length,6);
+    assert.equal(cases.filter(row=>row.family==='negated-delay').length,6);
+    assert.deepEqual([...new Set(cases.map(row=>row.locale))].sort(),['de','de-CH']);
+    assert.equal(JSON.parse(await readFile(join(out,'r11-requests.json'),'utf8')).length,96);
+    await writeFile(join(root,'dev-authored.jsonl'),dev.slice(0,16).map(row=>JSON.stringify(row)).join('\n')+'\n');
+    await assert.rejects(freezeEvaluation(root,null,join(root,'partial'),'DEV'),/inventory_changed/);
+  } finally { await rm(root,{recursive:true,force:true}); }
 });

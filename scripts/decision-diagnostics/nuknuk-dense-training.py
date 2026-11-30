@@ -91,6 +91,22 @@ SYMBOLIC_COUNTS = {'TRAIN':512,'DEV':96}
 SYMBOLIC_RECIPE = {'epochs':1,'gradientAccumulation':4,'learningRate':1e-5,
     'warmupFraction':.07,'weightDecay':0.0,'seed':20261206,'checkpointEvery':64}
 
+SYMBOLIC_DEV_FAMILIES = {**{f:14 for f in ('now','next-weekday','plus-90','plus-120','days','month-next-year')},
+    'duration-not-delay':6, 'negated-delay':6}
+
+def diagnostic_dev_rows(rows, kind):
+    """Full R11 DEV diagnostics. Loss remains diagnostic, never a release gate."""
+    if kind != SYMBOLIC_KIND:
+        return rows[:16]
+    from collections import Counter
+    if (len(rows)!=96 or any(not isinstance(r,dict) or not isinstance(r.get('id'),str) or not r['id'].strip() or not isinstance(r.get('family'),str) for r in rows) or len({r.get('id')for r in rows})!=96
+            or any(r.get('split')!='DEV'for r in rows)
+            or Counter(r.get('family')for r in rows)!=SYMBOLIC_DEV_FAMILIES
+            or any({r.get('locale')for r in rows if r.get('family')==family}!={'de','de-CH'} for family in SYMBOLIC_DEV_FAMILIES)):
+        raise ValueError('symbolic_complete_diverse_dev_required')
+    return rows
+
+
 def symbolic_warmstart():
     return {'mlxSha256':SYMBOLIC_MLX,'hfSha256':SYMBOLIC_HF,'priorOptimizerUpdates':128,
         'optimizerStateResumed':False,'repairRows':384,'processedExamples':512,'updates':128}
@@ -955,6 +971,7 @@ def verify_symbolic(root, manifest):
             or sum(r.get('provenance')=='POST_R10_SOURCE_BOUND_TEMPORAL_INTENT'for r in rows)!=384
             or any(r.get('split')!='TRAIN'for r in rows) or len(training_batches(rows,SYMBOLIC_RECIPE))!=128):
         raise ValueError('symbolic_train_only_sampler_changed')
+    diagnostic_dev_rows([json.loads(line)for line in(root/'dev.jsonl').read_text().splitlines()], SYMBOLIC_KIND)
 
 
 def verify(root):
@@ -1266,12 +1283,15 @@ def train_gpu(root, manifest, authority, result):
             'warmStartHfSha256':CONTINUATION_HF,'optimizerStateResumed':False,
             'optimizerReset':True,'first400ShuffledRowsAlreadyCommitted':True,
                 'originalMacAnchorProbeRepeatedBeforeWarmstart':True})
+    # Cover every R11 DEV family. Free-generation DEV and a fresh TEST remain
+    # separate mandatory quality gates; teacher-forced loss cannot admit a model.
+    diagnostic_dev = diagnostic_dev_rows(dev, manifest['kind'])
     # Loss is diagnostic only. The final semantic TEST is absent from this Pod.
     with torch.no_grad():
         model.eval()
-        initial_dev = sum(float(loss_for(row)) for row in dev[:16]) / min(16, len(dev))
+        initial_dev = sum(float(loss_for(row)) for row in diagnostic_dev) / len(diagnostic_dev)
     model.train()
-    write(result / 'dev-before.json', {'rows': [r['id'] for r in dev[:16]], 'meanLoss': initial_dev})
+    write(result / 'dev-before.json', {'rows': [r['id'] for r in diagnostic_dev], 'meanLoss': initial_dev})
     start_step = manifest.get('continuation', {}).get('startStep', 0)
     for step in range(start_step + 1, total + 1):
         if time.time() >= authority['deadline'] - 120:
@@ -1309,8 +1329,8 @@ def train_gpu(root, manifest, authority, result):
             checkpoint(step, 'TRAINING_FINISHED_REQUIRES_MAC_EVALUATION' if step == total else 'CHECKPOINT')
     with torch.no_grad():
         model.eval()
-        final_dev = sum(float(loss_for(row)) for row in dev[:16]) / min(16, len(dev))
-    write(result / 'dev-after.json', {'rows': [r['id'] for r in dev[:16]], 'meanLoss': final_dev})
+        final_dev = sum(float(loss_for(row)) for row in diagnostic_dev) / len(diagnostic_dev)
+    write(result / 'dev-after.json', {'rows': [r['id'] for r in diagnostic_dev], 'meanLoss': final_dev})
     write(result / 'training-result.json', {'status': 'TRAINING_FINISHED_REQUIRES_MAC_EVALUATION',
         'updates': total, 'optimizerUpdatesThisAttempt': total-start_step, 'priorCommittedUpdates': start_step,
         'optimizerResetAtStep': start_step if start_step else None,

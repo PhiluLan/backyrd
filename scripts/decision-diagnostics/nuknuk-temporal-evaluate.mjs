@@ -42,11 +42,12 @@ export function evaluateTemporalAnswer(row,record,profile){
   return {id:row.id,ok:city&&actualGoal&&calendar,stage:'SEMANTIC',city,goal:actualGoal,calendar,exactDate,intentResolved:r.resolutions.length===Number(Boolean(row.intent)),family:row.family,locale:row.locale};
  }catch(error){return {id:row.id,ok:false,stage:'VALIDATION',error:error.message};}
 }
-export async function freezeEvaluation(packageDir,controlsPath,out){
- const rows=(await readFile(resolve(packageDir,'test-authored.jsonl'),'utf8')).trim().split('\n').map(JSON.parse);
- const old=JSON.parse(await readFile(controlsPath,'utf8')).evaluation;
+export async function freezeEvaluation(packageDir,controlsPath,out,phase='TEST'){
+ if(!['DEV','TEST'].includes(phase))throw Error('evaluation_phase_invalid');
+ const rows=(await readFile(resolve(packageDir,phase.toLowerCase()+'-authored.jsonl'),'utf8')).trim().split('\n').map(JSON.parse);
+ const old=phase==='TEST'?JSON.parse(await readFile(controlsPath,'utf8')).evaluation:[];
  const controls=[...old.slice(112,122),...old.slice(132,142)].map(r=>({...r,control:true}));
- if(rows.length!==144||controls.length!==20)throw Error('r11_evaluation_inventory_changed');
+ if(rows.length!==(phase==='TEST'?144:96)||controls.length!==(phase==='TEST'?20:0)||rows.some(r=>r.split!==phase))throw Error('r11_evaluation_inventory_changed');
  await mkdir(out,{recursive:false});
  const cases=[...rows,...controls];
  await writeFile(resolve(out,'cases.json'),JSON.stringify(cases)+'\n',{flag:'wx'});
@@ -54,17 +55,18 @@ export async function freezeEvaluation(packageDir,controlsPath,out){
   const requests=cases.map(row=>{const p=(kind==='r10'?buildNuknukR10SearchRequest:buildNuknukR11SearchRequest)(row);return {id:row.id,body:{model:`nuknuk-9b-${kind}`,stream:false,temperature:0,max_tokens:2048,chat_template_kwargs:{enable_thinking:false},messages:[{role:'system',content:p.instructions},{role:'user',content:p.input}],response_format:{type:'json_schema',json_schema:{name:'nuknuk_compact_search',strict:true,schema:p.outputSchema}}}};});
   await writeFile(resolve(out,kind+'-requests.json'),JSON.stringify(requests)+'\n',{flag:'wx'});
  }
- await writeFile(resolve(out,'freeze.json'),JSON.stringify({source:'POST_R10_SOURCE_BOUND_TEMPORAL_INTENT',casesHash:contentHash(cases),testCases:144,knownControls:20,controlPurpose:'paired canonical/semantic regression checks; not an independent new quality score',modelSelection:'checkpoint128 a priori',maxCandidatePauseSeconds:2400,productionActivation:false},null,2)+'\n',{flag:'wx'});
- return {cases:cases.length,heldOut:144,controls:20};
+ await writeFile(resolve(out,'freeze.json'),JSON.stringify({source:'POST_R10_SOURCE_BOUND_TEMPORAL_INTENT',phase,mode:'FREE_GENERATION',holdoutStatus:phase==='TEST'?'UNVERIFIED':'DEV',casesHash:contentHash(cases),testCases:phase==='TEST'?144:0,devCases:phase==='DEV'?96:0,knownControls:controls.length,controlPurpose:'paired canonical/semantic regression checks; not an independent new quality score',modelSelection:'checkpoint128 a priori',maxCandidatePauseSeconds:2400,productionActivation:false},null,2)+'\n',{flag:'wx'});
+ return {cases:cases.length,phase,heldOut:phase==='TEST'?144:0,controls:controls.length};
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href){
  const [mode,a,b,c]=process.argv.slice(2);
  if(mode==='freeze')console.log(JSON.stringify(await freezeEvaluation(resolve(a),resolve(b),resolve(c))));
+ else if(mode==='freeze-dev')console.log(JSON.stringify(await freezeEvaluation(resolve(a),null,resolve(b),'DEV')));
  else if(mode==='score'){
   const rows=JSON.parse(await readFile(resolve(a,'cases.json'),'utf8')),records=(await readFile(b,'utf8')).trim().split('\n').map(JSON.parse),map=new Map(records.map(r=>[r.id,r]));
   const kind=c;if(!['r10','r11'].includes(kind))throw Error('evaluation_profile_required');
   const ids=new Set(rows.map(r=>r.id));if(records.length!==map.size||records.some(r=>!ids.has(r.id)))throw Error('duplicate_or_unknown_response');
   const scores=rows.filter(r=>map.has(r.id)).map(r=>evaluateTemporalAnswer(r,map.get(r.id),{kind,model:`nuknuk-9b-${kind}`}));
   console.log(JSON.stringify({kind,completed:scores.length,expected:rows.length,timeCorrect:scores.filter(s=>s.stage==='SEMANTIC'&&s.ok).length,timeTotal:rows.filter(r=>!r.control&&map.has(r.id)).length,controlsCanonicalAccepted:scores.filter(s=>s.stage==='CONTROL_CANONICAL'&&s.ok).length,scores},null,2));
- }else throw Error('Usage: freeze package controls-payload out | score evaluation-dir records.jsonl r10|r11');
+ }else throw Error('Usage: freeze package controls-payload out | freeze-dev package out | score evaluation-dir records.jsonl r10|r11');
 }

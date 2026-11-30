@@ -11,7 +11,16 @@ def load(name):
  spec=importlib.util.spec_from_file_location(name,HERE/(name+'.py'));m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m);return m
 training=load('nuknuk-dense-training');cloud=load('nuknuk-cloud-speed')
 
+def dev_fixture():
+ return [{'id':f'{family}-{i}','split':'DEV','family':family,'locale':'de'if i%2==0 else'de-CH'} for family,count in training.SYMBOLIC_DEV_FAMILIES.items()for i in range(count)]
+
 class TemporalTrainingGuards(unittest.TestCase):
+ def test_all_dev_families_and_negative_cases_are_mandatory(self):
+  rows=dev_fixture();self.assertEqual(len(training.diagnostic_dev_rows(rows,training.SYMBOLIC_KIND)),96)
+  for invalid in [rows[:16],rows[:-1]+[rows[0]],[{**r,'split':'TEST'}for r in rows],[{**r,'locale':'de'}for r in rows]]:
+   with self.assertRaisesRegex(ValueError,'complete_diverse_dev'):training.diagnostic_dev_rows(invalid,training.SYMBOLIC_KIND)
+  self.assertEqual(training.diagnostic_dev_rows(rows,training.TIME_KIND),rows[:16])
+
  def test_actual_balance_and_reserve_are_mandatory(self):
   plan={'kind':cloud.SYMBOLIC_BALANCE_KIND,'attemptDebitLimitUsd':7,'reserveUsd':2,'totalCeilingUsd':7,'runDebitCapUsd':5,'runCleanupAllowanceUsd':.25,'accountBalanceAtPreparationUsd':20.94,'budgetMode':'CURRENT_PREPAID_BALANCE_V1','cumulativeCampaignCeilingEnforced':False}
   self.assertGreater(cloud.training_budget(100,2,plan),100)
@@ -30,7 +39,7 @@ class TemporalTrainingGuards(unittest.TestCase):
    write(warm/'previous-manifest.json',{'kind':training.TIME_KIND,'recipe':training.TIME_RECIPE,'counts':training.TIME_COUNTS,'parentMapping':mapping})
    write(warm/'receipt.json',{'step':128,'factorsChangedFromParent':64,'mlxAdapterSha256':mlx,'hfAdapterSha256':hf})
    rows=[{'id':str(i),'split':'TRAIN','provenance':'POST_R10_SOURCE_BOUND_TEMPORAL_INTENT'if i<384 else'REPLAY'}for i in range(512)]
-   (root/'train.jsonl').write_text(''.join(json.dumps(r)+'\n'for r in rows));(root/'dev.jsonl').write_text('{}\n')
+   (root/'train.jsonl').write_text(''.join(json.dumps(r)+'\n'for r in rows));(root/'dev.jsonl').write_text(''.join(json.dumps(r)+'\n'for r in dev_fixture()))
    write(root/'repair-freeze.json',{'kind':'R11_SOURCE_BOUND_TIME_DATA_PACKAGE','counts':training.SYMBOLIC_COUNTS,'testRowsInBundle':0,'trainSha256':training.sha(root/'train.jsonl'),'devSha256':training.sha(root/'dev.jsonl')})
    with patch.object(training,'SYMBOLIC_MLX',mlx),patch.object(training,'SYMBOLIC_HF',hf):
     manifest={'repairWarmstart':training.symbolic_warmstart(),'optimizerStateResumed':False,'parentMapping':mapping}

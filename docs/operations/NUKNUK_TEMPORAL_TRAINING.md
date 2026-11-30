@@ -90,3 +90,26 @@ The diagnostic weakness is now concrete: the DEV loss check covered only the fir
 Local reproducibility receipts remain under the isolated training worktree's `.local/r11-temporal/`: `cloud-plan.json`, `cloud-attempt/state.json`, `checkpoint-admission.json`, `mac-evaluation/{cases,summary,r10-scores,r11-scores,r10-control-review,r11-control-review,implementation-freeze}.json`, the two raw response JSONL files, `mac-candidate/{plan,timing,restored}.json`, `public-restoration-check.json` and `account-final-observation.json`. Generated weights, raw outputs, billing data and secrets are not committed.
 
 After integrating Main `6acf172a` (Librarian matching/ranking changes), all **819** integration core tests passed. Re-evaluating the archived responses with the integrated backend preserved every per-case grade for both models, including canonical state and city/goal/calendar checks. No additional model inference was required; the original experiment receipts remain intact.
+
+## Mandatory quality policy for subsequent temporal candidates
+
+`nuknuk.training-quality@1` is implemented in `scripts/decision-diagnostics/nuknuk-training-quality.mjs` and regression-tested in the Decision CI gate. A lower teacher-forced loss is never promotion evidence. The new evidence builder reads the completed native response/receipt files, verifies case/request/response bindings and recomputes semantic grades; it does not accept manually entered aggregate pass counts. A successful verdict establishes eligibility for review, never automatic deployment.
+
+Before another paid run, freeze the failure hypothesis, TRAIN/DEV/TEST separation, replay scope, parent and evaluation policy. Subsequent symbolic-time preparation now rejects an incomplete DEV inventory before GPU allocation: all 96 DEV rows, all eight families, unique DEV identifiers and both German/Swiss variants are required. The symbolic worker's diagnostic loss covers all 96 rows; historical recipes retain their original diagnostic selection. This does not replace free generation. The complete DEV inference pack can be prepared without a GPU/model invocation:
+
+```sh
+node scripts/decision-diagnostics/nuknuk-temporal-evaluate.mjs freeze-dev PACKAGE DEV_EVALUATION
+```
+
+Collect and score actual freely generated baseline/candidate DEV responses before admitting a candidate to the final holdout. Selecting checkpoint/prompt/format is a DEV decision. Known TEST failures remain regression evidence; author and audit a separate holdout for the next generalization claim. New freezes start `holdoutStatus: UNVERIFIED`; record `FRESH_LOCKED` only after checking TRAIN/DEV, scenario groups and previously exposed tests, before inference. The quality builder preserves this status and never invents freshness for an old corpus.
+
+Promotion requires complete free-generation DEV with no family regression and a net gain on fresh TEST; all eight TEST family totals must also avoid regression and include German and Swiss examples. The TEST gain must also pass a one-sided paired sign diagnostic (threshold 0.05) across declared scenario groups, rather than treating near variants as independent trials. This is evidence on a curated corpus, not a guarantee of unrestricted real-world improvement. Both transports must be complete and clean. Previously passed semantic controls cannot regress, open reviews block admission, and mean/p95 native latency must stay within the versioned 10% tolerance. Missing evidence fails closed. Canonical acceptance is not substituted for a semantic control review.
+
+```sh
+node scripts/decision-diagnostics/nuknuk-training-quality.mjs build DEV_EVALUATION TEST_EVALUATION new-evidence.json
+node scripts/decision-diagnostics/nuknuk-training-quality.mjs assess new-evidence.json new-verdict.json
+```
+
+`build - TEST_EVALUATION ...` explicitly records missing DEV evidence for auditing a failed run; it cannot produce an eligible verdict. `assess` exits 0 for eligibility and 2 for a hold/rejection, writes an evidence-hash-bound verdict and refuses overwriting previous outputs. Changes to policy thresholds require a reviewed policy version, not adjusting flags after observing a failed TEST. This check is the required operational admission step for future temporal promotion; the current experimental workflow still has no automatic model-activation path.
+
+The completed R11 run was replayed through this policy using only its saved responses. It is rejected for missing free-generation DEV, unverified future reuse of its exposed holdout, no net TEST gain, regressions in NOW/duration/negation, the new Willisau/outdoor control defect, the open group review and p95 degradation. Its historical scores and live R10 remain unchanged. No additional GPU run, Mac interruption or model inference was needed for this policy work.
