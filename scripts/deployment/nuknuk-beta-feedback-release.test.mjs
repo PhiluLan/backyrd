@@ -11,7 +11,7 @@ const authority = JSON.parse(readFileSync(new URL('../../delivery/product-author
 const scope = authority.nuknukBetaFeedbackDeliveryScope;
 const input = () => ({ scope: structuredClone(scope), baseSha: scope.baseSha, pending: [...DEFERRED_BOOKING_MIGRATIONS, ...BETA_FEEDBACK_MIGRATIONS], deployFunctions: [...BETA_FEEDBACK_FUNCTIONS], authDeploy: false });
 test('production migration workspace preserves exact approved SQL and physically excludes Booking', () => {
-  assert.deepEqual(BETA_FEEDBACK_MIGRATIONS[0], SPOT_KNOWLEDGE_MIGRATION);
+  assert.equal(BETA_FEEDBACK_MIGRATIONS.some(m => m.path === SPOT_KNOWLEDGE_MIGRATION.path), false);
   const output = mkdtempSync(join(tmpdir(), 'beta-migration-install-'));
   const plan = { isolatedResearchScope: scope, baseSha: scope.baseSha, pendingMigrations: BETA_FEEDBACK_MIGRATIONS,
     deferredMigrations: DEFERRED_BOOKING_MIGRATIONS, deployFunctions: BETA_FEEDBACK_FUNCTIONS, authConfig: {deploy:false}, retiredFunctions:[] };

@@ -2,7 +2,6 @@ import { DEFERRED_BOOKING_MIGRATIONS, hasNuknukActivityRestoreIdentity } from '.
 
 export const BETA_FEEDBACK_SCOPE = 'backyrd.nuknuk-beta-feedback-delivery-scope@1.0';
 export const BETA_FEEDBACK_MIGRATIONS = Object.freeze([
-  Object.freeze({ path: 'supabase/migrations/20261127214029_spot_knowledge_searchable_offer_details.sql', sha256: 'c33b2bf7e1b1fa94c000f843046e67eb4ac59b95dfe3986d61554d19acff5a64' }),
   Object.freeze({ path: 'supabase/migrations/20261130092504_nuknuk_beta_feedback.sql', sha256: 'ad3d8007f35023ca4aeef5b9df1c0d2856e157266e9b4c36592c297ca9bf6bf7' }),
   Object.freeze({ path: 'supabase/migrations/20261130104523_allow_verified_consent_event_erasure.sql', sha256: '9310bd8a8c626d8e56eabcbb80fc17830cf7b412abc61d24ce92c36af03087e8' }),
 ]);

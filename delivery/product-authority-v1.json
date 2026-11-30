@@ -87,10 +87,6 @@
     "projectRef": "hjgcrrzfjchzqoegcywn",
     "migrations": [
       {
-        "path": "supabase/migrations/20261127214029_spot_knowledge_searchable_offer_details.sql",
-        "sha256": "c33b2bf7e1b1fa94c000f843046e67eb4ac59b95dfe3986d61554d19acff5a64"
-      },
-      {
         "path": "supabase/migrations/20261130092504_nuknuk_beta_feedback.sql",
         "sha256": "ad3d8007f35023ca4aeef5b9df1c0d2856e157266e9b4c36592c297ca9bf6bf7"
       },
@@ -993,10 +989,6 @@
     "baseSha": "018fd76c3c6b76c7e558fa5e6f84c89d421f05f9",
     "migrations": [
       {
-        "path": "supabase/migrations/20261127214029_spot_knowledge_searchable_offer_details.sql",
-        "sha256": "c33b2bf7e1b1fa94c000f843046e67eb4ac59b95dfe3986d61554d19acff5a64"
-      },
-      {
         "path": "supabase/migrations/20261130092504_nuknuk_beta_feedback.sql",
         "sha256": "ad3d8007f35023ca4aeef5b9df1c0d2856e157266e9b4c36592c297ca9bf6bf7"
       },
@@ -1058,7 +1050,7 @@
         }
       ]
     },
-    "source": "Founder separately approved bounded Beta feedback erasure and requested publishing the prepared feedback system including the tested 9B model on 2026-11-30. Includes the already authorized pending Spot Knowledge migration; Booking, Auth and unrelated functions remain excluded.",
+    "source": "Founder separately approved bounded Beta feedback erasure and requested publishing the prepared feedback system including the tested 9B model on 2026-11-30. Only the two pinned new migrations and three named functions are included. The previously deployed Spot Knowledge migration is verified separately and is not reapplied; Booking, Auth and unrelated functions remain excluded.",
     "researchWorkerReceipt": {
       "sourceSha": "cc72fc4aab30d4900a5125d004f72f8b3df2f4cd",
       "deploymentRunId": 44291765953,

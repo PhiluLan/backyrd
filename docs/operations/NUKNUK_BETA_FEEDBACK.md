@@ -197,8 +197,9 @@ early/cancelled/ordinary-user erasure denial, and the real successful Admin flow
 The Founder separately approved the bounded erasure/retention scope and requested
 publication including R10 9B. The exact approved SQL hash is recorded in the trust
 anchor; classifier tests reject changed bytes, scope or paths. The release planner
-selects the already authorized pending Spot Knowledge migration and the two Beta
-feedback migrations, plus `decision-admin-diagnostic`, `decision-v13` and
+selects only the two Beta feedback migrations. The previously shipped Spot
+Knowledge migration is verified against release `46147124402` and the live
+migration ledger, and is not reapplied, plus `decision-admin-diagnostic`, `decision-v13` and
 `generate-data-export`. Booking, Auth changes and function retirements stay excluded.
 
 `nuknuk-http.py` provides a dedicated localhost R10 OpenAI transport under the
