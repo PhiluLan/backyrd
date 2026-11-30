@@ -181,12 +181,14 @@ Deno.serve(async (request: Request) => {
     let failure: { stage: string; code: string } | undefined;
     const calls: ("full" | "dialogue" | "simple")[] = [];
     const r10Candidate = Deno.env.get("BACKYRD_NUKNUK_PERSONAL_SEARCH_PROFILE") === "r10";
+    const r11Candidate = Deno.env.get("BACKYRD_NUKNUK_PERSONAL_SEARCH_PROFILE") === "r11";
+    const searchProfile = r11Candidate ? "r11" as const : r10Candidate ? "r10" as const : undefined;
     const personalCandidate = provider === "nuknuk-personal" && Deno.env.get("BACKYRD_NUKNUK_PERSONAL_SEARCH_PROFILE") === "r15";
     const nuknuk = () => createDecisionProductNuknukProvider({
       endpoint: required("BACKYRD_NUKNUK_ENDPOINT"),
       apiKey: required("BACKYRD_NUKNUK_API_KEY"),
       model: required("BACKYRD_NUKNUK_MODEL"),
-      ...(r10Candidate ? { searchProfile: "r10" as const } : {}),
+      ...(searchProfile ? { searchProfile } : {}),
       routeDialogue: request.headers.get("x-backyrd-dialogue-choice") === "1",
       clarifyDialogue: personalCandidate,
       repairCompactMeaning: personalCandidate,
@@ -202,7 +204,7 @@ Deno.serve(async (request: Request) => {
     const understandingProvider: NonNullable<DecisionProductRuntimePorts["understand"]> = async (input, actor, signal) => {
       if (!aiEnabled) throw new Error("product_understanding_disabled");
       const useNuknuk = selectProductNuknuk({ provider, actorUserId: actor.userId, personalUserId: personalNuknukUser,
-        ...(r10Candidate ? { searchProfile: "r10" as const } : {}), query: input.naturalLanguage });
+        ...(searchProfile ? { searchProfile } : {}), query: input.naturalLanguage });
       selectedNuknuk = useNuknuk;
       mayReturnTrace = traceRequested && provider === "nuknuk-personal" && actor.userId === personalNuknukUser;
       return (useNuknuk ? nuknuk() : luna())(input, actor, signal);
@@ -226,7 +228,7 @@ Deno.serve(async (request: Request) => {
       feedbackModelIdentity: () => ({ provider: selectedNuknuk ? "nuknuk" : "luna",
         model: selectedNuknuk ? required("BACKYRD_NUKNUK_MODEL") : null,
         weights_hash: selectedNuknuk ? Deno.env.get("BACKYRD_NUKNUK_WEIGHTS_HASH") ?? null : null,
-        instruction_profile: selectedNuknuk ? r10Candidate ? "r10" : personalCandidate ? "r15" : "default" : "luna" }),
+        instruction_profile: selectedNuknuk ? r11Candidate ? "r11" : r10Candidate ? "r10" : personalCandidate ? "r15" : "default" : "luna" }),
       configuration: config,
     });
     const response = await createDecisionProductHttpHandler({

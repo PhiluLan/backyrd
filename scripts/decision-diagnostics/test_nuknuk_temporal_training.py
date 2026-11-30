@@ -1,0 +1,45 @@
+"""R11 lineage, split and current-prepaid guards; CPU fixtures, no Pod allocation."""
+import importlib.util,json,unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
+import numpy as np
+from safetensors.numpy import save_file
+HERE=Path(__file__).parent
+
+def load(name):
+ spec=importlib.util.spec_from_file_location(name,HERE/(name+'.py'));m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m);return m
+training=load('nuknuk-dense-training');cloud=load('nuknuk-cloud-speed')
+
+class TemporalTrainingGuards(unittest.TestCase):
+ def test_actual_balance_and_reserve_are_mandatory(self):
+  plan={'kind':cloud.SYMBOLIC_BALANCE_KIND,'attemptDebitLimitUsd':7,'reserveUsd':2,'totalCeilingUsd':7,'runDebitCapUsd':5,'runCleanupAllowanceUsd':.25,'accountBalanceAtPreparationUsd':20.94,'budgetMode':'CURRENT_PREPAID_BALANCE_V1','cumulativeCampaignCeilingEnforced':False}
+  self.assertGreater(cloud.training_budget(100,2,plan),100)
+  for key,value in [('accountBalanceAtPreparationUsd',6.99),('reserveUsd',0),('runDebitCapUsd',20),('cumulativeCampaignCeilingEnforced',True)]:
+   with self.assertRaises(ValueError):cloud.training_budget(100,2,{**plan,key:value})
+ def test_selected_r10_and_train_only_rows_are_required(self):
+  with TemporaryDirectory()as folder:
+   root=Path(folder);warm=root/'repair-parent';warm.mkdir()
+   mapping={f'a{i}':f'b{i}'for i in range(64)}
+   save_file({a:np.ones((2,3),dtype=np.float32)for a in mapping},str(warm/'adapters.safetensors'))
+   save_file({b:np.ones((3,2),dtype=np.float32)for b in mapping.values()},str(warm/'adapter_model.safetensors'))
+   mlx=training.sha(warm/'adapters.safetensors');hf=training.sha(warm/'adapter_model.safetensors')
+   write=lambda p,x:p.write_text(json.dumps(x))
+   state={'phase':'REMOVED','resourcesRemoved':True,'optimizerUpdates':128,'failure':None}
+   write(warm/'previous-state.json',state)
+   write(warm/'previous-manifest.json',{'kind':training.TIME_KIND,'recipe':training.TIME_RECIPE,'counts':training.TIME_COUNTS,'parentMapping':mapping})
+   write(warm/'receipt.json',{'step':128,'factorsChangedFromParent':64,'mlxAdapterSha256':mlx,'hfAdapterSha256':hf})
+   rows=[{'id':str(i),'split':'TRAIN','provenance':'POST_R10_SOURCE_BOUND_TEMPORAL_INTENT'if i<384 else'REPLAY'}for i in range(512)]
+   (root/'train.jsonl').write_text(''.join(json.dumps(r)+'\n'for r in rows));(root/'dev.jsonl').write_text('{}\n')
+   write(root/'repair-freeze.json',{'kind':'R11_SOURCE_BOUND_TIME_DATA_PACKAGE','counts':training.SYMBOLIC_COUNTS,'testRowsInBundle':0,'trainSha256':training.sha(root/'train.jsonl'),'devSha256':training.sha(root/'dev.jsonl')})
+   with patch.object(training,'SYMBOLIC_MLX',mlx),patch.object(training,'SYMBOLIC_HF',hf):
+    manifest={'repairWarmstart':training.symbolic_warmstart(),'optimizerStateResumed':False,'parentMapping':mapping}
+    training.verify_symbolic(root,manifest)
+    write(warm/'previous-state.json',{**state,'resourcesRemoved':False})
+    with self.assertRaisesRegex(ValueError,'closed_selected_r10'):training.verify_symbolic(root,manifest)
+    write(warm/'previous-state.json',state)
+    rows[0]['split']='TEST';(root/'train.jsonl').write_text(''.join(json.dumps(r)+'\n'for r in rows))
+    freeze=json.loads((root/'repair-freeze.json').read_text());freeze['trainSha256']=training.sha(root/'train.jsonl');write(root/'repair-freeze.json',freeze)
+    with self.assertRaisesRegex(ValueError,'train_only_sampler'):training.verify_symbolic(root,manifest)
+
+if __name__=='__main__':unittest.main()
