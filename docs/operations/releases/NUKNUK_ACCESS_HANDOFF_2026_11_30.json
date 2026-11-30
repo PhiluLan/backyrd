@@ -1,0 +1,65 @@
+{
+  "release": "nuknuk-step-free-handoff-2026-11-30",
+  "status": "LIVE_AND_AUDIT_VERIFIED",
+  "sourceMainSha": "4d1c6704c3c23ddbb91ee088cde99d2ea3ead628",
+  "implementationPullRequest": 820,
+  "releaseRegistrationPullRequest": 821,
+  "certificationRunId": 46445279696,
+  "manifestHash": "0c9ebc7ab62e7895ebce2602be8f3aaac15a000b7eaf1fb73b4ee2d0d1121d05",
+  "certifiedArtifactId": 15391304071,
+  "certifiedArtifactDigest": "sha256:7229c736676fb8dbbc753f395ca17380edb3b22f05d179869904a312cbebe81d",
+  "deploymentRunId": 46447043664,
+  "auditHash": "967349e1df3c07c5acceabefacf5900df095d7a1f1af19c85c01064efc088704",
+  "auditArtifactId": 15391658825,
+  "auditArtifactDigest": "sha256:e4f32df02aa0581639ccc417281b0c3c10e5e1102bf050cac1c563b35202d814",
+  "functions": [
+    {
+      "slug": "decision-v13",
+      "version": 295,
+      "verifyJwt": true,
+      "bundleHash": "3057a065bddacea70271c5e2c1942bced2a2a9a76a62609a836f6cc73be00360"
+    },
+    {
+      "slug": "decision-admin-diagnostic",
+      "version": 91,
+      "verifyJwt": true,
+      "bundleHash": "763225224f1b542c31345507da93b7cf170e59aacf43083270d26c45ee7ff8ca"
+    }
+  ],
+  "verification": {
+    "auditHashRecomputed": true,
+    "independentLiveFunctionMetadataMatched": true,
+    "appliedMigrationCount": 0,
+    "authChanged": false,
+    "modelOrAdapterChanged": false,
+    "otaPublished": false,
+    "authenticatedConsumerEdgeTest": false,
+    "physicalDeviceTest": false
+  },
+  "postReleaseDiagnostics": {
+    "tenQueriesSelectedBeforeInference": true,
+    "initialTransportOutcome": "HTTP_503_MODEL_BUSY",
+    "modelBusyIndependentlyObservedAtLocalTransport": true,
+    "cause": "Concurrent R10 baseline evaluation in Mike's training workstream occupies the single-model runtime. No interpretation or ranking results were produced by these attempts.",
+    "understandingScore": null,
+    "consumerEndToEndAcceptance": "NOT_PROVEN",
+    "tenQueriesCompletedAfterCoordinatedWindow": true,
+    "publicModelHttp200Responses": 10,
+    "modelCallsPerSelectedQuery": 1,
+    "syntheticQuerySetSha256": "9e1a127475e69739bc3ccd3443afaedd78280250d17eae29b63fd436792d3581",
+    "approvedSpotCount": 438,
+    "eventOccurrenceCount": 25,
+    "inferenceToLocalEvaluationMinSeconds": 9.357,
+    "inferenceToLocalEvaluationMaxSeconds": 15.4,
+    "inferenceToLocalEvaluationMeanSeconds": 12.2833,
+    "semanticReview": {
+      "contentPreserved": 6,
+      "clearUnderstandingDefects": 4,
+      "rubric": "Human product meaning; field/capability failures separately classified; selected diagnostic cases, not an overall model accuracy score"
+    },
+    "scope": "Public authenticated R10 inference plus local canonical deployed-source evaluation/ranking on fresh approved Production data, neutral identity; no authenticated consumer Edge/UI/learning test",
+    "modelAndAdapterHashUnchanged": true,
+    "baselineSafelyPausedAtCase": 86,
+    "baselineContinuationIndependentlyObservedAtCase": 95
+  }
+}
