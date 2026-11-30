@@ -6,12 +6,13 @@ import { librarianAllAgesSuitability, librarianRankingPreference, librarianManda
 import { assessLibrarianAccessibility, assessLegacyLibrarianFact, assessLibrarianPlaceType, requestedLibrarianPlaceType, LIBRARIAN_PLACE_TYPE_LANGUAGE, LIBRARIAN_WORLD_LANGUAGE_VERSION } from "./product-librarian-world-language.js";
 import { LibrarianSemanticIndex, parseAcceptedLibrarianMeaningRegistry } from "./product-librarian-semantics.js";
 import { librarianGlobalEligibility, librarianCompanionContext } from "./product-librarian-eligibility.js";
-import { experienceBookingMode, spotTypeSupports, experienceActivitySupports, declaredExperienceConcepts, parseExperienceProfile, hasOfferModule, SPOT_TYPE_CATALOG, OFFER_CATALOG, type ExperienceProfile, type ExperienceProperty, type ExperienceOffer, type ExperiencePrice } from "@backyrd/world-knowledge-core";
+import { ACCEPTED_SOURCE_POLICY, experienceBookingMode, spotTypeSupports, experienceActivitySupports, declaredExperienceConcepts, parseExperienceProfile, hasOfferModule, SPOT_TYPE_CATALOG, OFFER_CATALOG, type ExperienceProfile, type ExperienceProperty, type ExperienceOffer, type ExperiencePrice } from "@backyrd/world-knowledge-core";
 import { contentHash, deepFreeze } from "./canonical.js";
 import { prepareLibrarianRequest, LUNA_LIBRARIAN_CONTRACT_VERSION, type LibrarianFact, type LibrarianRequest, type LunaExpression } from "./product-luna-librarian.js";
 import { parseProductWorldResolverBinding, type ProductWorldView } from "./product-world-resolver-binding.js";
 import { LIBRARIAN_MATCHING_VERSION, LIBRARIAN_LANGUAGE, LIBRARIAN_FAMILY_STRATEGIES, OFFER_CONCEPTS, AREA_CONCEPTS, BOOLEAN_CONCEPTS, librarianConcept, sameLibrarianText, librarianTerm } from "./product-librarian-language.js";
 import { createLibrarianVisitWindow, librarianVenueAvailability, librarianConditions, librarianOfferAvailability, librarianLocalDate, type MatchTruth, type VisitWindow } from "./product-librarian-time.js";
+import { regularOpeningWeek } from "./opening-state.js";
 export { LIBRARIAN_MATCHING_VERSION } from "./product-librarian-language.js";
 export type LibrarianFactAssessment = {
     readonly factId: string;
@@ -445,6 +446,8 @@ function atom(request: LibrarianRequest, fact: LibrarianFact, world: ProductWorl
     const concept = fact.value.kind === "TEXT" ? librarianConcept(fact.value.text) : null;
     if (profile && !world.eventOccurrence && ownActivityExclusion(request, fact))
         return report("UNKNOWN", "DEFERRED_TO_SELECTED_ACTIVITY_EXCLUSION");
+    if (profile && !world.eventOccurrence && selectedDishExclusionScope(request, fact))
+        return report("UNKNOWN", "DEFERRED_TO_SELECTED_DISH_EXCLUSION");
     const scopedKind = profile && concept && offerDuty(fact)
         && profile.offers.some(offer => concept === "zoo" && offer.kind === "VISIT" || (OFFER_CONCEPTS[offer.kind] ?? []).includes(concept));
     const placeType = !scopedKind && !librarianFacilityConcept(fact) ? assessLibrarianPlaceType(preferenceOnly ? { ...fact, modality: "PREFERRED" } : fact, world) : null;
@@ -1088,6 +1091,118 @@ function selectedActivityExclusion(fact: LibrarianFact, request: LibrarianReques
         evidenceHashes: sorted(offers.map(o => contentHash({policy:"EXCLUSION_APPLIES_TO_SELECTED_ACTIVITY",concept,offer:o}))),
         offerIds: ids, areaIds: sorted(offers.flatMap(o => o.areaIds).filter(id => state.areaIds.includes(id))) };
 }
+
+// Whole-dish choices, not ingredients, allergens or dietary properties. A
+// positive pizza/sushi choice must not demand a burger-free restaurant menu.
+// Ambiguous/hybrid selected offerings still need explicit negative evidence.
+const dishChoiceIdentities = new Set(["pizza", "world-value:BURGER", "world-value:SUSHI"]);
+function selectedDishExclusionScope(request: LibrarianRequest, fact: LibrarianFact): string | null {
+    if (fact.key !== "food.dish" || fact.modality !== "EXCLUDED" || fact.value.kind !== "TEXT"
+        || !dishChoiceIdentities.has(librarianConcept(fact.value.text) ?? "") || fact.subjectIds.length !== 1) return null;
+    const id = fact.subjectIds[0]!;
+    return request.entities.some(e => e.id === id && e.kind === "ACTIVITY")
+        && request.facts.some(f => f.key === "food.dish" && f.modality === "REQUIRED"
+            && f.subjectIds.length === 1 && f.subjectIds[0] === id && f.value.kind === "TEXT"
+            && dishChoiceIdentities.has(librarianConcept(f.value.text) ?? "")) ? id : null;
+}
+function selectedDishExclusion(fact: LibrarianFact, request: LibrarianRequest, profile: ExperienceProfile,
+    state: State, atoms: readonly Atom[], visit: VisitWindow): LibrarianFactAssessment {
+    const scope = selectedDishExclusionScope(request, fact);
+    const excluded = fact.value.kind === "TEXT" ? librarianConcept(fact.value.text) : null;
+    const choices = request.facts.filter(f => f.key === "food.dish" && f.modality === "REQUIRED"
+        && f.subjectIds.length === 1 && f.subjectIds[0] === scope && f.value.kind === "TEXT"
+        && dishChoiceIdentities.has(librarianConcept(f.value.text) ?? ""));
+    const proofs = choices.flatMap(f => atoms.filter(a => a.report.factId === f.id && a.report.state === "MET")
+        .flatMap(a => a.witnesses.filter(w => w.offerIds.length && !w.conditionUnresolved
+            && w.offerIds.every(id => state.offerIds.includes(id)) && join(state,w) !== null)
+            .map(w => ({fact:f,witness:w}))));
+    const ids = sorted(proofs.flatMap(p => p.witness.offerIds));
+    const offers = profile.offers.filter(o => ids.includes(o.id));
+    const declarations = offers.flatMap(o => [o.name, ...o.properties.filter(p =>
+        ["food.dish","experience.activity"].includes(p.key)
+        && librarianConditions(p.conditions,visit) !== "FAILED").flatMap(p =>
+            p.state === "KNOWN" && typeof p.value === "string" ? [p.value] : [])]);
+    const conflicting = excluded !== null && declarations.some(text =>
+        declaredExperienceConcepts(text,"ITEM_LIST").includes(excluded));
+    const uncertain = offers.some(o => o.properties.some(p => p.key === "food.dish"
+        && (p.state !== "KNOWN" || typeof p.value !== "string" || librarianConditions(p.conditions,visit) === "UNKNOWN")));
+    const explicitlyChosen = choices.some(f => f.value.kind === "TEXT" && librarianConcept(f.value.text) === excluded);
+    const stateValue = explicitlyChosen ? "FAILED" : !proofs.length || conflicting || uncertain ? "UNKNOWN" : "MET";
+    return {factId:fact.id,family:fact.key,modality:fact.modality,state:stateValue,
+        reason:explicitlyChosen ? "EXCLUDED_DISH_SELECTED" : stateValue === "MET" ? "EXCLUDED_DISH_NOT_SELECTED" : "SELECTED_DISH_EXCLUSION_UNPROVEN",
+        evidenceHashes:sorted(proofs.flatMap(p=>p.witness.evidenceHashes).concat(contentHash({policy:"SELECTED_DISH_EXCLUSION@1",excluded,offers}))),
+        offerIds:ids,areaIds:sorted(proofs.flatMap(p=>p.witness.areaIds))};
+}
+
+/** Confirm an undated, flexible same-spot combination, never a timed route or
+ * a reservation. Own recurring timetables must have a common daytime window;
+ * fixed programmes and dated validity stay unresolved. Both offers must belong
+ * to this one profile; no SAME_PLACE fact is invented or added to the request. */
+function sameSpotSequence(request: LibrarianRequest, factIds: readonly string[], reports: readonly LibrarianFactAssessment[],
+    profile: ExperienceProfile, world: ProductWorldView, visit: VisitWindow): {state:MatchTruth;reason:string;hashes:readonly string[]} {
+    const unknown = {state:"UNKNOWN" as const,reason:"MULTI_VISIT_SEQUENCE_NOT_SUPPORTED",hashes:[]};
+    if (visit.requested) return unknown;
+    const facts = factIds.map(id => request.facts.find(f => f.id === id));
+    if (facts.some(f => !f || !["experience.activity","food.drink","food.meal","offer.kind"].includes(f.key)
+        || f.subjectIds.length !== 1 || !request.entities.some(e=>e.id===f.subjectIds[0] && e.kind==="ACTIVITY"))) return unknown;
+    if (new Set(facts.map(f=>f!.subjectIds[0])).size !== facts.length) return unknown;
+    const proof = reports.filter(r => factIds.includes(r.factId));
+    if (proof.length !== factIds.length || proof.some(r => r.state !== "MET" || !r.offerIds.length)) return unknown;
+    const ids = sorted(proof.flatMap(r=>r.offerIds));
+    const offers = profile.offers.filter(o=>ids.includes(o.id));
+    const flexible = ["PERMANENT_EXHIBITION","SPECIAL_EXHIBITION","SELF_GUIDED_VISIT","VISIT","CAFE","DRINKS","GASTRONOMY"];
+    if (!offers.length || offers.some(o => !flexible.includes(o.kind) || o.validFrom !== null || o.validUntil !== null
+        || o.properties.some(p=>["experience.activity","food.drink","participation.permission"].includes(p.key)
+            && librarianConditions(p.conditions,visit) !== "MET")
+        || o.properties.some(p=>["participation.booking","participation.entry_mode"].includes(p.key)
+            && (p.state !== "KNOWN" || typeof p.value !== "string" || !["NOT_REQUIRED","RECOMMENDED"].includes(experienceBookingMode(p.value) ?? ""))))) return unknown;
+    // A contradictory order is not rescued by shared opening hours.
+    const edges = new Map<string,string[]>();
+    for (const b of request.bindings.filter(b=>b.kind==="SEQUENCE" && b.factIds.every(id=>reports.some(r=>r.factId===id)))) for(let i=1;i<b.factIds.length;i++) {
+        const from=b.factIds[i-1]!,to=b.factIds[i]!;edges.set(from,[...(edges.get(from)??[]),to]);
+    }
+    const visiting=new Set<string>(),done=new Set<string>();
+    const cyclic=(id:string):boolean=>{if(visiting.has(id))return true;if(done.has(id))return false;visiting.add(id);
+        if((edges.get(id)??[]).some(cyclic))return true;visiting.delete(id);done.add(id);return false;};
+    if([...edges.keys()].some(cyclic))return {state:"FAILED",reason:"SEQUENCE_ORDER_CONFLICT",hashes:[]};
+    const minutes=(s:string)=>Number(s.slice(0,2))*60+Number(s.slice(3));
+    const inherited = regularOpeningWeek(world,{version:ACCEPTED_SOURCE_POLICY.policyVersion,configured:true,authorizedTrustStates:["VERIFIED"]});
+    const weekdays=["MONDAY","TUESDAY","WEDNESDAY","THURSDAY","FRIDAY","SATURDAY","SUNDAY"];
+    const schedule=(o:ExperienceOffer)=>o.schedule.length ? o.schedule : inherited.rows.flatMap(row=>
+        row.intervals.map(interval=>({weekday:weekdays.indexOf(row.day)+1,start:interval.start,end:interval.end})));
+    const mergeIntervals=(rows:readonly (readonly [number,number])[]):readonly (readonly [number,number])[]=>{
+        const result:[number,number][]=[];
+        for(const row of [...rows].sort((a,b)=>a[0]-b[0] || a[1]-b[1])){
+            const previous=result.at(-1);
+            if(previous && row[0]<=previous[1])previous[1]=Math.max(previous[1],row[1]);
+            else result.push([row[0],row[1]]);
+        }
+        return result;
+    };
+    const overlaps = Array.from({length:7},(_,day)=>day+1).some(day=>{
+        let intervals=mergeIntervals((inherited.rows.find(row=>row.day===weekdays[day-1])?.intervals??[])
+            .map(row=>[minutes(row.start),minutes(row.end)<=minutes(row.start)?1440:minutes(row.end)] as const));
+        for(const offer of offers){
+            const available=mergeIntervals(schedule(offer).filter(row=>row.weekday===day)
+                .map(row=>[minutes(row.start),minutes(row.end)<=minutes(row.start)?1440:minutes(row.end)] as const));
+            const next:(readonly [number,number])[]=[];
+            let left=0,right=0;
+            while(left<intervals.length && right<available.length){
+                const a=intervals[left]!,b=available[right]!;
+                const start=Math.max(a[0],b[0]),end=Math.min(a[1],b[1]);
+                if(start<end)next.push([start,end]);
+                if(a[1]<b[1])left++;else right++;
+            }
+            intervals=next;
+            if(!intervals.length)return false;
+        }
+        return intervals.length>0;
+    });
+    if(!overlaps)return {state:"UNKNOWN",reason:"SAME_SPOT_SEQUENCE_HOURS_NOT_PROVEN",hashes:[]};
+    return {state:"MET",reason:"SAME_SPOT_FLEXIBLE_SEQUENCE_CONFIRMED",
+        hashes:[contentHash({policy:"UNDATED_FLEXIBLE_SAME_SPOT_SEQUENCE@1",factIds,offers}),
+            ...(offers.some(o=>!o.schedule.length) ? inherited.basisEntryHashes : [])]};
+}
 function prepareScenario(request: LibrarianRequest, scenario: Scenario, timezone: string | null, now: string) {
     const preferenceIds = new Set(scenario.preferredIds);
     const referenced = new Set(collectFacts(request.logic));
@@ -1154,6 +1269,8 @@ function assessScenario(request: LibrarianRequest, world: ProductWorldView, prep
                 return r;
             if (r.reason === "DEFERRED_TO_SELECTED_ACTIVITY_EXCLUSION" && profile)
                 return selectedActivityExclusion(fact, activeRequest, profile, state, allAtoms, visit);
+            if (r.reason === "DEFERRED_TO_SELECTED_DISH_EXCLUSION" && profile)
+                return selectedDishExclusion(fact, activeRequest, profile, state, allAtoms, visit);
             if (fact.key === "people.count" && !["CONTEXT", "NOT_REQUIRED"].includes(r.modality))
                 return { ...jointCapacity(fact, profile, state, visit), modality: r.modality };
             if (LIBRARIAN_FAMILY_STRATEGIES[fact.key] === "PRICE")
@@ -1226,9 +1343,13 @@ function assessScenario(request: LibrarianRequest, world: ProductWorldView, prep
         for (const gate of librarianGlobalEligibility({ request, facts: selected, world, visit, profile, offerIds: state.offerIds, offerParticipants, offerSubjects, areaIds: state.areaIds, now }))
             next.push({ factId: `eligibility:${gate.reason}${gate.ageRequirement ? `:${contentHash({rule:gate.ageRequirement,offers:gate.offerIds??[]}).slice(0,16)}` : ""}`, family: "eligibility", modality: gate.modality ?? "REQUIRED", state: gate.state, reason: gate.reason, evidenceHashes: gate.hashes, offerIds: gate.offerIds ?? state.offerIds, areaIds: state.areaIds, ...(gate.ageRequirement ? {ageRequirement:gate.ageRequirement} : {}) });
         const active = request.bindings.filter(b => b.factIds.every(id => scenario.ids.includes(id)));
-        for (const b of active)
-            if (b.kind !== "SAME_PLACE")
-                next.push({ factId: `binding:${contentHash(b).slice(0, 12)}`, family: "binding", modality: "REQUIRED", state: "UNKNOWN", reason: b.kind === "SEQUENCE" ? "MULTI_VISIT_SEQUENCE_NOT_SUPPORTED" : "SIMULTANEOUS_CAPACITY_NOT_PROVEN", evidenceHashes: [], offerIds: state.offerIds, areaIds: state.areaIds });
+        for (const b of active) if (b.kind !== "SAME_PLACE") {
+            const assessed = b.kind === "SEQUENCE" && profile && !world.eventOccurrence
+                ? sameSpotSequence(activeRequest,b.factIds,next,profile,world,visit)
+                : {state:"UNKNOWN" as const,reason:b.kind === "SEQUENCE" ? "MULTI_VISIT_SEQUENCE_NOT_SUPPORTED" : "SIMULTANEOUS_CAPACITY_NOT_PROVEN",hashes:[]};
+            next.push({ factId: `binding:${contentHash(b).slice(0, 12)}`, family: "binding", modality: "REQUIRED",
+                state:assessed.state,reason:assessed.reason,evidenceHashes:assessed.hashes,offerIds:state.offerIds,areaIds:state.areaIds });
+        }
         const proof = librarianDecisionProof(request, next, selected.map(f => f.id));
         const failures = next.filter(r => proof.failedFactIds.includes(r.factId)), unknown = next.filter(r => proof.unknownFactIds.includes(r.factId));
         const preferenceMatches = next.filter(r => r.modality === "PREFERRED" && r.state === "MET" && (!allAtoms.find(a => a.report.factId === r.factId)?.witnesses.length || allAtoms.find(a => a.report.factId === r.factId)!.witnesses.some(w => join(state, w) !== null))).map(r => r.factId);
