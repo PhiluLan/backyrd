@@ -308,6 +308,110 @@ test('pure dining gives primary gastronomy priority without excluding secondary 
  assert.ok(family.body.candidates.every(c=>!c.reasons.some(r=>r.code==='primary-purpose-gastronomy')));
 });
 
+test('standalone coffee prefers a dedicated cafe over incidental restaurant coffee without excluding it',async()=>{
+ const incidental=offer('dinner','DINNER',['inside'],[prop('food.drink','Kaffee')]);
+ const dedicated=offer('cafe','CAFE');
+ const restaurant=originalBinding(1201,profile([incidental]),[worldFact('classification.primary_category','EAT')]);
+ const cafe=originalBinding(1202,profile([dedicated]),[worldFact('classification.primary_category','COFFEE_DAYTIME')]);
+ const q=request([fact('coffee','food.drink','coffee')]);
+ for(const catalog of [[restaurant,cafe],[cafe,restaurant]]){
+  const result=await exercise({text:'Kaffee trinken',meaning:q,catalog});assert.equal(result.status,200);
+  assert.deepEqual(result.body.candidates.filter(c=>c.rank!==null).map(c=>c.spotId),[cafe.decisionProjection.spotId,restaurant.decisionProjection.spotId]);
+  assert.ok(result.body.candidates[0].reasons.some(r=>r.code==='primary-purpose-coffee'));
+ }
+ const closed={...dedicated,properties:[prop('participation.permission','Vorübergehend geschlossen')]};
+ const result=await exercise({text:'Kaffee trinken',meaning:q,catalog:[originalBinding(1203,profile([closed]),[worldFact('classification.primary_category','COFFEE_DAYTIME')]),restaurant]});
+ assert.deepEqual(result.body.candidates.filter(c=>c.rank!==null).map(c=>c.spotId),[restaurant.decisionProjection.spotId]);
+ const cake=request([fact('coffee','food.drink','coffee'),fact('cake','food.dish','Kuchen')]);
+ const cakeCafe=originalBinding(1211,profile([{...dedicated,properties:[prop('food.dish','Kuchen')]}]));
+ const cakeRestaurant=originalBinding(1212,profile([{...incidental,properties:[...incidental.properties,prop('food.dish','Kuchen')]}]),[worldFact('classification.primary_category','EAT')]);
+ const dessert=await exercise({text:'Kaffee und Kuchen',meaning:cake,catalog:[cakeRestaurant,cakeCafe]});
+ assert.equal(dessert.body.candidates[0].spotId,cakeCafe.decisionProjection.spotId);
+});
+
+test('an embedded dedicated cafe retains its offer and admission gates and does not replace a museum visit',async()=>{
+ const p=profile([offer('show','PERMANENT_EXHIBITION'),offer('cafe','CAFE',['cafe'])],[area(),{...area('cafe'),kind:'CAFE'}],'MUSEUM');
+ const coffee=request([fact('coffee','food.drink','coffee')]);
+ const cafe=originalBinding(1204,p,[worldFact('classification.primary_category','CULTURE_ARTS')]);
+ const result=await exercise({text:'Kaffee trinken',meaning:coffee,catalog:[cafe]});
+ assert.ok(result.body.candidates.some(c=>c.rank!==null&&c.reasons.some(r=>r.code==='primary-purpose-coffee')));
+ const visit=request([fact('show','experience.activity','exhibition'),fact('coffee','food.drink','coffee','REQUIRED',['a2'])],{bindings:[{kind:'SAME_PLACE',factIds:['show','coffee']}]});
+ const mixed=await exercise({text:'Ausstellung mit Kaffee am selben Ort',meaning:visit,catalog:[cafe]});
+ assert.equal(mixed.body.candidates.filter(c=>c.rank!==null).length,1);
+ assert.ok(mixed.body.candidates.every(c=>!c.reasons.some(r=>r.code==='primary-purpose-coffee')));
+});
+
+test('young-child discovery prefers a documented child activity over generic all-ages admission',async()=>{
+ const generic=originalBinding(1205,profile([offer('show','PERMANENT_EXHIBITION',['inside'],[prop('participation.age_suitability','Alle Altersgruppen')])],undefined,'MUSEUM'));
+ const child=binding(1206,profile([offer('play','MOVEMENT_PLAY',['inside'],[prop('participation.age_suitability','Alle Altersgruppen')])],undefined,'SPORT'));
+ const facts=[fact('discover','experience.activity','offene Entdeckung'),fact('relation','people.relationship','daughter','CONTEXT',['p1']),fact('age','people.age',{amount:4,operator:'EQ',unit:'YEARS'},'CONTEXT',['p1']),fact('adult','people.relationship','adult_accompanied','CONTEXT',[])];
+ const result=await exercise({text:'Mit meiner vierjährigen Tochter etwas unternehmen',meaning:request(facts),catalog:[generic,child]});
+ assert.equal(result.status,200);assert.equal(result.body.candidates[0].spotId,child.decisionProjection.spotId);
+ assert.ok(result.body.candidates[0].reasons.some(r=>r.code==='visit-purpose-young-child'));
+ const teen=await exercise({text:'Mit meiner 14-jährigen Tochter etwas unternehmen',meaning:request(facts.map(f=>f.id==='age'?{...f,value:{amount:14,operator:'EQ',unit:'YEARS'}}:f)),catalog:[generic,child]});
+ assert.ok(teen.body.candidates.every(c=>!c.reasons.some(r=>r.code==='visit-purpose-young-child')));
+});
+
+test('dish exclusion applies to the selected food choice, not another dish sold at the venue',()=>{
+ const pizza=offer('pizza','DINNER',['inside'],[prop('food.dish','Pizza')]);
+ const burger=offer('burger','DINNER',['inside'],[prop('food.dish','Burger')]);
+ const q=request([fact('pizza','food.dish','Pizza'),fact('no-burger','food.dish','Burger','EXCLUDED')]);
+ const unchanged=structuredClone(q);
+ const b=binding(1207,profile([pizza,burger]));
+ const result=search(q,[b]);assert.equal(result.ranked.length,1);
+ assert.equal(result.ranked[0].facts.find(f=>f.factId==='no-burger').reason,'EXCLUDED_DISH_NOT_SELECTED');
+ assert.deepEqual(result.ranked[0].offerIds,['pizza']);
+ assert.deepEqual(q,unchanged,'the exclusion and source meaning remain unchanged');
+ const same=request([fact('burger','food.dish','Burger'),fact('no-burger','food.dish','Burger','EXCLUDED')]);
+ assert.equal(search(same,[b]).ranked.length,0);
+ const unknown=request([fact('pizza','food.dish','Pizza'),fact('sesame','food.dish','Sesam','EXCLUDED')]);
+ assert.equal(search(unknown,[b]).ranked.length,0,'no ingredient/allergen absence is invented');
+ const otherActivity=request([fact('pizza','food.dish','Pizza'),fact('no-burger','food.dish','Burger','EXCLUDED',['a2'])]);
+ assert.equal(search(otherActivity,[b]).ranked.length,0,'a different activity cannot borrow the pizza choice');
+ for(const properties of [[prop('food.dish','Pizza'),prop('food.dish','Burger')],[prop('food.dish','Pizza'),prop('food.dish',null,{state:'UNKNOWN'})]]){
+  assert.equal(search(q,[binding(1208,profile([offer('set','DINNER',['inside'],properties)]))]).ranked.length,0,'mixed or unclear selected package stays unconfirmed');
+ }
+});
+
+test('dish alternatives keep their branches while excluding a different food choice',()=>{
+ const q=request([fact('pizza','food.dish','Pizza'),fact('sushi','food.dish','Sushi'),fact('no-burger','food.dish','Burger','EXCLUDED')],{logic:{kind:'ALL',children:[{kind:'ANY',strength:'REQUIRED',children:[{kind:'FACT',factId:'pizza'},{kind:'FACT',factId:'sushi'}]},{kind:'FACT',factId:'no-burger'}]}});
+ for(const dish of ['Pizza','Sushi']){
+  const r=search(q,[binding(1209,profile([offer('meal','DINNER',['inside'],[prop('food.dish',dish)]),offer('burger','DINNER',['inside'],[prop('food.dish','Burger')])]))]);
+  assert.equal(r.ranked.length,1,dish);
+ }
+});
+
+test('a flexible undated same-place sequence uses both offers without inventing bookings or visit times',()=>{
+ const facts=[fact('show','experience.activity','exhibition'),fact('coffee','food.drink','coffee','REQUIRED',['a2'])];
+ const bindings=[{kind:'SAME_PLACE',factIds:['show','coffee']},{kind:'SEQUENCE',factIds:['show','coffee']}];
+ const make=()=>profile([offer('show','PERMANENT_EXHIBITION',['inside']),offer('cafe','CAFE',['cafe'])],[area(),{...area('cafe'),kind:'CAFE'}],'MUSEUM');
+ const q=request(facts,{bindings});const r=search(q,[binding(1210,make())]);
+ assert.equal(r.ranked.length,1);assert.ok(r.ranked[0].facts.some(f=>f.reason==='SAME_SPOT_FLEXIBLE_SEQUENCE_CONFIRMED'));
+ assert.deepEqual(r.ranked[0].offerIds,['cafe','show']);
+ const sequenceOnly=request(facts,{bindings:[bindings[1]]});const saved=structuredClone(sequenceOnly);
+ assert.equal(search(sequenceOnly,[binding(1210,make())]).ranked.length,1,'two scoped offers at one spot can satisfy the order without adding a place requirement');
+ assert.deepEqual(sequenceOnly,saved,'no SAME_PLACE binding is added to the interpretation');
+ const showOnly=profile([offer('show','PERMANENT_EXHIBITION')],undefined,'MUSEUM');
+ const coffeeOnly=profile([offer('cafe','CAFE')],undefined,'MUSEUM');
+ assert.equal(search(q,[binding(1213,showOnly),binding(1214,coffeeOnly)]).ranked.length,0,'offers from different spots never combine into a single recommendation');
+ assert.equal(search(request([...facts,date()],{bindings}),[binding(1210,make())]).ranked.length,0,'dated sequences still need a timed plan');
+ const differentDays=make();differentDays.offers[1].schedule=[{weekday:5,start:'11:00',end:'23:00'}];
+ assert.equal(search(q,[binding(1210,differentDays)]).ranked.length,0);
+ const missing=make();missing.offers[1].schedule=[];assert.equal(search(q,[binding(1210,missing)]).ranked.length,1,'flexible cafe inherits shared verified venue hours');
+ const noHours=binding(1210,missing);noHours.decisionProjection.facts=noHours.decisionProjection.facts.filter(f=>f.key!=='hours.regular');
+ assert.equal(search(q,[noHours]).ranked.length,0,'missing shared hours are not invented');
+ const weakHours=binding(1210,missing);weakHours.decisionProjection.facts.find(f=>f.key==='hours.regular').trust='REFERENCED';
+ assert.throws(()=>search(q,[weakHours]),/product_world_fact_not_current_verified/,'unverified shared hours are rejected at the existing World boundary');
+ const sunday=make();sunday.offers.forEach(o=>o.schedule=[{weekday:7,start:'11:00',end:'17:00'}]);
+ const sundayBinding=binding(1210,sunday);sundayBinding.decisionProjection.facts.find(f=>f.key==='hours.regular').value=[{day:'SUNDAY',intervals:[{start:'11:00',end:'17:00'}]}];
+ assert.equal(search(q,[sundayBinding]).ranked.length,1,'ISO Sunday is weekday seven');
+ assert.equal(search(q,[binding(1210,sunday)]).ranked.length,0,'an explicit venue closure is not overridden by an offer schedule');
+ const fixed=make();fixed.offers[0].kind='GUIDED_TOUR';fixed.offers[0].properties=[prop('experience.activity','exhibition')];assert.equal(search(q,[binding(1210,fixed)]).ranked.length,0);
+ const booked=make();booked.offers[1].properties=[prop('participation.booking','Erforderlich')];assert.equal(search(q,[binding(1210,booked)]).ranked.length,0);
+ const recommended=make();recommended.offers[1].properties=[prop('participation.booking','Empfohlen')];assert.equal(search(q,[binding(1210,recommended)]).ranked.length,1);
+ const cycle=request(facts,{bindings:[...bindings,{kind:'SEQUENCE',factIds:['coffee','show']}]});assert.equal(search(cycle,[binding(1210,make())]).ranked.length,0);
+});
+
 test('an actual escape room is selected instead of a portable puzzle box under the same catalogue kind',()=>{
  const box=offer('box','ESCAPE_GAME');box.name='Rätselkiste spielen';
  const room=offer('room','ESCAPE_GAME');room.name='Escape Room im Team spielen';
