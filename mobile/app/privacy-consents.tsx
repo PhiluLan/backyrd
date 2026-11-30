@@ -31,6 +31,7 @@ const ORDER: ConsentPurposeKey[] = [
   "push_notifications",
   "marketing_messages",
   "photo_ai_processing",
+  "decision_feedback_history",
   "model_improvement",
 ];
 
@@ -42,12 +43,17 @@ const ICONS: Record<ConsentPurposeKey, keyof typeof Ionicons.glyphMap> = {
   marketing_messages: "mail-outline",
   photo_ai_processing: "image-outline",
   model_improvement: "git-network-outline",
+  decision_feedback_history: "time-outline",
 };
 
 const PURPOSE_PRESENTATION: Record<
   ConsentPurposeKey,
   { title: string; description: string }
 > = {
+  decision_feedback_history: {
+    title: "Suchverlauf für Beta-Feedback",
+    description: "Speichert neue Anfragen, das erkannte Verständnis und Vorschläge für 30 Tage zur Prüfung im Profil. Bei Feedback sieht das Admin-Team den Kontext. Abschalten löscht Suchprotokolle und offene Trainingsfreigaben. Modelltraining braucht eine zusätzliche Freigabe.",
+  },
   personalized_recommendations: {
     title: "Persönliche Vorschläge",
     description:

@@ -3,8 +3,8 @@
   "decisionTrustAnchor": "delivery/product-authority-v1.json",
   "surfacePrefixes": {
     "mobile": ["mobile/", ".easignore"],
-    "web": ["web/", "packages/world-knowledge-authoring-ui/"],
-    "admin": ["admin-dashboard/", "packages/world-knowledge-authoring-ui/"],
+    "web": ["web/", "packages/world-knowledge-authoring-ui/", "packages/shared/src/decision-feedback-candidates."],
+    "admin": ["admin-dashboard/", "packages/world-knowledge-authoring-ui/", "packages/decision-vnext-core/", "packages/shared/src/decision-feedback.ts"],
     "shared": ["packages/shared/", "supabase/functions/_shared/weather", "supabase/functions/weather-context/", "scripts/ci/weather-context.test.mjs"],
     "user": ["packages/user-intelligence-vnext-core/", "scripts/user-intelligence/", "docs/user-intelligence-vnext/"],
     "world": ["packages/world-knowledge-core/", "scripts/world-knowledge/", "docs/world-knowledge/"]

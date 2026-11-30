@@ -11,7 +11,7 @@ import {
 import { createDecisionProductHttpHandler, decisionCandidateOrderReason, type DecisionProductRuntimePorts } from "../../../packages/decision-vnext-core/dist/product-decision.js";
 import { createDecisionProductLunaProvider } from "../../../packages/decision-vnext-core/dist/product-luna-provider.js";
 import { summarizeNuknukActivity } from "../../../packages/decision-vnext-core/dist/nuknuk-activity-summary.js";
-import { createDecisionProductNuknukProvider } from "../../../packages/decision-vnext-core/dist/product-nuknuk-provider.js";
+import { createDecisionProductNuknukProvider, selectProductNuknuk } from "../../../packages/decision-vnext-core/dist/product-nuknuk-provider.js";
 
 import type { LibrarianRequest } from "../../../packages/decision-vnext-core/dist/product-luna-librarian.js";
 import type { LibrarianSearchResult } from "../../../packages/decision-vnext-core/dist/product-librarian-matching.js";
@@ -180,11 +180,13 @@ Deno.serve(async (request: Request) => {
     let completed: DecisionProductResponse | undefined;
     let failure: { stage: string; code: string } | undefined;
     const calls: ("full" | "dialogue" | "simple")[] = [];
+    const r10Candidate = Deno.env.get("BACKYRD_NUKNUK_PERSONAL_SEARCH_PROFILE") === "r10";
     const personalCandidate = provider === "nuknuk-personal" && Deno.env.get("BACKYRD_NUKNUK_PERSONAL_SEARCH_PROFILE") === "r15";
     const nuknuk = () => createDecisionProductNuknukProvider({
       endpoint: required("BACKYRD_NUKNUK_ENDPOINT"),
       apiKey: required("BACKYRD_NUKNUK_API_KEY"),
       model: required("BACKYRD_NUKNUK_MODEL"),
+      ...(r10Candidate ? { searchProfile: "r10" as const } : {}),
       routeDialogue: request.headers.get("x-backyrd-dialogue-choice") === "1",
       clarifyDialogue: personalCandidate,
       repairCompactMeaning: personalCandidate,
@@ -199,7 +201,8 @@ Deno.serve(async (request: Request) => {
     let search: LibrarianSearchResult | undefined;
     const understandingProvider: NonNullable<DecisionProductRuntimePorts["understand"]> = async (input, actor, signal) => {
       if (!aiEnabled) throw new Error("product_understanding_disabled");
-      const useNuknuk = provider === "nuknuk" || (provider === "nuknuk-personal" && actor.userId === personalNuknukUser);
+      const useNuknuk = selectProductNuknuk({ provider, actorUserId: actor.userId, personalUserId: personalNuknukUser,
+        ...(r10Candidate ? { searchProfile: "r10" as const } : {}), query: input.naturalLanguage });
       selectedNuknuk = useNuknuk;
       mayReturnTrace = traceRequested && provider === "nuknuk-personal" && actor.userId === personalNuknukUser;
       return (useNuknuk ? nuknuk() : luna())(input, actor, signal);
@@ -220,6 +223,10 @@ Deno.serve(async (request: Request) => {
       interactionAuthority: createDecisionProductRpcInteractionAuthorityProvider(rpc),
       learningPort: createDecisionProductRpcLearningPort(rpc, config.identity),
       understandingProvider,
+      feedbackModelIdentity: () => ({ provider: selectedNuknuk ? "nuknuk" : "luna",
+        model: selectedNuknuk ? required("BACKYRD_NUKNUK_MODEL") : null,
+        weights_hash: selectedNuknuk ? Deno.env.get("BACKYRD_NUKNUK_WEIGHTS_HASH") ?? null : null,
+        instruction_profile: selectedNuknuk ? r10Candidate ? "r10" : personalCandidate ? "r15" : "default" : "luna" }),
       configuration: config,
     });
     const response = await createDecisionProductHttpHandler({

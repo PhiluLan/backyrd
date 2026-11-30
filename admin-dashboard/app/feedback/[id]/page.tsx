@@ -6,6 +6,7 @@ import { supabase } from "@/lib/supabaseClient";
 import { dateTime } from "@/lib/intelligence";
 import { feedbackAvailabilityLabel, feedbackContextLabel, feedbackError, feedbackKinds, feedbackSentiments, feedbackStatuses, parseFeedbackDetail, reviewValidation, type FeedbackDetail, type FeedbackKind, type FeedbackStatus } from "@/lib/productFeedback";
 import styles from "../feedback.module.css";
+import LearningReview from './LearningReview';
 
 export default function FeedbackDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
@@ -63,10 +64,10 @@ function FeedbackDetailContent({ id }: { id: string }) {
         <p className={styles.message}>{f.message || "Es wurde kein Kommentar mitgeschickt."}</p>
         <dl className={styles.meta}><dt>Eingegangen</dt><dd>{dateTime(f.created_at)}</dd><dt>Bereich</dt><dd>{f.surface === "decision" ? "Decision / Wohin" : f.surface}</dd><dt>App</dt><dd>{f.client_context.platform || "Unbekannte Plattform"} · {f.client_context.app_version || "Version unbekannt"}</dd></dl>
         <div className={styles.context}><h3>Suchkontext</h3>{context ? <>
-          <p className={styles.muted}>Beim Absenden gesicherte Zusammenfassung. Der ursprüngliche Suchtext und Teilnehmerdetails werden hier nicht gespeichert.</p>
+          <p className={styles.muted}>Beim Absenden gesicherte Kurzfassung. Wenn eine Beta-Momentaufnahme vorliegt, findest du die ursprüngliche Anfrage und das erkannte Verständnis in der Suchprüfung unten.</p>
           <dl className={styles.meta}><dt>Stadt</dt><dd>{context.city || "Nicht bekannt"}</dd><dt>Verstandene Absicht</dt><dd>{feedbackContextLabel(context.intent, "intent")}</dd><dt>Tageszeit</dt><dd>{feedbackContextLabel(context.day_phase, "day_phase")}</dd><dt>Orte im Ergebnis</dt><dd>{context.candidate_count}</dd></dl>
           <h3>Vorschläge aus dem Suchergebnis</h3><p className={styles.muted}>Auszug von bis zu fünf Vorschlägen in der Ergebnisreihenfolge. Das belegt nicht, welche Orte tatsächlich angesehen wurden.</p>{context.ranked_candidates.length ? <ul>{context.ranked_candidates.map((candidate, index) => <li className={styles.context} key={index}><strong>{candidate.name || "Name nicht verfügbar"}</strong><small className={styles.muted}> · {candidate.tier === "ELIGIBLE_CONFIRMED" ? "Passung bestätigt" : "Passung noch unbestätigt"} · {feedbackAvailabilityLabel(candidate.availability)}</small></li>)}</ul> : <p className={styles.muted}>Keine eingeordneten Vorschläge im gesicherten Kontext. Mögliche Abklärungsorte werden hier nicht als bestätigte Empfehlungen dargestellt.</p>}
-        </> : <p className={styles.muted}>Für diese Rückmeldung wurde kein Suchkontext gesichert. Bei älteren Einträgen lässt sich die damalige Suche nicht zuverlässig rekonstruieren.</p>}</div>
+        </> : <p className={styles.muted}>Keine Kurzfassung aus dem bisherigen Feedback-Pfad vorhanden. Eine verfügbare Beta-Momentaufnahme findest du in der Suchprüfung unten; fehlende ältere Daten werden nicht rekonstruiert.</p>}</div>
         <details className={styles.context}><summary>Technische Zuordnung</summary><dl className={styles.meta}><dt>Feedback-ID</dt><dd>{f.id}</dd><dt>Decision-ID</dt><dd>{f.decision_id || "Keine"}</dd><dt>App-Update</dt><dd>{f.client_context.update_id || "Nicht angegeben"}</dd><dt>Ranking-Version</dt><dd>{context?.ranking_version || "Nicht erfasst"}</dd></dl></details>
       </section><section className="bi-card"><div className="bi-kicker">Nächster Schritt</div><h2>Bearbeitung</h2><p className={styles.muted}>Ein „Nein“ ist ein Hinweis zur gesamten Suche, keine negative Bewertung eines Ortes.</p>
         <form className={styles.form} onSubmit={save}>
@@ -78,6 +79,7 @@ function FeedbackDetailContent({ id }: { id: string }) {
           <button className="bi-button" type="submit" disabled={saving}>{saving ? "Wird gespeichert …" : "Einordnung speichern"}</button>
         </form>
       </section></div>
+      <LearningReview id={id} />
       <section className="bi-card"><div className="bi-kicker">Nachvollziehbarkeit</div><h2>Bearbeitungsverlauf</h2><p className={styles.muted}>Die letzten 50 Änderungen. Die ursprüngliche Rückmeldung bleibt unverändert.</p>
         {detail.history.length ? detail.history.map(entry => <article className={styles.history} key={entry.revision}>
           <strong>{feedbackStatuses[entry.before_review.status]} → {feedbackStatuses[entry.after_review.status]}</strong><p>{entry.after_review.kind ? feedbackKinds[entry.after_review.kind] : "Ohne Ursachen-Zuordnung"}{entry.after_review.issue_ref ? ` · ${entry.after_review.issue_ref}` : ""}</p><p className={styles.message}>{entry.after_review.note || "Keine interne Notiz"}</p><small>{dateTime(entry.created_at)} · Admin {entry.actor_id || "nicht mehr verfügbar"} · Änderung {entry.revision}</small>

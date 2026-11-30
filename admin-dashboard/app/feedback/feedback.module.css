@@ -6,6 +6,8 @@
 .comment { max-width: 340px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .caption { text-align: left; padding-bottom: 18px; color: var(--muted); }
 .form { display: flex; flex-direction: column; gap: 16px; }
+.form .reviewCheck { flex-direction: row; align-items: flex-start; gap: 12px; line-height: 1.6; cursor: pointer; }
+.form .reviewCheck input { width: 18px; height: 18px; flex: 0 0 18px; margin: 2px 0 0; accent-color: var(--pink); }
 .form textarea { margin: 0; min-height: 140px; font: inherit; }
 .message { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.65; }
 .meta { display: grid; grid-template-columns: minmax(100px, 1fr) 2fr; gap: 10px; margin: 20px 0; font-size: 13px; }

@@ -12,7 +12,8 @@ export type ConsentPurposeKey =
   | "push_notifications"
   | "marketing_messages"
   | "photo_ai_processing"
-  | "model_improvement";
+  | "model_improvement"
+  | "decision_feedback_history";
 
 export const CONSENT_PURPOSE_TITLES: Record<ConsentPurposeKey, string> = {
   personalized_recommendations: "Persönliche Vorschläge",
@@ -22,6 +23,7 @@ export const CONSENT_PURPOSE_TITLES: Record<ConsentPurposeKey, string> = {
   marketing_messages: "Marketing-Nachrichten",
   photo_ai_processing: "KI-Verarbeitung von Fotos",
   model_improvement: "Verbesserung von Backyrd-Modellen",
+  decision_feedback_history: "Suchverlauf für Beta-Feedback",
 };
 
 export function consentPurposeTitle(

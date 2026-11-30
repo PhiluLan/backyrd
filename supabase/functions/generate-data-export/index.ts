@@ -172,6 +172,13 @@ Deno.serve(async (request) => {
       .or(`owner.eq.${user.id},name.like.${user.id}/%`);
 
     const {data: personMentions,error: personMentionsError} = await admin.rpc("account_person_mentions_export_v1",{p_user_id:user.id});
+    const { data: feedbackData, error: feedbackError } = await admin.rpc("export_product_feedback_account_data_v1", { p_user_id: user.id });
+    const decisionFeedback: unknown = feedbackData;
+    if (feedbackError || !decisionFeedback || typeof decisionFeedback !== "object" || Array.isArray(decisionFeedback)
+      || !("snapshots" in decisionFeedback) || !Array.isArray(decisionFeedback.snapshots)
+      || !("feedback" in decisionFeedback) || !Array.isArray(decisionFeedback.feedback)) {
+      throw new Error("account_feedback_export_unavailable");
+    }
 
     const warnings = [
       profile, reviews, reviewComments, reviewLikes, reviewPhotos,
@@ -224,6 +231,7 @@ Deno.serve(async (request) => {
       },
       decisions_and_personalization: {
         decision_sessions: decisions.rows,
+        product_feedback: decisionFeedback,
         ml_events: mlEvents.rows,
         taste_events: tasteEvents.rows,
         taste_concepts: tasteConcepts.rows,

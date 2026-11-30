@@ -614,6 +614,10 @@ export default function ProfileScreen() {
           </Pressable>
         </View>
 
+        <Pressable accessibilityRole="button" accessibilityLabel="NukNuk Feedback öffnen"
+          style={styles.editProfileButton} onPress={() => router.push('/profile/decision-feedback')}>
+          <Text style={styles.editProfileText}>NukNuk Feedback · Suchen prüfen</Text>
+        </Pressable>
         <View style={styles.profileCard}>
           <View style={styles.profileTopRow}>
             <Pressable

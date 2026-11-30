@@ -81,6 +81,12 @@ const responseFor = (request) => {
   };
 };
 
+const betaFeedback = { fail: false, consent: false, historyEnabled: false, historyAvailable: false, receipts: [], submissions: [] };
+const betaFeedbackRow = () => ({ decision_id: 'decision-beta-feedback', created_at: '2026-11-30T10:00:00Z', expires_at: '2026-12-30T10:00:00Z',
+  snapshot: { version: 1, query: 'Mit em Zug nach Zug zum Zmittag', meaning: { facts: [{ key: 'location.locality', value: { text: 'Zug' }, modality: 'REQUIRED', subjectIds: [] }] },
+    reference: { now: '2026-11-30T10:00:00Z', timezone: 'Europe/Zurich' }, interpretation: { targetCity: 'Zug', primaryIntent: 'EAT' },
+    candidates: [{ presentation: { name: 'Synthetisches Restaurant', locality: 'Zug' } }] }, feedback: betaFeedback.receipts });
+
 const browser = await chromium.launch({ headless: true });
 try {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true });
@@ -111,6 +117,30 @@ try {
     const request = route.request();
     const url = new URL(request.url());
     const path = url.pathname;
+    if (path === '/rest/v1/rpc/my_product_decision_feedback_history_v1') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ history_enabled: betaFeedback.historyEnabled, model_improvement_enabled: betaFeedback.consent, rows: betaFeedback.historyEnabled && betaFeedback.historyAvailable ? [betaFeedbackRow()] : [] }) });
+    if (path === '/rest/v1/rpc/has_active_consent_v1') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(request.postDataJSON()?.p_purpose_key === 'model_improvement' ? betaFeedback.consent : state.consent) });
+    if (path === '/rest/v1/rpc/set_my_consent_v1' && request.postDataJSON()?.p_purpose_key === 'decision_feedback_history') {
+      betaFeedback.historyEnabled = request.postDataJSON().p_granted;
+      if (!betaFeedback.historyEnabled) { betaFeedback.historyAvailable = false; betaFeedback.receipts.forEach(r => r.training_allowed = false); }
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([{ purpose_key: 'decision_feedback_history', status: betaFeedback.historyEnabled ? 'granted' : 'withdrawn' }]) });
+    }
+    if (path === '/rest/v1/rpc/set_my_consent_v1' && request.postDataJSON()?.p_purpose_key === 'model_improvement') {
+      betaFeedback.consent = request.postDataJSON().p_granted;
+      if (!betaFeedback.consent) betaFeedback.receipts.forEach(r => r.training_allowed = false);
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([{ purpose_key: 'model_improvement', status: betaFeedback.consent ? 'granted' : 'withdrawn' }]) });
+    }
+    if (path === '/rest/v1/rpc/submit_product_decision_correction_v1') {
+      if (betaFeedback.fail) return route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ message: 'Synthetic feedback outage' }) });
+      const body = request.postDataJSON(); betaFeedback.submissions.push(body);
+      const id = `23000000-0000-4000-8000-00000000000${betaFeedback.submissions.length}`;
+      betaFeedback.receipts.unshift({ id, message: body.p_message, correction: body.p_correction, sentiment: body.p_sentiment,
+        kind: body.p_kind, created_at: '2026-11-30T10:01:00Z', review_status: 'new', training_allowed: body.p_training_allowed });
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(id) });
+    }
+    if (path === '/rest/v1/rpc/withdraw_product_feedback_training_v1') {
+      const id = request.postDataJSON().p_id; betaFeedback.receipts.find(r => r.id === id).training_allowed = false;
+      return route.fulfill({ status: 200, contentType: 'application/json', body: 'null' });
+    }
     if (path === "/functions/v1/weather-context") {
       const body = JSON.parse(request.postData() ?? "{}");
       assert.deepEqual(Object.keys(body), ["city"]);
@@ -735,6 +765,48 @@ try {
   await page.setViewportSize({width:390,height:844});
   await page.emulateMedia({colorScheme:"dark"});
   await page.goto(`${appUrl}/profile`,{waitUntil:"domcontentloaded"});
+  await page.getByRole('button', { name: 'NukNuk Feedback öffnen', exact: true }).click();
+  await page.getByRole('switch', { name: 'Beta-Suchverlauf erlauben', exact: true }).waitFor();
+  assert.equal(await page.getByRole('switch', { name: 'Beta-Suchverlauf erlauben', exact: true }).isChecked(), false);
+  await page.getByRole('switch', { name: 'Beta-Suchverlauf erlauben', exact: true }).click();
+  await page.getByText('Deine nächsten Suchen erscheinen hier. Frühere Anfragen werden nicht nachträglich gespeichert.', { exact: true }).waitFor();
+  assert.equal(await page.getByRole('button', { name: 'Suche prüfen: Mit em Zug nach Zug zum Zmittag', exact: true }).count(), 0);
+  // A new synthetic Decision arrives after consent, not a backfilled old query.
+  betaFeedback.historyAvailable = true;
+  await page.reload();
+  await page.getByRole('button', { name: 'Suche prüfen: Mit em Zug nach Zug zum Zmittag', exact: true }).click();
+  await page.getByText('Suchort: Zug', { exact: true }).waitFor();
+  await page.getByText('1. Synthetisches Restaurant · Zug', { exact: true }).waitFor();
+  if (process.env.BACKYRD_PRODUCT_SCREENSHOT_DIR) await page.screenshot({ path: `${process.env.BACKYRD_PRODUCT_SCREENSHOT_DIR}/beta-feedback-understanding-390.png` });
+  const betaMessage = page.getByRole('textbox', { name: 'Dein detailliertes Feedback', exact: true });
+  const betaCorrection = page.getByRole('textbox', { name: 'Deine Korrektur', exact: true });
+  await betaMessage.fill('Der Ort ist Zug, keine Fahrt nach Zürich.');
+  await betaCorrection.fill('Restaurant in Zug');
+  betaFeedback.fail = true;
+  await page.getByRole('button', { name: 'Feedback senden', exact: true }).click();
+  await page.getByText('Nicht gespeichert. Deine Eingaben bleiben erhalten. Bitte prüfe die Verbindung und versuche es erneut.', { exact: true }).waitFor();
+  assert.equal(await betaCorrection.inputValue(), 'Restaurant in Zug', 'feedback failures preserve the correction');
+  betaFeedback.fail = false;
+  await page.getByRole('button', { name: 'Feedback senden', exact: true }).click();
+  await page.getByText('Danke. Deine Rückmeldung ist gespeichert und wird geprüft.', { exact: true }).waitFor();
+  assert.equal(betaFeedback.submissions[0].p_training_allowed, false, 'training is opt-in');
+  await page.getByRole('switch', { name: 'Einwilligung zur Modellverbesserung', exact: true }).click();
+  await page.getByRole('switch', { name: 'Diese Rückmeldung zum Training freigeben', exact: true }).click();
+  await betaMessage.fill('Diese korrigierte Anfrage darf geprüft werden.');
+  await betaCorrection.fill('Restaurant in Zug');
+  await page.getByRole('button', { name: 'Feedback senden', exact: true }).click();
+  await page.getByRole('button', { name: 'Trainingsfreigabe widerrufen', exact: true }).waitFor();
+  assert.equal(betaFeedback.submissions[1].p_training_allowed, true);
+  if (process.env.BACKYRD_PRODUCT_SCREENSHOT_DIR) await page.screenshot({ path: `${process.env.BACKYRD_PRODUCT_SCREENSHOT_DIR}/beta-feedback-390.png`, fullPage: true });
+  await page.getByRole('button', { name: 'Trainingsfreigabe widerrufen', exact: true }).click();
+  await page.getByText('Die Freigabe für künftige Trainings wurde entfernt.', { exact: true }).waitFor();
+  assert.equal(await page.getByRole('button', { name: 'Trainingsfreigabe widerrufen', exact: true }).count(), 0);
+  await page.getByRole('button', { name: 'Zurück zum Feedback-Verlauf', exact: true }).click();
+  await page.getByRole('switch', { name: 'Beta-Suchverlauf erlauben', exact: true }).click();
+  await page.getByText('Suchprotokolle und offene Trainingsfreigaben wurden entfernt.', { exact: true }).waitFor();
+  assert.equal(await page.getByRole('button', { name: 'Suche prüfen: Mit em Zug nach Zug zum Zmittag', exact: true }).count(), 0);
+
+  await page.goto(`${appUrl}/profile`, { waitUntil: 'domcontentloaded' });
   await page.getByRole("button",{name:"Profil bearbeiten",exact:true}).click();
   const publicName = page.getByRole("textbox",{name:"Öffentlicher Name",exact:true});
   await publicName.waitFor();
@@ -829,7 +901,7 @@ try {
   assert.equal(await guestPage.getByText("Wohin", { exact: true }).count(), 0, "personalized Decision tab is unavailable to guests");
   await guestContext.close();
 
-  process.stdout.write(`${JSON.stringify({ suite: "product-wohin-web-bundle", status: "PASS", realExistingApp: true, localSyntheticTransport: true, passwordLogin: true, authenticatedSession: true, guestDiscovery: true, cameraFirstDraft: true, manualPlaceWithoutLocation: true, moodsPreservedOnPlaceChoice: true, noAutomaticMomentPublishing: true, explicitMomentConfirmation: true, connectedMomentDiscovery: true, groundedPlaceContext: true, directPlaceHasNoPersonalClaim: true, homeSafetyVisibility: true, protectedDraftDiscard: true, favoriteWriteRecovery: true, placeSafetyFailClosed: true, unavailablePlaceRetry: true, forwardedPlaceSearch: true, passwordVisibility: true, safetyLockPreserved: true, passwordRecoverySmallLarge: true, cancelledEventActions: true, chatLoadRecovery: true, chatDraftFailureRecovery: true, chatRetryIdempotency: true, chatPendingEditPreserved: true, decisionRequests: state.decisions.length, fiveServerRankedCandidates: true, verticalSpotList: true, persistentConversation: true, requestHistory: true, requestReuseRequiresSend: true, requestDeletionPersists: true, composerGrowsAndShrinks: true, compactViewport: true, offscreenImpressionsSuppressed: true, noGuidedIntentLeak: true, consentTransition: true, reload: true, worldReaderVisibilityFixture: true, unavailableShowsCatalogWithoutDecisionMatch: true, utilityAppearanceSmallLarge: true, wholeUtilityTitleWords: true, stableMomentHeader: true, productionActions: 0 })}\n`);
+  process.stdout.write(`${JSON.stringify({ suite: "product-wohin-web-bundle", status: "PASS", realExistingApp: true, localSyntheticTransport: true, passwordLogin: true, authenticatedSession: true, guestDiscovery: true, cameraFirstDraft: true, manualPlaceWithoutLocation: true, moodsPreservedOnPlaceChoice: true, noAutomaticMomentPublishing: true, explicitMomentConfirmation: true, connectedMomentDiscovery: true, groundedPlaceContext: true, directPlaceHasNoPersonalClaim: true, homeSafetyVisibility: true, protectedDraftDiscard: true, favoriteWriteRecovery: true, placeSafetyFailClosed: true, unavailablePlaceRetry: true, forwardedPlaceSearch: true, passwordVisibility: true, safetyLockPreserved: true, passwordRecoverySmallLarge: true, cancelledEventActions: true, chatLoadRecovery: true, chatDraftFailureRecovery: true, chatRetryIdempotency: true, chatPendingEditPreserved: true, decisionRequests: state.decisions.length, fiveServerRankedCandidates: true, verticalSpotList: true, persistentConversation: true, requestHistory: true, requestReuseRequiresSend: true, requestDeletionPersists: true, composerGrowsAndShrinks: true, compactViewport: true, offscreenImpressionsSuppressed: true, noGuidedIntentLeak: true, consentTransition: true, reload: true, worldReaderVisibilityFixture: true, unavailableShowsCatalogWithoutDecisionMatch: true, utilityAppearanceSmallLarge: true, wholeUtilityTitleWords: true, stableMomentHeader: true, profileFeedback: true, feedbackRetryPreservesCorrection: true, explicitTrainingPermission: true, feedbackWithdrawal: true, historyOptIn: true, historyWithdrawal: true, productionActions: 0 })}\n`);
 } catch (error) {
   if (process.env.BACKYRD_PRODUCT_SCREENSHOT_DIR) {
     for (const ctx of browser.contexts()) for (const [index, tab] of ctx.pages().entries()) await tab.screenshot({path:`${process.env.BACKYRD_PRODUCT_SCREENSHOT_DIR}/failure-${index}.png`}).catch(()=>undefined);

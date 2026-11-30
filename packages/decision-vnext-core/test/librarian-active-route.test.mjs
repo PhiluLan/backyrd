@@ -83,7 +83,10 @@ test('the real Web transport accepts the new hashed response without a client co
  // Only the transport is faked; normalization and response checks remain real.
  const presentationSource=readFileSync(new URL('../../../mobile/lib/decision/wohinModel.ts',import.meta.url),'utf8');
  const presentationCode=ts.transpileModule(presentationSource,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
- const presentation={};new Function('exports',presentationCode)(presentation);
+ const projection=await import('../../shared/src/decision-feedback-candidates.mjs');
+ const presentation={};new Function('exports','require',presentationCode)(presentation,specifier=>{
+  assert.equal(specifier,'../../../packages/shared/src/decision-feedback-candidates.mjs');return projection;
+ });
  const exports={};
  const requirePresentation=specifier=>{assert.equal(specifier,'../../mobile/lib/decision/wohinModel');return presentation;};
  new Function('exports','require','fetch','crypto',code)(exports,requirePresentation,async(url,options)=>{

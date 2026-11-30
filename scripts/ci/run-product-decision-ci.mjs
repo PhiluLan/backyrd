@@ -5,8 +5,11 @@ import { dirname, resolve } from "node:path";
 
 const root = resolve(new URL("../..", import.meta.url).pathname);
 const productTests = [
+  "packages/decision-vnext-core/test/nuknuk-r10-profile.test.mjs",
+  "scripts/decision-diagnostics/test_nuknuk_http_gateway.mjs",
   "packages/decision-vnext-core/test/product-ai-interpretation.test.mjs",
   "packages/decision-vnext-core/test/product-decision-single-route.test.mjs",
+  "packages/decision-vnext-core/test/beta-feedback-learning.test.mjs",
   "packages/decision-vnext-core/test/product-decision-production-adapter.test.mjs",
   "packages/decision-vnext-core/test/product-runtime-composition.test.mjs",
   "packages/decision-vnext-core/test/isolation.test.mjs",
@@ -33,7 +36,7 @@ try {
     run("build canonical World, User and Product Decision artifacts", "npm", ["run", "decision-vnext:build"]),
     run("Product Decision TypeScript boundary", "npm", ["exec", "tsc", "--", "-p", "packages/decision-vnext-core/tsconfig.json", "--noEmit"]),
     run("Product Decision contracts, runtime and isolation", process.execPath, ["--test", ...productTests]),
-    run("NukNuk local training export integrity", "python3", ["-B", "-m", "unittest", "scripts/decision-diagnostics/test_nuknuk_train.py"]),
+    run("NukNuk local training export integrity", "python3", ["-B", "-m", "unittest", "scripts/decision-diagnostics/test_nuknuk_train.py", "scripts/decision-diagnostics/test_nuknuk_http.py"]),
     run("single-route repository invariant", process.execPath, ["scripts/ci/validate-single-route-repository.mjs"]),
     run("Mobile/Web Product release contracts", "npm", ["run", "product-release:test"]),
     run("Product release end-to-end", "npm", ["run", "product-release:e2e"]),

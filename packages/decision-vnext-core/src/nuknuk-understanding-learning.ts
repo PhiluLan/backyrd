@@ -1,9 +1,10 @@
+import { buildNuknukR10SearchRequest, NUKNUK_R10_VOCABULARY_HASH } from './nuknuk-r10-profile.js';
 /** Understanding examples are distinct from venue-research evidence and User learning.
  * Local review attribution is explicit; it never grants authenticated Admin authority. */
 import { inspectNuknukTrainingVocabulary, NUKNUK_TRAINING_VOCABULARY_HASH } from './nuknuk-training-vocabulary.js';
 import { contentHash, deepFreeze } from './canonical.js';
 import { schema, type Infer } from './schema.js';
-import { buildNuknukUnderstandingRequest, validateNuknukUnderstanding, NuknukMomentSchema, NUKNUK_UNDERSTANDING_VERSION, type NuknukInstructionProfile } from './nuknuk-understanding.js';
+import { buildNuknukUnderstandingRequest, buildNuknukCompactSearchRequest, validateNuknukCompactSearch, validateNuknukUnderstanding, NuknukMomentSchema, NUKNUK_UNDERSTANDING_VERSION, type NuknukInstructionProfile } from './nuknuk-understanding.js';
 import { buildNuknukAssessmentRequest, validateNuknukAssessment } from './nuknuk-grounded-assessment.js';
 import { buildNuknukSearchPlanRequest, validateNuknukSearchPlan, buildNuknukExperienceProposalRequest, validateNuknukExperienceProposal } from './nuknuk-experience-advice.js';
 
@@ -242,6 +243,36 @@ export function exportUnderstandingDataset(raw: unknown, expectedSplitHash: stri
     productionEnabled: false, weightsTrained: false, instructionProfile,
     trainingVocabularyHash: NUKNUK_TRAINING_VOCABULARY_HASH,
     targetSerialization: instructionProfile === 'SPOT_GROUNDED_V6' ? 'schema-ordered-spaced-json@1' as const : 'mlx-llguidance-spaced-json@1' as const,
+    cases: audit.cases.map(({ id, contentHash, split }) => ({ id, contentHash, split })),
+  } };
+}
+
+/** Project reviewed semantic cases into the installed compact-search wire task.
+ * The general meaning+moment corpus remains the reviewed source; moment is not
+ * an output field of COMPACT_SEARCH_V7 and must not accidentally train that wire. */
+export function exportCompactSearchUnderstandingDataset(raw: unknown, expectedSplitHash: string, profile: 'CURRENT' | 'R10' = 'CURRENT') {
+  const audit = auditUnderstandingDataset(raw, expectedSplitHash);
+  if (!audit.exportReady || audit.dataset.cases.some(row => row.content.task !== 'INTERPRET_REQUEST')) throw Error('nuknuk_compact_dataset_not_ready');
+  const serialize = (content: NuknukUnderstandingCaseContent) => {
+    const full = validateNuknukUnderstanding(content.target, content);
+    const meaning = Object.fromEntries(Object.entries(full.output.meaning).filter(([, value]) => value !== null && (!Array.isArray(value) || value.length > 0)));
+    const target = { meaning };
+    const native = validateNuknukCompactSearch(target, content);
+    if (native.requestState !== 'EXECUTABLE' || native.clarificationIssue
+      || !('output' in native) || contentHash(native.output) !== contentHash(full.output.meaning)) {
+      throw Error('nuknuk_compact_target_requires_review');
+    }
+    const request = (profile === 'R10' ? buildNuknukR10SearchRequest : buildNuknukCompactSearchRequest)(content);
+    return { messages: [{ role: 'system', content: request.instructions }, { role: 'user', content: request.input },
+      { role: 'assistant', content: serverTargetJson(orderForSchema(target, request.outputSchema, request.outputSchema)) }] };
+  };
+  const rows = (name: 'TRAIN' | 'VALIDATION' | 'TEST') => audit.dataset.cases.filter(row => row.split === name).map(row => serialize(row.content));
+  const files = { train: rows('TRAIN'), valid: rows('VALIDATION'), test: rows('TEST') };
+  return { files, manifest: {
+    version: NUKNUK_UNDERSTANDING_DATASET_VERSION, datasetHash: contentHash(audit.dataset), splitPlanHash: audit.splitPlanHash,
+    counts: audit.counts, filesHash: contentHash(files), purpose: 'SUPERVISED_UNDERSTANDING_ADAPTER_DATA_ONLY',
+    productionEnabled: false, weightsTrained: false, instructionProfile: profile === 'R10' ? 'COMPACT_SEARCH_V7_R10' : 'COMPACT_SEARCH_V7',
+    trainingVocabularyHash: profile === 'R10' ? NUKNUK_R10_VOCABULARY_HASH : NUKNUK_TRAINING_VOCABULARY_HASH, targetSerialization: 'schema-ordered-spaced-json@1',
     cases: audit.cases.map(({ id, contentHash, split }) => ({ id, contentHash, split })),
   } };
 }

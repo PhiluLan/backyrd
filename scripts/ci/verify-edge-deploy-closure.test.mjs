@@ -1,9 +1,25 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { verifyEdgeDeployClosure } from "./verify-edge-deploy-closure.mjs";
+import { prepareEdgeBundleHarness } from "./prepare-edge-bundle-harness.mjs";
+
+test('runtime smoke uses an isolated port fixture without altering certified source or running SQL', async () => {
+  const source = mkdtempSync(join(tmpdir(), 'edge-certified-'));
+  const output = join(mkdtempSync(join(tmpdir(), 'edge-smoke-')), 'harness');
+  put(source, 'supabase/config.toml', 'project_id = "backyrd"\n');
+  put(source, 'supabase/migrations/never-run.sql', 'select 1;');
+  put(source, 'supabase/functions/example/index.ts', 'export const identity = "certified";');
+  const ports = await prepareEdgeBundleHarness(source, output);
+  assert.equal(new Set(Object.values(ports)).size, 3);
+  assert.equal(readFileSync(join(source, 'supabase/config.toml'), 'utf8'), 'project_id = "backyrd"\n');
+  assert.deepEqual(readdirSync(join(output, 'supabase/migrations')), []);
+  assert.equal(readFileSync(join(output, 'supabase/functions/example/index.ts'), 'utf8'), readFileSync(join(source, 'supabase/functions/example/index.ts'), 'utf8'));
+  assert.match(readFileSync(join(output, 'supabase/config.toml'), 'utf8'), new RegExp(`\\[api\\]\\nport = ${ports.api}`));
+  await assert.rejects(prepareEdgeBundleHarness(source, source), /must_be_separate/);
+});
 
 const put = (root, path, value) => { mkdirSync(dirname(join(root, path)), { recursive: true }); writeFileSync(join(root, path), value); };
 const fixture = () => {

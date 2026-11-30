@@ -116,10 +116,16 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with: { node-version: 20, cache: npm, cache-dependency-path: admin-dashboard/package-lock.json }
+      # The Admin learning validator consumes the canonical Decision core.
+      - run: npm ci --ignore-scripts
+        working-directory: .
       - run: npm ci
       - run: npm run test:contracts
       - run: npm run typecheck
       - run: npm run build
+      - run: npx playwright install --with-deps chromium
+        working-directory: .
+      - run: npm run test:feedback-ui
 
   shared:
     name: Shared contracts
@@ -360,12 +366,13 @@ jobs:
         run: |
           node scripts/ci/verify-edge-deploy-closure.mjs --bundle "$RUNNER_TEMP/product-release/bundle"
           node scripts/ci/verify-edge-deploy-closure.mjs --bundle "$RUNNER_TEMP/product-release/bundle" --slug decision-admin-diagnostic
-          node scripts/ci/prepare-edge-bundle-harness.mjs --output "$RUNNER_TEMP/edge-bundle-harness"
+          node scripts/ci/prepare-edge-bundle-harness.mjs --bundle "$RUNNER_TEMP/product-release/bundle" --output "$RUNNER_TEMP/edge-bundle-harness"
+          trap 'supabase --workdir "$RUNNER_TEMP/edge-bundle-harness" stop --no-backup' EXIT
           supabase --workdir "$RUNNER_TEMP/edge-bundle-harness" start -x gotrue,realtime,storage-api,imgproxy,mailpit,postgrest,postgres-meta,studio,logflare,vector,supavisor
-          node scripts/ci/verify-edge-runtime-bundle.mjs --bundle "$RUNNER_TEMP/product-release/bundle"
-          node scripts/ci/verify-edge-runtime-bundle.mjs --bundle "$RUNNER_TEMP/product-release/bundle" --slug decision-admin-diagnostic
+          node scripts/ci/verify-edge-runtime-bundle.mjs --bundle "$RUNNER_TEMP/edge-bundle-harness"
+          node scripts/ci/verify-edge-runtime-bundle.mjs --bundle "$RUNNER_TEMP/edge-bundle-harness" --slug decision-admin-diagnostic
           if test -f "$RUNNER_TEMP/product-release/bundle/supabase/functions/weather-context/index.ts"; then
-            node scripts/ci/verify-edge-runtime-bundle.mjs --bundle "$RUNNER_TEMP/product-release/bundle" --slug weather-context
+            node scripts/ci/verify-edge-runtime-bundle.mjs --bundle "$RUNNER_TEMP/edge-bundle-harness" --slug weather-context
           fi
       - name: Retain the exact tested Product artifact
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

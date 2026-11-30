@@ -1,11 +1,15 @@
 #!/usr/bin/env node
 
 import { spawn } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export async function verifyEdgeRuntimeBundle(bundleRoot, { timeoutMilliseconds = 90_000, slug = "decision-v13" } = {}) {
   const root = resolve(bundleRoot);
+  const config = readFileSync(resolve(root, 'supabase/config.toml'), 'utf8');
+  const port = Number(/^\[api\]\s*\nport\s*=\s*(\d+)/m.exec(config)?.[1] ?? 54321);
+  if (!Number.isSafeInteger(port) || port < 1 || port > 65535) throw Error('edge_runtime_port_invalid');
   if (!["decision-v13", "decision-engine-worker", "decision-admin-diagnostic", "weather-context"].includes(slug)) throw new Error("edge_function_slug_invalid");
   const child = spawn("supabase", ["--workdir", root, "functions", "serve", slug, "--no-verify-jwt"], {
     stdio: ["ignore", "pipe", "pipe"],
@@ -19,7 +23,7 @@ export async function verifyEdgeRuntimeBundle(bundleRoot, { timeoutMilliseconds 
     while (Date.now() < deadline) {
       if (child.exitCode !== null) throw new Error(`edge_runtime_exited:${logs}`);
       if (logs.includes("Serving functions on")) {
-        const response = await fetch(`http://127.0.0.1:54321/functions/v1/${slug}`, {
+        const response = await fetch(`http://127.0.0.1:${port}/functions/v1/${slug}`, {
           method: "POST", headers: { "content-type": "application/json" }, body: "{}",
         }).catch(() => null);
         if (response) {

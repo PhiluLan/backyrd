@@ -7,6 +7,8 @@ import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { isExactProductAdditiveSet, isExactPreappliedPriorityReceipt } from "../ci/product-additive-migration-scope.mjs";
 
+import { verifiedBetaFeedbackRecovery } from './nuknuk-beta-feedback-release.mjs';
+
 const sha256 = (value) => createHash("sha256").update(value).digest("hex");
 const HASH = /^[0-9a-f]{64}$/;
 const SHA = /^[0-9a-f]{40}$/;
@@ -48,9 +50,9 @@ export function verifyProductReleasePreflight({ manifest, plan, ledger, baseline
     const scope = manifest.productionPlan.additiveMigrationScope;
     required(scope?.contractVersion === "backyrd.product-v1-additive-migration-scope@1.0"
       && scope.projectRef === plan.projectRef && scope.executionAuthorized === false
-      && scope.restoreDrillStatus === "NOT_PERFORMED_BY_FOUNDER_DECISION"
+      && (scope.restoreDrillStatus === "NOT_PERFORMED_BY_FOUNDER_DECISION" || verifiedBetaFeedbackRecovery(plan,scope,currentRiskSet))
       && scope.guaranteedDatabaseRollback === false
-      && isExactProductAdditiveSet(currentRiskSet)
+      && (isExactProductAdditiveSet(currentRiskSet) || verifiedBetaFeedbackRecovery(plan,scope,currentRiskSet))
       && equal(scope.migrations, currentRiskSet), "release_additive_migration_scope_invalid");
   }
   if (plan.productPreappliedImport) {

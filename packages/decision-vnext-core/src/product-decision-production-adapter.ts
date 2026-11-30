@@ -45,7 +45,7 @@ export const DECISION_PRODUCT_RUNTIME_CONTROL_VERSION = "backyrd.decision-vnext.
 export const DECISION_PRODUCT_PRODUCTION_RPCS = Object.freeze({
   control: "backyrd_decision_vnext_product_control_v1",
   rateLimit: "backyrd_consume_launch_cost_boundary_v1",
-  idempotency: "backyrd_decision_vnext_product_idempotency_commit_v1",
+  idempotency: "backyrd_decision_vnext_product_idempotency_commit_v2",
   projection: "backyrd_decision_vnext_product_projection_v1",
   learning: "backyrd_decision_vnext_product_learning_append_v1",
   interactionAuthority: "backyrd_decision_vnext_product_interaction_authority_v1",
@@ -213,6 +213,7 @@ export function createDecisionProductProductionPorts(input: {
   readonly interactionAuthority: DecisionProductInteractionAuthorityProvider;
   readonly learningPort: DecisionProductCanonicalLearningPort;
   readonly understandingProvider?: NonNullable<DecisionProductRuntimePorts["understand"]>;
+  readonly feedbackModelIdentity?: () => Readonly<Record<string, string | null>>;
   readonly interpreter?: NonNullable<DecisionProductRuntimePorts["interpret"]>;
   readonly configuration: DecisionProductProductionConfiguration;
   readonly now?: () => Date;
@@ -275,7 +276,7 @@ export function createDecisionProductProductionPorts(input: {
       return input.evaluationProvider.evaluate({ request, actor, identity, signal, ...(meaning ? { meaning } : {}) });
     },
     idempotency: {
-      async commit(commitInput: { subjectBindingHash: string; idempotencyKey: string; payloadHash: string; execution: DecisionProductExecution }, signal: AbortSignal) {
+      async commit(commitInput: { subjectBindingHash: string; idempotencyKey: string; payloadHash: string; execution: DecisionProductExecution; feedbackSnapshot?: { query: string; meaning: unknown; reference: unknown; visibleCandidateIds: readonly string[]; projectionVersion: string } }, signal: AbortSignal) {
         const actor = currentActor.value;
         if (!actor || actor.subjectBindingHash !== commitInput.subjectBindingHash || signal.aborted) throw new Error("product_idempotency_actor_unbound");
         assertHash("payload_hash", commitInput.payloadHash);
@@ -293,6 +294,7 @@ export function createDecisionProductProductionPorts(input: {
           p_release_hash: identity.releaseHash, p_artifact_hash: identity.artifactHash, p_source_set_hash: identity.sourceSetHash,
           p_generation: identity.controlGeneration, p_response_envelope_bytes: responseEnvelopeBytes,
           p_response_hash: responseHash, p_ttl_seconds: input.configuration.idempotencyTtlSeconds ?? 86_400,
+          p_feedback_snapshot: commitInput.feedbackSnapshot ? { ...commitInput.feedbackSnapshot, model_identity: input.feedbackModelIdentity?.() ?? null } : null,
         }, signal);
         if (result.error) throw new Error("product_idempotency_store_unavailable");
         const value = row(result.data, "product_idempotency_result_invalid");

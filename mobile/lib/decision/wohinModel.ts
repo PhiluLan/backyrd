@@ -1,6 +1,6 @@
+import { projectMobileDecisionCandidatesV1, isProvisionalMobileVisitReason } from '../../../packages/shared/src/decision-feedback-candidates.mjs';
 import type { DecisionProductCandidate, DecisionProductRequest, DecisionProductResponse } from "../../packages/product-decision-contract/src/index.mjs";
 
-const MAX_VISIBLE_CANDIDATES = 5;
 
 const discoveryDirections = [
   { label: "Clubs", query: "Ich möchte nachts in einen Club",
@@ -64,28 +64,8 @@ export function createWohinRequest(input: { query: string; city: string; request
   };
 }
 
-const provisionalVisitReasons = new Set([
-  "librarian-dinner-cuisine-unconfirmed", "librarian-provisional-visit",
-  "librarian-confirmed-weather-branch", "librarian-departure-time-unconfirmed", "librarian-pizza-budget-unconfirmed",
-]);
-
 export function visibleWohinCandidates(response: Pick<DecisionProductResponse, "candidates" | "primaryCandidateId" | "clarification">): DecisionProductCandidate[] {
-  const ranked = response.candidates.filter((candidate) => candidate.rank !== null && !candidate.contextualReject);
-  if (ranked.some((candidate, index) => index > 0 && candidate.rank! <= ranked[index - 1].rank!)) {
-    throw new Error("wohin_server_ranking_invalid");
-  }
-  if (ranked.length > 0 && ranked[0].spotId !== response.primaryCandidateId) {
-    throw new Error("wohin_primary_binding_invalid");
-  }
-  if (ranked.length === 0 && response.primaryCandidateId !== null) {
-    throw new Error("wohin_primary_binding_invalid");
-  }
-  // Slice the already-ranked server response; never re-rank in the client.
-  if (ranked.length) return ranked.slice(0, MAX_VISIBLE_CANDIDATES);
-  return response.candidates.filter(candidate => candidate.tier === "UNCONFIRMED_FALLBACK"
-    && !candidate.contextualReject && candidate.actualAvailability !== "closed" && !candidate.failedHardConstraints.length
-    && candidate.reasons.some(reason => provisionalVisitReasons.has(reason.code)
-      || Boolean(response.clarification) && reason.code === "librarian-provisional-nearby")).slice(0, MAX_VISIBLE_CANDIDATES);
+  return projectMobileDecisionCandidatesV1(response);
 }
 
 export function wohinAvailability(candidate: DecisionProductCandidate): string {
@@ -169,7 +149,7 @@ export function wohinRecommendation(
   includeCaveat = true,
 ): string {
   const provisional = candidate.reasons.find(reason =>
-    provisionalVisitReasons.has(reason.code) || reason.code === "librarian-provisional-nearby");
+    isProvisionalMobileVisitReason(reason.code) || reason.code === "librarian-provisional-nearby");
   if (candidate.tier === "UNCONFIRMED_FALLBACK" && provisional && provisional.code !== "librarian-provisional-visit") {
     const friendly = provisionalCopy.get(provisional.code);
     return friendly?.(provisional.statement) ?? provisional.statement;

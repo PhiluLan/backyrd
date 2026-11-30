@@ -43,6 +43,27 @@ const plan = ({ files }) => {
   return classifyChange({ root, context, policy });
 };
 
+test("Founder-approved Beta feedback retention is bound to exact bytes, path and scope", () => {
+  const path = "supabase/migrations/20261130092504_nuknuk_beta_feedback.sql";
+  const sql = readFileSync(new URL(`../../${path}`, import.meta.url), "utf8");
+  const authority = JSON.parse(readFileSync(new URL("../../delivery/product-authority-v1.json", import.meta.url), "utf8"));
+  const entry = authority.authorizedBoundedMigrations.find(item => item.path === path);
+  assert.equal(isDestructiveMigration(sql), true);
+  assert.equal(isAuthorizedBoundedMigration(path, sql, authority), true);
+  assert.equal(plan({ files: { [path]: sql, "decision-lab/config/anchor.json": JSON.stringify(authority) } })
+    .blockedReasons.includes("destructive_migration_requires_separate_founder_cto_authorization"), false);
+  assert.equal(isAuthorizedBoundedMigration(path, sql, { authorizedBoundedMigrations: [] }), false);
+  for (const change of [{ path: "supabase/migrations/future.sql" }, { sha256: "0".repeat(64) }, { scope: "BROAD_DELETE" }]) {
+    const altered = { ...entry, ...change };
+    assert.equal(isAuthorizedBoundedMigration(altered.path, sql, { authorizedBoundedMigrations: [altered] }), false);
+  }
+  const modified = `${sql}\ndelete from public.spots;`;
+  const replacement = { ...entry, sha256: createHash("sha256").update(modified).digest("hex") };
+  assert.equal(isAuthorizedBoundedMigration(path, modified, { authorizedBoundedMigrations: [replacement] }), false);
+  assert.equal(plan({ files: { [path]: modified, "decision-lab/config/anchor.json": JSON.stringify({ ...authority, authorizedBoundedMigrations: [replacement] }) } })
+    .blockedReasons.includes("destructive_migration_requires_separate_founder_cto_authorization"), true);
+});
+
 for (const [label, path, flag] of [
   ["Mobile presentation", "mobile/components/Card.tsx", "mobile"],
   ["Web presentation", "web/components/Card.tsx", "web"],
