@@ -1135,6 +1135,14 @@ function prepareNuknukSearch(value: unknown, input: { query: string; reference: 
     ? [...factsWithDiscovery,{id:"sourceIndoorPool",key:"offer.area",modality:"REQUIRED",basis:"EXPLICIT",
         value:{text:"indoor"},subjectIds:[...poolVisit[0]!.subjectIds]} as const] : factsWithDiscovery;
   const searchMeaning = {...protectedMeaning, facts: factsForVisit.filter(fact=>fact.id!==guessedDay).map(fact => {
+    // Wire compatibility: an explicitly represented step-free access need is
+    // identical in these two schema families. Keep the original output for
+    // provenance; only the search projection uses the executable family.
+    // Do not generalize other access rules or infer wheelchair suitability.
+    if (fact.key === "offer.access" && "text" in fact.value
+        && librarianConcept(fact.value.text) === "step_free") {
+      return {...fact, key:"participation.accessibility" as const};
+    }
     if (spokenHour !== undefined && eveningVisit && !hasScopedLogic && startClocks.length === 1 && startClocks[0]?.id === fact.id
         && fact.key === "time.clock_start" && "time" in fact.value && ["GTE", "GT"].includes(fact.value.operator)
         && spokenHour >= 6 && !/\b(?:morgens|vormittags|früh(?:stück)?)\b/iu.test(userText)) {

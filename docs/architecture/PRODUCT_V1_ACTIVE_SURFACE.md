@@ -234,6 +234,15 @@ window as an unrelated fallback. Conditional weather plans retain their own
 branch proofs. Provisional copy describes partial evidence without asserting
 that the whole offer fits.
 
+An explicit `offer.access` fact whose value resolves exactly to `step_free`
+is projected to the executable `participation.accessibility` family at the
+existing NukNuk search boundary. Value, modality, basis, fact ID and subjects
+are preserved, as is the original validated output for provenance. This is
+wire compatibility, not a new inferred requirement: other access rules remain
+unsupported unless independently implemented, and step-free entrance evidence
+does not prove general wheelchair suitability. Existing eligibility and
+accessibility evidence requirements remain authoritative.
+
 NukNuk compact search v7 retains open undertakings as the existing
 `open_discovery` activity, separately from companions, ages and other criteria.
 Its bounded source guard covers explicit open-action wording without choosing
