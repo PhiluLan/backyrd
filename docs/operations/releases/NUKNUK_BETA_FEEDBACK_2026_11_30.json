@@ -1,0 +1,171 @@
+{
+  "release": "nuknuk-beta-feedback-2026-11-30",
+  "status": "LIVE",
+  "backend": {
+    "sourceMainSha": "d60f92ecb94fa78e7b27ee39d173170004040d73",
+    "deploymentRun": "https://github.com/PhiluLan/backyrd/actions/runs/46416922376",
+    "certificateRun": 46415141333,
+    "manifestSha256": "1f30e1a70cd673287c0d93d40b9128aa77b8d86037dc458fe5d744773ea6df5e",
+    "auditSha256": "a0efe1f91f5e61eec9b3593522d3a3d6d38bb77677996de72f70cc1719ec54b1",
+    "auditResult": "PASS",
+    "appliedMigrations": [
+      {
+        "path": "supabase/migrations/20261130092504_nuknuk_beta_feedback.sql",
+        "sha256": "ad3d8007f35023ca4aeef5b9df1c0d2856e157266e9b4c36592c297ca9bf6bf7"
+      },
+      {
+        "path": "supabase/migrations/20261130104523_allow_verified_consent_event_erasure.sql",
+        "sha256": "9310bd8a8c626d8e56eabcbb80fc17830cf7b412abc61d24ce92c36af03087e8"
+      }
+    ],
+    "deferredMigrations": [
+      {
+        "path": "supabase/migrations/20261020184245_booking_restaurant_service_lifecycle_v1.sql",
+        "sha256": "281f102648d780ec6e4ca4fad8a22929747767f656a517288430ec1cfc3388b9"
+      },
+      {
+        "path": "supabase/migrations/20261020185443_booking_reservation_amendments_v1.sql",
+        "sha256": "23ec32e5ccac1f445ca143dd93e34b631bc939eacffb91538e37793b5c1300bc"
+      },
+      {
+        "path": "supabase/migrations/20261020192107_booking_restaurant_walk_ins_v1.sql",
+        "sha256": "69d98e0afa071cc4c531f3743d5fb79084b84cd7d8e324dfc3968b74cdc71bb2"
+      },
+      {
+        "path": "supabase/migrations/20261020195933_booking_restaurant_table_layout_v1.sql",
+        "sha256": "7451adfe549f187623ab51be089d3ddc7554764b125903454d564acac4a1505d"
+      }
+    ],
+    "functions": [
+      {
+        "slug": "decision-admin-diagnostic",
+        "version": 89,
+        "verifyJwt": true,
+        "bundleHash": "763225224f1b542c31345507da93b7cf170e59aacf43083270d26c45ee7ff8ca",
+        "sourceSetHash": "383257e651569779b629420e63c96e6586f8d64f3b1c3f3ecae22f4928059450",
+        "deferredCandidateSourceSetHash": null
+      },
+      {
+        "slug": "decision-v13",
+        "version": 293,
+        "verifyJwt": true,
+        "bundleHash": "934339af71f4fb607d19ff8f5ce23feaf884477f919ccd4969701273f7f4b85f",
+        "sourceSetHash": "ee344d1613a287b44dfafe8c8aa2fb0aa399ee47680930173d175f17b5514099",
+        "deferredCandidateSourceSetHash": null
+      },
+      {
+        "slug": "generate-data-export",
+        "version": 137,
+        "verifyJwt": true,
+        "bundleHash": "97bf828322a9e71193c405edb5a234fc3ce3acda337c29d6a2dbccb057873a57",
+        "sourceSetHash": "1ee4a9ae3bc8a2392d116dcf4016161ba8a44dfc22120aaacd47971bf1e87aa8",
+        "deferredCandidateSourceSetHash": null
+      }
+    ],
+    "authConfigChanged": false
+  },
+  "ios": {
+    "channel": "production",
+    "updates": [
+      {
+        "id": "01a22c67-e4de-75c6-bbf0-e4e686e27db6",
+        "group": "c63cc6ed-a7d0-4b60-98bf-70c5c7b490d7",
+        "runtimeVersion": "1.1.1",
+        "platform": "ios",
+        "gitCommitHash": "d60f92ecb94fa78e7b27ee39d173170004040d73",
+        "manifestPermalink": "https://u.expo.dev/update/01a22c67-e4de-75c6-bbf0-e4e686e27db6",
+        "certificateRun": 46415141333,
+        "manifestSha256": "1f30e1a70cd673287c0d93d40b9128aa77b8d86037dc458fe5d744773ea6df5e"
+      },
+      {
+        "id": "01a22c6a-1335-79eb-9c4b-a8b4be6a84d8",
+        "group": "54c6730d-738e-4fbc-89df-e9b6abe402a6",
+        "runtimeVersion": "1.1.0",
+        "platform": "ios",
+        "gitCommitHash": "d60f92ecb94fa78e7b27ee39d173170004040d73",
+        "manifestPermalink": "https://u.expo.dev/update/01a22c6a-1335-79eb-9c4b-a8b4be6a84d8",
+        "certificateRun": 46415146756,
+        "manifestSha256": "f8a683a927a9fddc23aee51d55344c08291972599ca249a74a820603ba0a38a6"
+      }
+    ],
+    "sealedPayloadUnchangedAfterPublication": true,
+    "physicalDeviceVerified": false,
+    "additionalPublicManifestDownloadVerification": "HTTP_403; publication confirmed through authenticated EAS update:view"
+  },
+  "model": {
+    "macSourceMainSha": "bac6fd67a050f0fa03f984f54140bc81cc43c8a9",
+    "modelAlias": "nuknuk-9b-r10",
+    "profile": "r10",
+    "adapterSha256": "8ce019ee73a672fb138b147601fbf4cc481132963cc18527a449978e4fd9a53f",
+    "sourceFiles": {
+      "nuknuk-resource-guard.py": "2c300c336d3968566b38dd996a322f1ac5b3286c4857029cb01ba070315ad427",
+      "nuknuk-http.py": "75e4462d42afedd89544c194ef3dbeeb2a2da02f92b7c9f297b251838dc7add0",
+      "nuknuk-http-gateway.mjs": "1fa9dbb1947e60180f3b5fabc7372a25bd17bebfa390d6078fe07cccd6365f92"
+    },
+    "modelBaseFiles": [
+      {
+        "path": "tokenizer_config.json",
+        "sha256": "e98f1901ac6f0adff67b1d540bfa0c36ac1a0cf59eb72ed78146ef89aafa1182"
+      },
+      {
+        "path": "model-00001-of-00002.safetensors",
+        "sha256": "a68b87558c6ef43f74c2bd63ce7e9092ceddc3101f3def0030774bae5f42aadd"
+      },
+      {
+        "path": "config.json",
+        "sha256": "a96942cb6a8a1d3f1d17514d81a1925d04362a6a3233b389d13012211baaa9f8"
+      },
+      {
+        "path": "tokenizer.json",
+        "sha256": "87a7830d63fcf43bf241c3c5242e96e62dd3fdc29224ca26fed8ea333db72de4"
+      },
+      {
+        "path": "model-00002-of-00002.safetensors",
+        "sha256": "b0a770bf8469c7f3f18756a0e0283f1c1174344a83e059a4e483f6af4907352d"
+      }
+    ],
+    "audience": "existing nuknuk-personal cohort",
+    "dialogueProvider": "existing canonical Luna",
+    "existingProductControlGeneration": 49,
+    "activation": {
+      "activatedAtEpoch": 1796042159.9390762,
+      "publicAuthenticatedSmokeSeconds": 7.956266499997582,
+      "modelMeaningValidated": {
+        "status": "PASS",
+        "understoodCity": "Bern",
+        "understoodOffer": "CAFE"
+      },
+      "unauthenticatedGatewayDenied": true,
+      "existingAudiencePreserved": true
+    },
+    "lastHealthCheck": {
+      "status": "ready",
+      "model": "nuknuk-9b-r10",
+      "adapterSha256": "8ce019ee73a672fb138b147601fbf4cc481132963cc18527a449978e4fd9a53f"
+    }
+  },
+  "learning": {
+    "historyRequiresOptIn": true,
+    "historyIsFutureOnly": true,
+    "rawHistoryRetentionDays": 30,
+    "trainingRequiresSeparateConsentAndCaseOptIn": true,
+    "trainingRequiresHumanReview": true,
+    "onlineWeightUpdates": false,
+    "newTrainingJobStarted": false
+  },
+  "rollback": {
+    "previousModelAlias": "nuknuk-35b-r15",
+    "previousSearchProfile": "r15",
+    "previousWeightsMetadataAbsent": true,
+    "previousIosGroups": {
+      "1.1.1": "c4115fc9-be4c-400a-826f-c04870585d3e",
+      "1.1.0": "5d394aa1-b755-4d8a-97fa-d2b0d86bc36c"
+    },
+    "databasePolicy": "Forward migrations only. Consent erasure is irreversible; do not restore erased personal data."
+  },
+  "operatorNotes": [
+    "Backend and Mac serving source SHAs differ intentionally: the later Main revision fixes the local gateway inference timeout only.",
+    "Reconcile this applied-migration receipt with the canonical production ledger before preparing another backend deployment. Do not reapply these migrations.",
+    "iOS checks for updates on launch; the downloaded update is used on a subsequent launch."
+  ]
+}

@@ -247,3 +247,9 @@ known-request HTTP mean was 9.84 seconds (native warmup/model loading, public
 network and candidate search excluded); this is not a new understanding score.
 The original 35B service was restored and health-verified after testing. Detailed
 synthetic receipts stay in the ignored local release directory.
+
+## Production release — 30 November 2026
+
+The feedback backend, Admin review flow, iOS production updates for runtimes 1.1.0 and 1.1.1, and R10 9B serving are live. The existing NukNuk cohort is preserved; new searches use R10 and dialogue changes retain canonical Luna. Feedback is consent-based and enters human-reviewed batch training, never automatic online weight updates.
+
+The [release receipt](releases/NUKNUK_BETA_FEEDBACK_2026_11_30.json) binds the deployed migrations, function versions, certified iOS publications and model hashes. Publication was verified with EAS; physical-device installation and the additional public manifest download were not verified (HTTP 403). Existing local operational receipts contain the private endpoint-independent rollback material; no credentials or user data are included here.
