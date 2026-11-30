@@ -1,4 +1,5 @@
 import { DEFERRED_BOOKING_MIGRATIONS, hasNuknukActivityRestoreIdentity } from './isolated-research-migration.mjs';
+import { createHash } from 'node:crypto';
 
 export const BETA_FEEDBACK_SCOPE = 'backyrd.nuknuk-beta-feedback-delivery-scope@1.0';
 export const BETA_FEEDBACK_MIGRATIONS = Object.freeze([
@@ -8,6 +9,22 @@ export const BETA_FEEDBACK_MIGRATIONS = Object.freeze([
 export const BETA_FEEDBACK_FUNCTIONS = Object.freeze(['decision-admin-diagnostic', 'decision-v13', 'generate-data-export']);
 const equal = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const rows = values => values.map(({ path, sha256 }) => ({ path, sha256 })).sort((a,b) => a.path.localeCompare(b.path));
+
+/** Recognize only the two immutable, previously deployed Beta migrations.
+ * A receipt never advances the global baseline across deferred Booking SQL. */
+export function betaFeedbackAppliedReceipt(state, read, isAncestor) {
+  const receipt = state?.supabase?.nuknukBetaFeedbackRelease;
+  if (!receipt) return null;
+  if (receipt.status !== 'APPLIED_AND_VERIFIED'
+    || !equal(receipt.migrations, BETA_FEEDBACK_MIGRATIONS)
+    || !/^[a-f0-9]{40}$/.test(receipt.sourceSha ?? '') || !isAncestor(receipt.sourceSha)
+    || !Number.isSafeInteger(receipt.deploymentRunId) || receipt.deploymentRunId < 1
+    || !/^[a-f0-9]{64}$/.test(receipt.manifestHash ?? '')
+    || receipt.migrations.some(m => createHash('sha256').update(read(m.path)).digest('hex') !== m.sha256)) {
+    throw new Error('nuknuk_beta_feedback_applied_receipt_invalid');
+  }
+  return receipt;
+}
 
 export function scopeBetaFeedbackMigrations({ pending, scope, baseSha, deployFunctions, authDeploy, retiredFunctions = [] }) {
   if (scope?.contractVersion !== BETA_FEEDBACK_SCOPE || scope.executionAuthorized !== false

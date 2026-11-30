@@ -264,6 +264,13 @@ Validation: Mobile typecheck, focused lint, contracts and presentation regressio
 
 ## Guided Admin review
 
+Subsequent code-only releases recognize the two applied Beta migrations through
+`supabase.nuknukBetaFeedbackRelease` in the canonical production state. The
+planner verifies exact migration hashes and source ancestry, retains the old
+global baseline and all four deferred Booking migrations, and selects no SQL.
+The code-only scope binds the two Decision functions; the unchanged data-export
+function remains pinned to its existing verified production identity.
+
 The Feedback detail page has three steps: read the user's response, compare the captured query/meaning and correction, and record the next action with an ordinary review note. `new` leaves it open, `reviewing` retains work to clarify or correct, and `done` closes the ordinary review with a mandatory explanation. These actions do not approve a training package or start training.
 
 Mobile and Admin use the same deterministic presentation of recorded meaning. Candidate reasons, review history and technical metadata are progressively disclosed. Missing snapshots are explicitly unavailable; a legacy summary is only a labelled fallback, never a reconstruction of the query.

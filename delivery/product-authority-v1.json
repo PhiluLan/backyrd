@@ -983,19 +983,11 @@
       ]
     }
   },
-  "nuknukBetaFeedbackDeliveryScope": {
-    "contractVersion": "backyrd.nuknuk-beta-feedback-delivery-scope@1.0",
-    "executionAuthorized": false,
-    "baseSha": "018fd76c3c6b76c7e558fa5e6f84c89d421f05f9",
-    "migrations": [
-      {
-        "path": "supabase/migrations/20261130092504_nuknuk_beta_feedback.sql",
-        "sha256": "ad3d8007f35023ca4aeef5b9df1c0d2856e157266e9b4c36592c297ca9bf6bf7"
-      },
-      {
-        "path": "supabase/migrations/20261130104523_allow_verified_consent_event_erasure.sql",
-        "sha256": "9310bd8a8c626d8e56eabcbb80fc17830cf7b412abc61d24ce92c36af03087e8"
-      }
+  "codeOnlyDeliveryScope": {
+    "contractVersion": "backyrd.code-only-delivery-scope@1.0",
+    "functions": [
+      "decision-admin-diagnostic",
+      "decision-v13"
     ],
     "deferredMigrations": [
       {
@@ -1015,17 +1007,6 @@
         "sha256": "7451adfe549f187623ab51be089d3ddc7554764b125903454d564acac4a1505d"
       }
     ],
-    "functions": [
-      "decision-admin-diagnostic",
-      "decision-v13",
-      "generate-data-export"
-    ],
-    "backupRunId": 46410037774,
-    "restoreDrill": {
-      "runId": 43878789183,
-      "artifactId": 14231428566,
-      "artifactDigest": "sha256:05df22f9723963b1cf7d0861bfed98154da461ab90405ed79a9ec1ce145323af"
-    },
     "existingFunctionReceipt": {
       "sourceSha": "422803e03b910db1770b7a44be1ea78f09a3e0bd",
       "deploymentRunId": 42385325625,
@@ -1050,7 +1031,6 @@
         }
       ]
     },
-    "source": "Founder separately approved bounded Beta feedback erasure and requested publishing the prepared feedback system including the tested 9B model on 2026-11-30. Only the two pinned new migrations and three named functions are included. The previously deployed Spot Knowledge migration is verified separately and is not reapplied; Booking, Auth and unrelated functions remain excluded.",
     "researchWorkerReceipt": {
       "sourceSha": "cc72fc4aab30d4900a5125d004f72f8b3df2f4cd",
       "deploymentRunId": 44291765953,
@@ -1062,6 +1042,21 @@
           "sourceSetHash": "5ea6897d8786c5b424b41e6e73cf3bdf4819958e951615632a9f499abddd7a3f"
         }
       ]
-    }
+    },
+    "decisionFunctionReceipt": {
+      "sourceSha": "d60f92ecb94fa78e7b27ee39d173170004040d73",
+      "deploymentRunId": 46416922376,
+      "functions": [
+        {
+          "slug": "generate-data-export",
+          "version": 137,
+          "verifyJwt": true,
+          "bundleHash": "97bf828322a9e71193c405edb5a234fc3ce3acda337c29d6a2dbccb057873a57",
+          "sourceSetHash": "1ee4a9ae3bc8a2392d116dcf4016161ba8a44dfc22120aaacd47971bf1e87aa8",
+          "deferredCandidateSourceSetHash": null
+        }
+      ]
+    },
+    "source": "Founder authorized publishing PR820 on 2026-11-30. Code-only step-free access handoff fix, two authenticated Decision functions. Preserve R10 weights, prompt and audience; no SQL, Auth, function retirement or OTA publication."
   }
 }
