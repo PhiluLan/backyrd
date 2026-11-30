@@ -15,6 +15,13 @@ spec.loader.exec_module(mac)
 
 
 class RestorationTests(unittest.TestCase):
+    def test_dead_http_endpoint_does_not_mean_original_guard_released(self):
+        commands = str(mac.LIVE / 'runtime/nuknuk-resource-guard.py')
+        with patch.object(mac, 'health', return_value=None), patch.object(mac.subprocess, 'run', return_value=Mock(stdout=commands)):
+            self.assertFalse(mac.original_released())
+        with patch.object(mac, 'health', return_value=None), patch.object(mac.subprocess, 'run', return_value=Mock(stdout='unrelated application')):
+            self.assertTrue(mac.original_released())
+
     def test_foreign_pid_is_never_signalled(self):
         with TemporaryDirectory() as folder:
             root = Path(folder)

@@ -44,6 +44,11 @@ def prepare(root,operation,checkpoint,evaluation):
  write(root/'plan.json',{'kind':'R11_AUTHORIZED_MATCHED_MAC_TEST','candidateAdapterSha256':receipt['mlxAdapterSha256'],'originalAdapterSha256':R10,'originalPlistSha256':sha(PLIST),'configSha256':sha(root/'model-config.json'),'evaluation':str(evaluation),'requestsSha256':sha(evaluation/'r11-requests.json'),'casesSha256':sha(evaluation/'cases.json'),'sourceGuardSha256':sha(source/'nuknuk-resource-guard.py'),'runtimeHttpSha256':sha(root/'runtime/nuknuk-http.py'),'checkpoint':str(checkpoint),'maxOutageSeconds':2400,'evaluationBudgetSeconds':2100,'independentRestoreAtSeconds':2160,'python':str(PYTHON),'productionActivation':False})
  print(json.dumps({'phase':'MAC_TEST_PREPARED','cases':164,'maxPauseMinutes':40}),flush=True)
 
+def original_released():
+ if health():return False
+ commands=subprocess.run(['/bin/ps','-axo','command='],capture_output=True,text=True,check=True).stdout
+ return str(LIVE/'runtime/nuknuk-resource-guard.py') not in commands
+
 def stop_candidate(root):
  pidfile=root/'candidate.pid'
  if not pidfile.exists():return
@@ -98,7 +103,7 @@ def run(root):
  try:
   subprocess.run(['/bin/launchctl','bootout',LABEL],check=True)
   for _ in range(90):
-   if not health():break
+   if original_released():break
    time.sleep(1)
   else:raise ValueError('original_model_not_released')
   env={**os.environ,'HF_HUB_OFFLINE':'1','TRANSFORMERS_OFFLINE':'1'}
