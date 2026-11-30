@@ -83,7 +83,7 @@ const responseFor = (request) => {
 
 const betaFeedback = { fail: false, consent: false, historyEnabled: false, historyAvailable: false, receipts: [], submissions: [] };
 const betaFeedbackRow = () => ({ decision_id: 'decision-beta-feedback', created_at: '2026-11-30T10:00:00Z', expires_at: '2026-12-30T10:00:00Z',
-  snapshot: { version: 1, query: 'Mit em Zug nach Zug zum Zmittag', meaning: { facts: [{ key: 'location.locality', value: { text: 'Zug' }, modality: 'REQUIRED', subjectIds: [] }] },
+  snapshot: { version: 1, query: 'Mit em Zug nach Zug zum Zmittag', meaning: { entities: [], facts: [{ id: 'place', key: 'location.destination', value: { text: 'Zug' }, modality: 'REQUIRED', basis: 'EXPLICIT', subjectIds: [] }, { id: 'meal', key: 'food.meal', value: { text: 'lunch' }, modality: 'REQUIRED', basis: 'EXPLICIT', subjectIds: [] }], logic: null, bindings: [], extensions: [], uncertainties: [], weatherConditions: [] },
     reference: { now: '2026-11-30T10:00:00Z', timezone: 'Europe/Zurich' }, interpretation: { targetCity: 'Zug', primaryIntent: 'EAT' },
     candidates: [{ presentation: { name: 'Synthetisches Restaurant', locality: 'Zug' } }] }, feedback: betaFeedback.receipts });
 
@@ -776,6 +776,7 @@ try {
   await page.reload();
   await page.getByRole('button', { name: 'Suche prüfen: Mit em Zug nach Zug zum Zmittag', exact: true }).click();
   await page.getByText('Suchort: Zug', { exact: true }).waitFor();
+  await page.getByText('Wichtig: Mahlzeit: Mittagessen', { exact: true }).waitFor();
   await page.getByText('1. Synthetisches Restaurant · Zug', { exact: true }).waitFor();
   if (process.env.BACKYRD_PRODUCT_SCREENSHOT_DIR) await page.screenshot({ path: `${process.env.BACKYRD_PRODUCT_SCREENSHOT_DIR}/beta-feedback-understanding-390.png` });
   const feedbackShortcut = page.getByRole('button', { name: 'Feedback geben', exact: true });
