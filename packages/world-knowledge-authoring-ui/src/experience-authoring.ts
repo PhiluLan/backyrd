@@ -82,10 +82,15 @@ export function getSpotCareSteps(category: unknown, guidance?: Parameters<typeof
 }
 
 /** The first screen asks only what distinguishes this service. Other supported
- * details and all historical answers remain editable in a disclosure. */
+ * details are added deliberately; all stored answers remain directly editable. */
 export function experienceQuestionSections(category: ExperienceCategory, scope: ExperienceScope, offerKind?: string, areaKind?: string, existingAnswers: Readonly<Record<string,unknown>> = {}) {
   const questions = getExperienceAuthoringQuestions(category, scope, offerKind, areaKind, existingAnswers);
-  const primaryKeys = new Set(scope === "AREA" ? ["location.setting", "amenity.step_free", "amenity.stroller", ...(areaKind === "POOL_AREA" ? ["offer.temperature"] : [])] : scope === "SPOT" ? questions.map(question => question.key) : [
+  const offerStarters = ["CAFE","DRINKS","APERITIF"].includes(offerKind??"")
+    ? ["food.drink","participation.booking",...(offerKind==="APERITIF"?["food.diet"]:[])]
+    : offerKind==="PRIVATE_CELEBRATION"?["experience.activity","participation.age_suitability","offer.capacity","time.duration"]
+    : hasOfferModule(offerKind??"","stay")?["stay.minimum_nights","stay.room_type","stay.maximum_occupancy","stay.meal_inclusion"]
+    : null;
+  const primaryKeys = new Set(scope === "AREA" ? ["location.setting", "amenity.step_free", "amenity.stroller", ...(areaKind === "POOL_AREA" ? ["offer.temperature"] : [])] : scope === "SPOT" ? questions.map(question => question.key) : offerStarters ?? [
     "participation.booking", "participation.age_suitability", "participation.minimum_age",
     ...(offerKind === "OTHER" ? ["experience.activity"] : []),
     ...(hasOfferModule(offerKind ?? "", "instructed") ? ["participation.language", "participation.group_access", "time.duration", "offer.capacity"] : []),
@@ -95,7 +100,13 @@ export function experienceQuestionSections(category: ExperienceCategory, scope: 
     ...(hasOfferModule(offerKind ?? "", "food") && offerKind !== "PRIVATE_CELEBRATION" ? ["food.diet", "food.meal_extent"] : []),
     ...(hasOfferModule(offerKind ?? "", "stay") ? ["stay.check_in", "stay.check_out", "stay.minimum_nights", "stay.maximum_occupancy", "stay.meal_inclusion"] : []),
   ]);
-  return {primary:questions.filter(question => primaryKeys.has(question.key)), additional:questions.filter(question => !primaryKeys.has(question.key))};
+  // Four relevant starters; all stored answers stay visible and every other
+  // supported question remains available through the explicit add picker.
+  const order=[...primaryKeys];
+  const primary=questions.filter(question=>primaryKeys.has(question.key));
+  if(scope==="OFFER")primary.sort((a,b)=>order.indexOf(a.key)-order.indexOf(b.key));
+  const shown=scope==="OFFER"?primary.filter(question=>question.key!=="participation.minimum_age").slice(0,4):primary;
+  return {primary:shown, additional:questions.filter(question=>!shown.some(item=>item.key===question.key))};
 }
 
 export function categoryOfferChoices(category: ExperienceCategory) {

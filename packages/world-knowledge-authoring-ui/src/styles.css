@@ -348,3 +348,87 @@
 .spot-events-controls>label{display:grid;gap:9px;min-width:0;font-weight:600}
 
 @media(max-width:640px){.spot-events-choices{display:flex}.spot-events-choices label{white-space:nowrap;max-width:100%;overflow-wrap:normal}}
+
+/* Spot care: one shared, flat editing surface for Admin and Owner. */
+.wk-care.wk-studio{--panel:#1b2028;--line:#353c47;--pink:#f34888;min-height:0;background:#171b22;border:1px solid var(--line);border-radius:24px;overflow:clip}
+.wk-care.wk-studio .wk-header{position:static;background:transparent;backdrop-filter:none;padding:28px 32px 20px;align-items:center;border:0;gap:16px}
+.wk-care.wk-studio .wk-header h1{font-size:26px;letter-spacing:0;line-height:1.25;margin:6px 0}
+.wk-care.wk-studio .wk-header p{font-size:14px;color:#b9c0cb}
+.wk-care.wk-studio .wk-layout{display:block}
+.wk-care.wk-studio .wk-sidebar{display:block;position:static;width:auto;height:auto;max-width:none;overflow:visible;padding:0 32px;border:0;background:transparent}
+.wk-care.wk-studio .wk-sidebar .wk-care-nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;position:static;margin:0;padding:8px 0 20px;border:0;background:transparent;backdrop-filter:none;overflow:visible}
+.wk-care.wk-studio .wk-care-nav button{display:block;text-align:left;white-space:normal;margin:0;min-height:64px;padding:14px 16px;font-size:15px;font-weight:650;background:transparent;color:#c4cbd5;border:1px solid transparent;border-radius:14px}
+.wk-care.wk-studio .wk-care-nav button.selected{background:#30232e;border-color:#b83c6b;color:#ff9bc3}
+.wk-care.wk-studio .wk-care-nav button small{font-size:12px;line-height:1.5;font-weight:400;color:#b9c0cb;margin-top:5px}
+.wk-care.wk-studio .wk-main{padding:0 32px 32px!important;max-width:1100px;margin:auto}
+.wk-care.wk-studio .wk-panel{padding:24px!important;border-radius:18px;background:#20262f}
+.wk-care.wk-studio .wk-step-title{padding:0;margin:0 0 20px;border:0}
+.wk-care.wk-studio .wk-step-title>span{display:none}
+.wk-care.wk-studio .wk-step-title h2{font-size:24px;letter-spacing:0;line-height:1.3}
+.wk-care.wk-studio .wk-care-subnav{display:flex;flex-wrap:wrap;gap:8px;padding:0 0 20px;margin:0 0 20px;border-bottom:1px solid var(--line)}
+.wk-care.wk-studio .wk-care-subnav button{background:transparent;color:#bac3d0;border:1px solid #454e5c;border-radius:999px;min-height:44px;padding:10px 16px;font-size:14px;line-height:1.35;white-space:normal}
+.wk-care.wk-studio .wk-care-subnav button[aria-pressed=true]{color:#fff;background:#3c2a38;border-color:#ed6a9d}
+.wk-care.wk-studio .wk-care-hint{max-width:680px;margin:0 0 24px;font-size:14px;color:#b9c0cb}
+.wk-care.wk-studio .wk-group>h3{font-size:14px;letter-spacing:0;text-transform:none;color:#c2cad5;margin:0 0 16px}
+.wk-care.wk-studio .wk-experience-card{background:transparent;border:0;padding:0;box-shadow:none}
+.wk-care.wk-studio .wk-overview-card{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 20px;background:#292f39;border:1px solid #3d4653;border-radius:16px;padding:20px;margin:12px 0}
+.wk-care.wk-studio .wk-overview-card strong{font-size:18px;line-height:1.35}
+.wk-care.wk-studio .wk-overview-card p{display:none}
+.wk-care.wk-studio .wk-overview-card small{color:#b9c0cb;grid-column:1;font-size:13px}
+.wk-care.wk-studio .wk-overview-card>button{grid-column:2;grid-row:1/3;background:transparent;color:#ff9bc3;border:1px solid #a34c70;align-self:center;min-height:44px;font-size:13px}
+.wk-care.wk-studio .wk-add-offer{width:100%;min-height:52px;margin-top:12px;border:1px dashed #b56384;background:transparent;color:#ff9bc3}
+.wk-care.wk-studio .wk-profile-savebar{position:sticky;top:12px;z-index:4;margin:0 0 24px;border:1px solid #a94d73;background:#302631;border-radius:14px;box-shadow:0 8px 24px #0003}
+.wk-care.wk-studio .wk-profile-savebar small{display:none}
+.wk-care.wk-studio .wk-guided-page>h3{font-size:24px;line-height:1.3;letter-spacing:0;margin:18px 0 8px}
+.wk-care.wk-studio .wk-setting-choice{border:0;margin:24px 0 0;padding:0}
+.wk-care.wk-studio .wk-setting-choice legend{font-size:15px;margin-bottom:12px;padding:0}
+.wk-care.wk-studio .wk-open-topic{margin-top:8px;padding-top:0;border:0}
+.wk-care.wk-studio .wk-experience-property{padding:22px 0;border-bottom:1px solid var(--line)}
+.wk-care.wk-studio .wk-experience-property h4{font-size:15px;margin:0 0 10px;line-height:1.5}
+.wk-care.wk-studio .wk-experience-property p{font-size:13px;max-width:660px;margin:0 0 12px;line-height:1.6}
+.wk-care.wk-studio .wk-choices{display:flex;flex-wrap:wrap;gap:8px}
+.wk-care.wk-studio .wk-choices button{border:1px solid #4b5564;background:transparent;color:#e1e6ee;border-radius:12px;font-weight:500;font-size:14px;min-height:44px;max-width:100%;padding:10px 14px;line-height:1.4}
+.wk-care.wk-studio .wk-choices button[aria-pressed=true]{background:#482b3b;border-color:#f36f9f;color:#ffd7e7}
+.wk-care.wk-studio .wk-knowledge-buttons{gap:16px;margin:12px 0 0}
+.wk-care.wk-studio .wk-knowledge-buttons button{padding:8px 0;border:0;border-radius:0;background:transparent;color:#b0bac9;font-size:12px;min-height:44px;font-weight:400}
+.wk-care.wk-studio .wk-knowledge-buttons button[aria-pressed=true]{color:#ff9bc3;text-decoration:underline;text-underline-offset:4px}
+.wk-care.wk-studio .wk-property-add{padding:24px 0;margin:0}
+.wk-care.wk-studio .wk-property-picker{display:grid;gap:16px;padding:20px 0}
+.wk-care.wk-studio .wk-property-picker small{color:#b9c0cb;line-height:1.5}
+.wk-care.wk-studio button:focus-visible,.wk-care.wk-studio input:focus-visible{outline:2px solid #ffa5cb;outline-offset:4px}
+.wk-care.wk-studio [hidden]{display:none!important}
+@media(max-width:760px){
+ .wk-care.wk-studio{border-radius:18px}
+ .wk-care.wk-studio .wk-header{padding:20px 16px 16px;align-items:flex-start}
+ .wk-care.wk-studio .wk-header h1{font-size:23px}
+ .wk-care.wk-studio .wk-header>button{font-size:12px;padding:10px;min-height:44px;max-width:120px}
+ .wk-care.wk-studio .wk-sidebar{padding:0 12px}
+ .wk-care.wk-studio .wk-sidebar .wk-care-nav{gap:4px;padding-bottom:16px}
+ .wk-care.wk-studio .wk-care-nav button{padding:10px 7px;font-size:12px;min-height:56px;text-align:center}
+ .wk-care.wk-studio .wk-care-nav button small{display:none}
+ .wk-care.wk-studio .wk-main{padding:0 12px 20px!important}
+ .wk-care.wk-studio .wk-panel{padding:16px!important;border-radius:14px}
+ .wk-care.wk-studio .wk-overview-card{grid-template-columns:minmax(0,1fr);padding:16px}
+ .wk-care.wk-studio .wk-overview-card>button{grid-column:1;grid-row:auto;justify-self:start;max-width:100%;margin-top:6px}
+ .wk-care.wk-studio .wk-care-subnav{gap:6px}
+ .wk-care.wk-studio .wk-care-subnav button{font-size:13px;padding:9px 12px}
+ .wk-care.wk-studio .wk-profile-savebar{top:8px;grid-template-columns:minmax(0,1fr)}
+ .wk-care.wk-studio .wk-profile-savebar>button{max-width:none}
+}
+.wk-care.wk-studio .wk-guided-authoring:focus{outline:none}
+.wk-care.wk-studio .wk-guided-page{display:block;gap:0}
+.wk-care.wk-studio .wk-experience-property{display:block}
+.wk-care.wk-studio .wk-experience-property>label{display:grid;gap:8px;margin:12px 0}
+.wk-care.wk-studio .wk-experience-property>.wk-choices{margin:10px 0}
+.wk-care.wk-studio .wk-editor-context{margin:8px 0 20px}
+.wk-care.wk-studio .wk-guided-page>.wk-care-subnav{margin:0 0 20px}
+.wk-care.wk-studio .wk-experience-property .wk-knowledge-buttons{display:flex;gap:16px;margin:8px 0 0}
+.wk-care.wk-studio .wk-guided-footer{margin-top:24px;padding-top:20px;display:flex;gap:12px;flex-wrap:wrap;border-top:1px solid var(--line)}
+.wk-care.wk-studio .wk-guided-page .wk-linked-knowledge,.wk-care.wk-studio .wk-guided-page .wk-area-assignment{margin:12px 0;padding:10px 14px;font-size:13px}
+.owner-world .wk-care.wk-studio .wk-header h1{font-size:26px;margin:4px 0;line-height:1.3}
+.wk-care.wk-studio .wk-source-preparation{padding:12px 0;background:transparent;border:0;margin-top:16px}
+@media(max-width:760px){.wk-care.wk-studio .wk-profile-savebar>button{grid-column:1;grid-row:auto}.wk-care.wk-studio .wk-header>button{white-space:normal}.wk-care.wk-studio .wk-experience-property{padding:18px 0}}
+.wk-care.wk-studio .wk-field-experience:focus-within{box-shadow:none;border-color:transparent}
+.wk-care.wk-studio .wk-review>.wk-profile-status{grid-column:1/-1}
+.wk-care.wk-studio .wk-knowledge-buttons .wk-secondary{background:transparent!important;border:0!important}
+@media(max-width:760px){.wk-care.wk-studio .wk-guided-footer{flex-direction:column}.wk-care.wk-studio .wk-guided-footer>button{flex:none;width:100%;min-width:0;max-width:none;white-space:normal;overflow-wrap:normal;word-break:normal}}

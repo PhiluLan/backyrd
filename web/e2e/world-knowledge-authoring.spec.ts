@@ -74,13 +74,99 @@ async function mockOwner(page: Page, tier: "OWNER_BASIC" | "OWNER_PRO", role: "V
 
 async function openEditor(page:Page) {
  await page.goto(`/owner/spots/${spotId}`);
- await page.getByRole('button',{name:/03 Angebote/}).click();
+ await page.getByRole('navigation',{name:'Bereiche der Spot-Pflege'}).getByRole('button',{name:'Angebote',exact:false}).click();
 }
 async function reloadEditor(page:Page) {
  await page.reload();
- const entry=page.getByRole('button',{name:/03 Angebote/});
+ const entry=page.getByRole('navigation',{name:'Bereiche der Spot-Pflege'}).getByRole('button',{name:'Angebote',exact:false});
  await entry.waitFor({state:'visible'});await entry.click();
 }
+
+for(const width of [320,390,1280])test(`Reduce to Max: direkte Pflege erhält den Datenbestand bei ${width}px`,async({page},info)=>{
+ await page.setViewportSize({width,height:844});
+ const conditions=emptyExperienceConditions();
+ const profile={...emptyExperienceProfile('MUSEUM'),reviewed:true,areas:[{id:'historic',kind:'EXHIBITION',name:'Saal mit Stufen',properties:[{key:'amenity.step_free',label:null,state:'KNOWN',value:false,conditions}]}],offers:[{id:'collection',kind:'PERMANENT_EXHIBITION',name:'Sammlung',areaIds:[],properties:[{key:'custom.detail',label:'Treffpunkt',state:'KNOWN',value:'Eingang rechts',conditions:{...conditions,weekdays:[6]}}],prices:[{label:'Eintritt',min:12,max:12,currency:'CHF',basis:'PER_PERSON',minimumAge:null,maximumAge:null,mandatoryFeesIncluded:true,includes:'Eintritt',conditions}],schedule:[{weekday:2,start:'10:00',end:'17:00'}],validFrom:null,validUntil:null}]};
+ const owner=await mockOwner(page,'OWNER_PRO','ADMIN',{'classification.primary_category':{claimId:'c',knowledgeState:'KNOWN_VALUE',value:'CULTURE_ARTS'},'classification.place_types':{claimId:'t',knowledgeState:'KNOWN_VALUE',value:['MUSEUM']},'experience.profile':{claimId:'p',knowledgeState:'KNOWN_VALUE',value:profile}});
+ await openEditor(page);
+ const main=page.getByRole('navigation',{name:'Bereiche der Spot-Pflege'});
+ await expect(main.getByRole('button')).toHaveCount(3);
+ await expect(page.getByRole('combobox',{name:'Bereich auswählen'})).toHaveCount(0);
+ await guided(page).getByRole('button',{name:'Angebot Sammlung bearbeiten',exact:true}).click();
+ await expect(guided(page).getByRole('heading',{name:'Preise (1)',exact:true})).toBeHidden();
+ await guided(page).getByRole('group',{name:'Drinnen oder draussen?',exact:true}).getByRole('button',{name:'Drinnen',exact:true}).click();
+ await guided(page).getByLabel('Name des Angebots',{exact:true}).fill('Sammlung entdecken');
+ await main.getByRole('button',{name:'Besuch & Ausstattung',exact:false}).click();
+ await expect(page.locator('.wk-toast')).toContainText('ungespeicherte');
+ await expect(guided(page).getByLabel('Name des Angebots',{exact:true})).toHaveValue('Sammlung entdecken');
+ await guided(page).getByRole('button',{name:'Preise (1)',exact:true}).click();
+ await expect(guided(page).getByLabel('Preisbezeichnung',{exact:true})).toHaveValue('Eintritt');
+ await guided(page).getByRole('button',{name:'Zeiten (1)',exact:true}).click();
+ await expect(guided(page).getByLabel('Angebotszeit 1 Beginn',{exact:true})).toHaveValue('10:00');
+ await saveProfile(page);await expect.poll(()=>owner.submissions.length).toBe(1);
+ const saved=owner.submissions[0].p_value as typeof profile;
+ expect(saved.offers[0].prices).toEqual(profile.offers[0].prices);expect(saved.offers[0].schedule).toEqual(profile.offers[0].schedule);expect(saved.offers[0].properties).toEqual(profile.offers[0].properties);expect(saved.areas[0]).toEqual(profile.areas[0]);expect(saved.offers[0].areaIds).toHaveLength(1);
+ await reloadEditor(page);await guided(page).getByRole('button',{name:'Angebot Sammlung entdecken bearbeiten',exact:true}).click();
+ await expect(guided(page).getByLabel('Treffpunkt Formulierung',{exact:true})).toHaveValue('Eingang rechts');
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+ await page.evaluate(()=>window.scrollTo(0,0));
+ await page.screenshot({path:info.outputPath(`spot-care-museum-${width}.png`),fullPage:true});
+});
+
+test('Reduce to Max: neue Suchangaben ohne Dropdown speichern',async({page})=>{
+ const owner=await mockOwner(page,'OWNER_BASIC','VERIFIED_OWNER',{'classification.primary_category':{claimId:'c',knowledgeState:'KNOWN_VALUE',value:'CULTURE_ARTS'},'classification.place_types':{claimId:'t',knowledgeState:'KNOWN_VALUE',value:['MUSEUM']}});
+ await openEditor(page);await guided(page).getByRole('button',{name:'+ Workshop',exact:true}).click();
+ await guided(page).getByRole('button',{name:'+ Angabe ergänzen',exact:true}).click();
+ await guided(page).getByLabel('Welche Angabe möchtest du ergänzen?',{exact:true}).fill('Mindestalter');
+ await guided(page).locator('.wk-property-picker').getByRole('button',{name:'Mindestalter für dieses Angebot',exact:true}).click();
+ await guided(page).getByLabel('Mindestalter für dieses Angebot Wert',{exact:true}).fill('6');await saveProfile(page);
+ await expect.poll(()=>owner.submissions.length).toBe(1);
+ expect((owner.submissions[0].p_value as {offers:Array<{properties:unknown[]}>}).offers[0].properties).toContainEqual({key:'participation.minimum_age',label:null,state:'KNOWN',value:6,conditions:emptyExperienceConditions()});
+});
+
+for(const scenario of [
+ {group:'DRINKS',type:'WINE_BAR',category:'BAR',kind:'DRINKS',question:'Getränke einschließlich alkoholfreier Auswahl'},
+ {group:'STAY',type:'HOTEL',category:'STAY',kind:'OVERNIGHT_STAY',question:'Mindestaufenthalt'},
+ {group:'SPORT_MOVEMENT',type:'CLIMBING_GYM',category:'SPORT',kind:'BOULDERING',question:'Für welche Erfahrungsstufen geeignet?'},
+ {group:'EAT',type:'RESTAURANT',category:'EAT',kind:'LUNCH',question:'Vegetarische und vegane Angebote'},
+])test(`Reduce to Max: passende Startfragen und Speicherung für ${scenario.type}`,async({page})=>{
+ const profile={...emptyExperienceProfile(scenario.category as Parameters<typeof emptyExperienceProfile>[0]),reviewed:true,offers:[{id:'visit',kind:scenario.kind,name:'Unser Angebot',areaIds:[],properties:[],prices:[],schedule:[],validFrom:null,validUntil:null}]};
+ const owner=await mockOwner(page,'OWNER_BASIC','VERIFIED_OWNER',{'classification.primary_category':{claimId:'c',knowledgeState:'KNOWN_VALUE',value:scenario.group},'classification.place_types':{claimId:'t',knowledgeState:'KNOWN_VALUE',value:[scenario.type]},'experience.profile':{claimId:'p',knowledgeState:'KNOWN_VALUE',value:profile}});
+ await openEditor(page);await guided(page).getByRole('button',{name:'Angebot Unser Angebot bearbeiten',exact:true}).click();
+ await expect(guided(page).getByRole('heading',{name:scenario.question,exact:true})).toBeVisible();
+ expect(await guided(page).locator('.wk-open-topic').count()).toBeLessThanOrEqual(4);
+ await guided(page).getByLabel('Name des Angebots',{exact:true}).fill('Aktualisiertes Angebot');await saveProfile(page);
+ await expect.poll(()=>owner.submissions.length).toBe(1);
+ expect(owner.submissions[0].p_attribute_key).toBe('experience.profile');
+ expect((owner.submissions[0].p_value as typeof profile).offers[0]).toEqual({...profile.offers[0],name:'Aktualisiertes Angebot'});
+});
+
+test('Reduce to Max: Küchenzeiten übernehmen bleibt eine ausdrückliche Auswahl',async({page})=>{
+ const hours=[{day:'MONDAY',intervals:[{start:'11:00',end:'23:00'}]}];
+ const owner=await mockOwner(page,'OWNER_PRO','ADMIN',{'classification.place_types':{claimId:'t',knowledgeState:'KNOWN_VALUE',value:['RESTAURANT']},'hours.regular':{claimId:'h',knowledgeState:'KNOWN_VALUE',value:hours},'hours.kitchen':{claimId:'k',knowledgeState:'UNKNOWN',value:null}});
+ await page.route('**/rest/v1/rpc/world_product_authoring_detail_v1',route=>{const detail=owner.detail();detail.actor.allowedAttributeKeys=[...detail.actor.allowedAttributeKeys,'hours.kitchen'];return route.fulfill({json:detail});});
+ await openEditor(page);await outerStep(page,6);
+ const kitchen=page.locator('[id="field-hours.kitchen"]');
+ await expect(kitchen.getByRole('button',{name:'Küchenzeiten sind noch nicht bekannt',exact:true})).toHaveClass(/selected/);
+ expect(owner.submissions).toHaveLength(0);
+ await kitchen.getByRole('button',{name:'Küche entspricht den regulären Öffnungszeiten',exact:true}).click();
+ await expect.poll(()=>owner.submissions.length).toBe(1);
+ expect(owner.submissions[0].p_attribute_key).toBe('hours.kitchen');expect(owner.submissions[0].p_value).toEqual(hours);
+ await expect(kitchen.getByRole('button',{name:'Küche entspricht den regulären Öffnungszeiten',exact:true})).toHaveClass(/selected/);
+ await kitchen.getByRole('button',{name:'Küche hat eigene Zeiten',exact:true}).click();
+ await expect(kitchen.getByRole('button',{name:'Eigene Küchenzeiten übernehmen',exact:true})).toBeVisible();
+ expect(owner.submissions).toHaveLength(1);
+});
+
+test('Reduce to Max: direkte gemeinsame Auswahl wahrt die Owner-Berechtigungen',async({page})=>{
+ const owner=await mockOwner(page,'OWNER_BASIC');await openEditor(page);await outerStep(page,5);
+ const price=page.locator('[id="field-operation.price_level"]');
+ await expect(price.getByRole('combobox')).toHaveCount(0);
+ await price.getByRole('button',{name:'mittel',exact:true}).click();
+ await expect.poll(()=>owner.submissions.length).toBe(1);
+ expect(owner.submissions[0].p_attribute_key).toBe('operation.price_level');expect(owner.submissions[0].p_value).toBe('MEDIUM');
+ await expect(price.getByRole('button',{name:'mittel',exact:true})).toHaveAttribute('aria-pressed','true');
+ await expect(page.locator('[id="field-amenity.features"]')).toHaveCount(0);
+});
 
 test("Owner wählt seinen Spot nach Namen statt per ID", async ({ page }, testInfo) => {
   await mockOwner(page, "OWNER_BASIC");
@@ -216,6 +302,7 @@ for(const mobile of [false,true])test(`Spotwissen Consent Review Reload ${mobile
  await page.route('**/rest/v1/rpc/world_product_discovery_publish_source_v1',async route=>{published++;expect(JSON.parse(route.request().postData()??'{}').p_source_text).toBe(source);await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({sourceHash:'a'.repeat(64)})});});
  await page.route('**/api/world-knowledge/discovery',async route=>{prepared++;const input=JSON.parse(route.request().postData()??'{}');expect(Object.keys(input).sort()).toEqual(['consentToOpenAI','sourceHash','spotId']);await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({requiresHumanReview:true,draft:{contractVersion:'backyrd.world-knowledge.discovery-profile@1.0',description:source,reviewed:false,offerings:[],assertions:[{id:'build',kind:'VISIT',concepts:['build moss terrariums'],offeringId:null,state:'PRESENT',evidence:source,conditions:null,validFrom:null,validUntil:null}]}})});});
  await openEditor(page);
+ await page.getByRole("button",{name:"Aus öffentlichem Text vorbereiten (optional)",exact:true}).click();
  await expect(page.getByRole("heading",{name:"Mit KI aus vorhandenen Texten ausfüllen",exact:true})).toBeVisible();
  const field=page.locator('[id="field-discovery.profile"]');
  await field.getByLabel('Öffentlicher Beschreibungstext',{exact:true}).fill(source);
@@ -225,18 +312,19 @@ for(const mobile of [false,true])test(`Spotwissen Consent Review Reload ${mobile
  await expect(field.getByRole('button',{name:'Geprüftes Wissen übernehmen',exact:true})).toBeDisabled();
  await field.getByRole('checkbox').last().check();await field.getByRole('button',{name:'Geprüftes Wissen übernehmen',exact:true}).click();
  await expect.poll(()=>owner.submissions.length).toBe(1);expect(owner.submissions[0].p_value).toMatchObject({reviewed:true,description:source});
- await reloadEditor(page);await expect(field.getByLabel('Öffentlicher Beschreibungstext',{exact:true})).toHaveValue(source);
+ await reloadEditor(page);await page.getByRole('button',{name:'Aus öffentlichem Text vorbereiten (optional)',exact:true}).click();await expect(field.getByLabel('Öffentlicher Beschreibungstext',{exact:true})).toHaveValue(source);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(mobile?390:1280);
 });
 
 
 const outerStep=async(page:Page,index:number)=>{
- const labels=['03 Angebote','01 Name, Adresse & Kontakt','02 Was für ein Ort ist das?','07 Küche & Service','08 Atmosphäre & Besuch','09 Allgemeine Preise & Zahlung','06 Wann ist geöffnet?','10 Platz & Reservierung','11 Ausstattung & Zugang','12 Gespeichertes Profil prüfen'];
- const name=new RegExp(labels[index].replace(/[.*+?^${}()|[\]\\]/g,'\\$&'));
- if((page.viewportSize()?.width??1280)<=760){
-  await page.getByRole('button',{name:'Alle Bereiche',exact:true}).click();
-  const target=page.getByRole('button',{name});if(await target.count())await target.click();
- }else await page.getByRole('navigation',{name:'Bereiche der Spot-Pflege'}).getByRole('button',{name}).click();
+ const main=page.getByRole('navigation',{name:'Bereiche der Spot-Pflege'});
+ if(index===0){await main.getByRole('button',{name:'Angebote',exact:false}).click();return;}
+ if(index===9){await page.getByRole('button',{name:/^Prüfhinweise/}).click();return;}
+ if(index===1||index===2){await main.getByRole('button',{name:'Spotprofil',exact:false}).click();if(index===2)await page.getByRole('button',{name:'Art des Ortes',exact:true}).click();return;}
+ await main.getByRole('button',{name:'Besuch & Ausstattung',exact:false}).click();
+ const label=({3:'Küche & Service',4:'Atmosphäre',5:'Preise & Zahlung',6:'Zeiten',7:'Besuchsregeln',8:'Ausstattung & Zugang'} as Record<number,string>)[index];
+ await page.getByRole('navigation',{name:'Gemeinsame Angaben'}).getByRole('button',{name:label,exact:true}).click();
 };
 const guided=(page:Page)=>page.locator('.wk-guided-authoring');
 const addFromCatalogue=async(page:Page,label:string)=>{
@@ -247,16 +335,22 @@ const addFromCatalogue=async(page:Page,label:string)=>{
  await guided(page).getByLabel('Weiteren Bereich hinzufügen',{exact:true}).selectOption({label});
 };
 const mainStep=async(page:Page,step:number)=>{
- if(step===3){await expect(guided(page).getByRole('heading',{name:'Vorhandene Küchenangaben einem Angebot zuordnen',exact:true})).toBeVisible();return;}
+ if(step===3){const disclosure=guided(page).locator('.wk-reuse-optional');if(await disclosure.count())await disclosure.locator('summary').click();await expect(guided(page).getByRole('heading',{name:'Vorhandene Küchenangaben einem Angebot zuordnen',exact:true})).toBeVisible();return;}
  if(step===4)return;
- const workspace=['OFFERS','AREAS','SPOT'][step];
- if(await guided(page).getAttribute('data-workspace')===workspace)return;
- const label=['03 Angebote','04 Räume & Bereiche','05 Gemeinsame Ausstattung & Anreise'][step]!;
- if((page.viewportSize()?.width??1280)<=760)await page.getByRole('combobox',{name:'Bereich auswählen',exact:true}).selectOption({label});
- else await page.getByRole('navigation',{name:'Bereiche der Spot-Pflege'}).getByRole('button',{name:new RegExp(label)}).click();
+ const workspace=['OFFERS','AREAS','SPOT'][step];if(await guided(page).getAttribute('data-workspace')===workspace)return;
+ const main=page.getByRole('navigation',{name:'Bereiche der Spot-Pflege'});
+ if(step===2){await main.getByRole('button',{name:'Besuch & Ausstattung',exact:false}).click();await page.getByRole('navigation',{name:'Gemeinsame Angaben'}).getByRole('button',{name:'Weitere Merkmale',exact:true}).click();}
+ else{await main.getByRole('button',{name:'Angebote',exact:false}).click();if(step===1)await page.getByRole('navigation',{name:'Angebote und Bereiche'}).getByRole('button',{name:'Bereiche (optional)',exact:true}).click();}
 };
 const part=async(page:Page,name:string)=>{
+ const nav=guided(page).getByRole('navigation',{name:'Angebot bearbeiten'});
+ if(await nav.count())await nav.getByRole('button',{name:name==='Preise'?/^Preise/:name==='Angebotszeiten'?/^Zeiten/:'Merkmale',exact:name!=='Preise'&&name!=='Angebotszeiten'}).click();
  const heading=name==='Preise'?guided(page).getByRole('heading',{name:/^Preise \(\d+\)$/}):guided(page).getByRole('heading',{name:name==='Angebotszeiten'?'Wann ist dieses Angebot erhältlich?':name,exact:true});
+ if(!await heading.count()){
+  await guided(page).getByRole('button',{name:'+ Angabe ergänzen',exact:true}).click();
+  await guided(page).getByLabel('Welche Angabe möchtest du ergänzen?',{exact:true}).fill(name);
+  await guided(page).locator('.wk-property-picker').getByRole('button',{name,exact:true}).click();
+ }
  await heading.scrollIntoViewIfNeeded();
 };
 const overview=async(page:Page)=>guided(page).getByRole('button',{name:'← Zur Übersicht',exact:true}).click();
@@ -400,10 +494,10 @@ for(const width of [320,390,1280])test(`Spot Studio startet mit verständlicher 
  await page.goto(`/owner/spots/${spotId}`);
  await expect(page.getByRole('heading',{name:'Dein Spotprofil'})).toBeVisible();
  await expect(guided(page)).toHaveCount(0);
- await expect(page.getByRole('button',{name:/03 Angebote/})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Angebote',exact:true})).toBeVisible();
  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
  await page.screenshot({path:testInfo.outputPath(`studio-home-${width}.png`),fullPage:true});
- await page.getByRole('button',{name:/03 Angebote/}).click();
+ await page.getByRole('navigation',{name:'Bereiche der Spot-Pflege'}).getByRole('button',{name:'Angebote',exact:false}).click();
  await addFromCatalogue(page,'Mittagessen');await part(page,'Was kann man hier machen?');
  await expect(guided(page).getByRole('navigation',{name:'Abschnitt des Angebots'})).toHaveCount(0);
  await expect(guided(page).getByRole('heading',{name:'Preise (0)',exact:true})).toBeVisible();
@@ -687,7 +781,7 @@ test('Erfolgsmeldungen verschwinden nach zwei Sekunden, Fehler bleiben sichtbar'
 
 test('Abweichender zurückgelesener Inhalt meldet keinen Speichererfolg',async({page})=>{
  const owner=await mockOwner(page,'OWNER_BASIC');await openEditor(page);await addFromCatalogue(page,'Mittagessen');
- await page.route('**/rest/v1/rpc/world_product_authoring_detail_v1',async route=>{const data=structuredClone(owner.detail());delete data.answers['experience.profile'];await route.fulfill({json:data});});
+ await page.route('**/rest/v1/rpc/world_product_authoring_detail_v1',async route=>{const data=structuredClone(owner.detail());data.answers['experience.profile']={...(data.answers['experience.profile'] as Record<string,unknown>),value:{...emptyExperienceProfile('EAT'),reviewed:true}};await route.fulfill({json:data});});
  await saveProfile(page);await expect(guided(page).getByRole('alert')).toContainText('nicht vollständig zurückgelesen');
  await expect(guided(page).getByRole('button',{name:'Änderungen speichern',exact:true})).toBeEnabled();await expect(page.locator('.wk-toast.success')).toHaveCount(0);
 });
@@ -767,7 +861,7 @@ test('KI-Ausfüllhilfe erklärt fehlende Serverkonfiguration, behält die Quelle
  await expect(field.getByRole('button',{name:'Geprüftes Wissen übernehmen',exact:true})).toBeDisabled();
  await field.getByRole('checkbox').last().check();await field.getByRole('button',{name:'Geprüftes Wissen übernehmen',exact:true}).click();
  await expect.poll(()=>owner.submissions.length).toBe(1);expect(owner.submissions[0].p_value).toMatchObject({reviewed:true,description:source});
- await reloadEditor(page);await expect(field.getByLabel('Öffentlicher Beschreibungstext',{exact:true})).toHaveValue(source);
+ await reloadEditor(page);await page.getByRole('button',{name:'Aus öffentlichem Text vorbereiten (optional)',exact:true}).click();await expect(field.getByLabel('Öffentlicher Beschreibungstext',{exact:true})).toHaveValue(source);
 });
 
 for(const offer of [{kind:'BRUNCH',label:'Brunch'},{kind:'TASTING',label:'Degustation'}])test(`Gastronomischer Preiszweck ${offer.kind} bleibt nach Speichern und Neuladen erhalten`,async({page})=>{
