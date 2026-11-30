@@ -1,4 +1,4 @@
-import type { FeedbackJson, FeedbackObject } from '../../packages/shared/src/decision-feedback';
+import type { FeedbackJson, FeedbackObject } from './decision-feedback';
 
 const object = (v: FeedbackJson | undefined): FeedbackObject | null => v && typeof v === 'object' && !Array.isArray(v) ? v : null;
 const text = (v: FeedbackJson | undefined): string => typeof v === 'string' ? v : '';

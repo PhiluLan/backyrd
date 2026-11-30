@@ -261,3 +261,11 @@ Mobile compares the original query with a deterministic display of the captured 
 The default view shows four understanding entries, compact candidate names and availability, and a persistent feedback shortcut. Remaining entries and candidate reasons are expandable. No sentiment is preselected; detail fields appear after a choice. Training consent and per-case permission remain separate and default off.
 
 Validation: Mobile typecheck, focused lint, contracts and presentation regression tests. The actual screen was additionally rendered with React Native Web at 390×844 using an isolated synthetic snapshot and mocked network boundaries: captured meaning visible, feedback shortcut visible, positive feedback submitted with training permission false, and no render errors. This checks the shared screen layout and interaction; it is not a physical iPhone installation test.
+
+## Guided Admin review
+
+The Feedback detail page has three steps: read the user's response, compare the captured query/meaning and correction, and record the next action with an ordinary review note. `new` leaves it open, `reviewing` retains work to clarify or correct, and `done` closes the ordinary review with a mandatory explanation. These actions do not approve a training package or start training.
+
+Mobile and Admin use the same deterministic presentation of recorded meaning. Candidate reasons, review history and technical metadata are progressively disclosed. Missing snapshots are explicitly unavailable; a legacy summary is only a labelled fallback, never a reconstruction of the query.
+
+The collapsed expert area retains the separate training review, complete curated target, scenario separation, consent checks, semantic/privacy attestations and revision conflicts. A positive user's approval is evidence for human review, not automatic training approval. Operators can complete the normal feedback workflow without opening or editing JSON.
