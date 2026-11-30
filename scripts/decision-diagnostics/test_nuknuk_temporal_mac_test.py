@@ -62,6 +62,27 @@ class RestorationTests(unittest.TestCase):
                 mac.restore(root)
             self.assertEqual(mac.read(root / 'restored.json')['status'], 'HEALTHY_R10_RESTORED')
 
+    def test_bootout_failure_still_runs_restoration(self):
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            plan = {key: 'same' for key in ['originalPlistSha256', 'configSha256', 'requestsSha256', 'casesSha256', 'runtimeHttpSha256', 'sourceGuardSha256']}
+            plan.update(evaluation=folder, maxOutageSeconds=2400, evaluationBudgetSeconds=2100, independentRestoreAtSeconds=2160)
+            mac.write(root / 'plan.json', plan)
+            failure = subprocess.CalledProcessError(1, 'bootout')
+            with patch.object(mac, 'sha', return_value='same'), patch.object(mac, 'health', return_value={'adapterSha256': mac.R10}), patch.object(mac.subprocess, 'Popen', return_value=Mock(pid=456)), patch.object(mac.subprocess, 'run', side_effect=failure), patch.object(mac.signal, 'signal'), patch.object(mac, 'restore') as restore:
+                with self.assertRaises(subprocess.CalledProcessError):
+                    mac.run(root)
+                restore.assert_called_once_with(root)
+
+    def test_extended_budget_is_rejected_before_stopping_live_service(self):
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            mac.write(root / 'plan.json', {'evaluation': folder, 'maxOutageSeconds': 3000, 'evaluationBudgetSeconds': 2100, 'independentRestoreAtSeconds': 2160})
+            with patch.object(mac.subprocess, 'run') as launch:
+                with self.assertRaisesRegex(ValueError, 'unapproved_mac_outage_budget'):
+                    mac.run(root)
+                launch.assert_not_called()
+
     def test_changed_original_plist_prevents_silent_bootstrap(self):
         with TemporaryDirectory() as folder:
             root = Path(folder)

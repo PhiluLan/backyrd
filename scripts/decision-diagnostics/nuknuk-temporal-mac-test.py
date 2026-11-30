@@ -87,6 +87,7 @@ def watch(root):
 
 def run(root):
  plan=read(root/'plan.json');evaluation=Path(plan['evaluation'])
+ if plan['maxOutageSeconds']!=2400 or not 0<plan['evaluationBudgetSeconds']<=2100 or not plan['evaluationBudgetSeconds']<plan['independentRestoreAtSeconds']<=2160:raise ValueError('unapproved_mac_outage_budget')
  if any(sha(path)!=digest for path,digest in [(PLIST,plan['originalPlistSha256']),(root/'model-config.json',plan['configSha256']),(evaluation/'r11-requests.json',plan['requestsSha256']),(evaluation/'cases.json',plan['casesSha256']),(root/'runtime/nuknuk-http.py',plan['runtimeHttpSha256']),(root/'runtime/nuknuk-resource-guard.py',plan['sourceGuardSha256'])]):raise ValueError('mac_frozen_input_changed')
  if (root/'timing.json').exists():raise ValueError('mac_test_already_started')
  h=health()
