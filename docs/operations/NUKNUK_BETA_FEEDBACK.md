@@ -224,9 +224,11 @@ an independent timed restoration of the original LaunchAgent. Keep its exact
 configuration and remote model/profile settings available for rollback. Change
 model identity and profile together, retaining the existing rollout audience.
 
-A fresh existing encrypted Production Backup was requested before release; its
-start requires the separately requested explicit data-export approval after an
-automatic approval review rejection. No pending request is approval. Publication
+An additional encrypted Production Backup start was rejected by automatic
+approval review pending explicit export consent. No such export was started.
+The independent scheduled backup run `46410037774` subsequently completed on
+canonical Main `95782d7a`; this fresh existing receipt is used instead, so the
+additional backup approval request is obsolete. Publication
 still uses green required PR checks, exact-Main certification, verified restore
 evidence, the bounded production plan and post-deploy checks.
 
