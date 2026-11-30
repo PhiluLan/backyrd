@@ -42,7 +42,7 @@ export function evaluateTemporalAnswer(row,record,profile){
    calendar=effectiveDate&&clock&&noExtraDates&&noExtraClocks&&durations.length===0;
   }
   return {id:row.id,ok:city&&actualGoal&&calendar,stage:'SEMANTIC',city,goal:actualGoal,calendar,exactDate,intentResolved:r.resolutions.length===Number(Boolean(row.intent)),family:row.family,locale:row.locale};
- }catch(error){return {id:row.id,ok:false,stage:'VALIDATION',error:error.message};}
+ }catch(error){return {id:row.id,ok:false,stage:'VALIDATION',family:row.family,locale:row.locale,error:error.message};}
 }
 export function evaluateRepairFacts(row,plan){
  const facts=plan.facts,expected=row.expectations;
@@ -132,7 +132,9 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).hr
   const rows=JSON.parse(await readFile(resolve(a,'cases.json'),'utf8')),records=(await readFile(b,'utf8')).trim().split('\n').map(JSON.parse),map=new Map(records.map(r=>[r.id,r]));
   const kind=c;if(!['r10','r11','r12'].includes(kind))throw Error('evaluation_profile_required');
   const ids=new Set(rows.map(r=>r.id));if(records.length!==map.size||records.some(r=>!ids.has(r.id)))throw Error('duplicate_or_unknown_response');
-  const scores=rows.filter(r=>map.has(r.id)).map(r=>evaluateTemporalAnswer(r,map.get(r.id),{kind,model:`nuknuk-9b-${kind}`}));
+  const freeze=JSON.parse(await readFile(resolve(a,'freeze.json'),'utf8'));
+  const protocol=kind==='r10'?(freeze.baselineProtocol??kind):kind;
+  const scores=rows.filter(r=>map.has(r.id)).map(r=>evaluateTemporalAnswer(r,map.get(r.id),{kind:protocol,model:`nuknuk-9b-${kind}`}));
   console.log(JSON.stringify({kind,completed:scores.length,expected:rows.length,timeCorrect:scores.filter(s=>s.stage==='SEMANTIC'&&s.ok).length,timeTotal:rows.filter(r=>!r.control&&map.has(r.id)).length,controlsCanonicalAccepted:scores.filter(s=>s.stage==='CONTROL_CANONICAL'&&s.ok).length,scores},null,2));
  }else throw Error('Usage: freeze package controls-payload out | freeze-dev package out | score evaluation-dir records.jsonl r10|r11');
 }

@@ -45,7 +45,7 @@ def prepare(root,operation,checkpoint,evaluation):
  write(root/'plan.json',{'kind':'R11_AUTHORIZED_MATCHED_MAC_TEST','candidateAdapterSha256':receipt['mlxAdapterSha256'],'originalAdapterSha256':R10,'originalPlistSha256':sha(PLIST),'configSha256':sha(root/'model-config.json'),'evaluation':str(evaluation),'requestsSha256':sha(evaluation/'r11-requests.json'),'casesSha256':sha(evaluation/'cases.json'),'sourceGuardSha256':sha(source/'nuknuk-resource-guard.py'),'runtimeHttpSha256':sha(root/'runtime/nuknuk-http.py'),'checkpoint':str(checkpoint),'maxOutageSeconds':2400,'evaluationBudgetSeconds':2100,'independentRestoreAtSeconds':2160,'python':str(PYTHON),'productionActivation':False})
  print(json.dumps({'phase':'MAC_TEST_PREPARED','cases':164,'maxPauseMinutes':40}),flush=True)
 
-def prepare_repair(root,operation,evaluation,kind,authorization,checkpoint=None):
+def prepare_repair(root,operation,evaluation,kind,authorization,checkpoint=None,cloud_state=None):
  if kind not in ('r10','r12')or root.exists():raise ValueError('repair_operation_invalid')
  authority=read(authorization);windows=authority.get('macTestWindows',{})
  if windows.get('count')!=2 or windows.get('maximumSecondsEach')!=3600 or windows.get('maximumRequestsEach')!=292:raise ValueError('fresh_r12_window_authorization_required')
@@ -56,7 +56,8 @@ def prepare_repair(root,operation,evaluation,kind,authorization,checkpoint=None)
   if sha(Path(config['model'])/name)!=digest:raise ValueError('mac_base_changed')
  digest=R10
  if kind=='r12':
-  state=read(operation/'cloud-attempt/state.json');receipt=read(checkpoint/'receipt.json')
+  selected_state=cloud_state or operation/'cloud-attempt/state.json'
+  state=read(selected_state);receipt=read(checkpoint/'receipt.json')
   if state.get('phase')!='REMOVED'or state.get('resourcesRemoved')is not True or state.get('failure')is not None or receipt.get('step')!=174:raise ValueError('closed_selected_candidate_required')
   digest=receipt['mlxAdapterSha256']
   if sha(checkpoint/'adapters.safetensors')!=digest:raise ValueError('candidate_adapter_changed')
@@ -85,7 +86,7 @@ def prepare_repair(root,operation,evaluation,kind,authorization,checkpoint=None)
   path=Path(block['root']);requests=read(path/(kind+'-requests.json'))
   if len(requests)!=block['count']:raise ValueError('repair_evaluation_inventory_changed')
   files.extend([path/(kind+'-requests.json'),path/'cases.json',path/'freeze.json'])
- if kind=='r12':files.extend([root/'adapter/adapters.safetensors',root/'adapter/adapter_config.json'])
+ if kind=='r12':files.extend([root/'adapter/adapters.safetensors',root/'adapter/adapter_config.json',selected_state,checkpoint/'receipt.json'])
  write(root/'plan.json',{'kind':'R12_AUTHORIZED_MATCHED_MAC_TEST','testKind':kind,'candidateAdapterSha256':digest,'originalAdapterSha256':R10,'originalPlistSha256':sha(PLIST),'configSha256':sha(root/'model-config.json'),'evaluation':str(evaluation),'blocks':blocks,'boundFiles':{str(p):sha(p)for p in files},'maxOutageSeconds':3600,'evaluationBudgetSeconds':3300,'independentRestoreAtSeconds':3360,'python':str(PYTHON),'productionActivation':False})
  print(json.dumps({'phase':'MAC_TEST_PREPARED','kind':kind,'cases':292,'maxPauseMinutes':60}),flush=True)
 
@@ -188,9 +189,9 @@ def run(root):
 if __name__=='__main__':
  p=argparse.ArgumentParser(description=__doc__);p.add_argument('mode',choices=['prepare','prepare-r12','run','watch']);p.add_argument('--root',type=Path,required=True)
  for name in ['operation','checkpoint','evaluation']:p.add_argument('--'+name,type=Path)
- p.add_argument('--kind',choices=['r10','r12']);p.add_argument('--authorization',type=Path);a=p.parse_args();root=a.root.resolve()
+ p.add_argument('--cloud-state',type=Path);p.add_argument('--kind',choices=['r10','r12']);p.add_argument('--authorization',type=Path);a=p.parse_args();root=a.root.resolve()
  if a.mode=='prepare':prepare(root,a.operation.resolve(),a.checkpoint.resolve(),a.evaluation.resolve())
- elif a.mode=='prepare-r12':prepare_repair(root,a.operation.resolve(),a.evaluation.resolve(),a.kind,a.authorization.resolve(),a.checkpoint.resolve()if a.checkpoint else None)
+ elif a.mode=='prepare-r12':prepare_repair(root,a.operation.resolve(),a.evaluation.resolve(),a.kind,a.authorization.resolve(),a.checkpoint.resolve()if a.checkpoint else None,a.cloud_state.resolve()if a.cloud_state else None)
  elif a.mode=='watch':watch(root)
  else:
   def interrupted(_s,_f):raise KeyboardInterrupt()
