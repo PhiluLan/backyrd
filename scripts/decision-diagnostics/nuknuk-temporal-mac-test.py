@@ -1,0 +1,130 @@
+"""One-model candidate test with independent timed restoration of the existing R10 LaunchAgent."""
+from pathlib import Path
+import argparse,hashlib,json,os,shutil,signal,subprocess,sys,time,urllib.request,urllib.error
+PLIST=Path('/Users/philippjohanna/Library/LaunchAgents/com.backyrd.nuknuk-personal.plist')
+LIVE=Path('/Users/philippjohanna/dev/backyrd/.local/operations/nuknuk-live/bac6fd67a050f0fa03f984f54140bc81cc43c8a9')
+PYTHON=Path('/Users/philippjohanna/dev/backyrd/.worktrees/nuknuk-local/.local/nuknuk/venv/bin/python')
+R10='8ce019ee73a672fb138b147601fbf4cc481132963cc18527a449978e4fd9a53f'
+DOMAIN=f'gui/{os.getuid()}';LABEL=DOMAIN+'/com.backyrd.nuknuk-personal'
+sha=lambda p:hashlib.sha256(Path(p).read_bytes()).hexdigest()
+read=lambda p:json.loads(Path(p).read_text())
+def write(p,value):
+ p=Path(p);temp=p.with_suffix(p.suffix+f'.tmp.{os.getpid()}');temp.write_text(json.dumps(value,indent=2)+'\n');temp.replace(p)
+def health():
+ try:
+  with urllib.request.urlopen('http://127.0.0.1:8088/health',timeout=2)as r:return json.load(r)
+ except Exception:return None
+
+def prepare(root,operation,checkpoint,evaluation):
+ if root.exists():raise ValueError('candidate_operation_already_exists')
+ state=read(operation/'cloud-attempt/state.json');receipt=read(checkpoint/'receipt.json')
+ if state.get('phase')!='REMOVED'or state.get('resourcesRemoved')is not True or state.get('failure')is not None or receipt.get('step')!=128:raise ValueError('closed_selected_candidate_required')
+ if sha(checkpoint/'adapters.safetensors')!=receipt['mlxAdapterSha256']:raise ValueError('candidate_adapter_changed')
+ current=health()
+ if not current or current.get('model')!='nuknuk-9b-r10'or current.get('adapterSha256')!=R10:raise ValueError('original_r10_not_ready')
+ config=read(LIVE/'model-config.json')
+ # Re-read the pinned base files only after the baseline benchmark has completed.
+ baseline=read(evaluation/'r10-receipt.json')
+ if baseline.get('completed')!=164 or baseline.get('adapterSha256')!=R10:raise ValueError('complete_matched_r10_baseline_required')
+ deployment=read(LIVE/'deployment.json')
+ for name,digest in deployment['modelBaseFiles'].items():
+  if sha(Path(config['model'])/name)!=digest:raise ValueError('mac_base_changed')
+ root.mkdir(mode=0o700);(root/'runtime').mkdir();adapter=root/'adapter';adapter.mkdir()
+ shutil.copyfile(checkpoint/'adapters.safetensors',adapter/'adapters.safetensors');shutil.copyfile(checkpoint/'mlx-adapter-config.json',adapter/'adapter_config.json')
+ source=Path(__file__).parent
+ shutil.copyfile(source/'nuknuk-resource-guard.py',root/'runtime/nuknuk-resource-guard.py')
+ http=(source/'nuknuk-http.py').read_text()
+ for before,after in [("ALIAS = 'nuknuk-9b-r10'","ALIAS = 'nuknuk-9b-r11'"),(f"ADAPTER_HASH = '{R10}'",f"ADAPTER_HASH = '{receipt['mlxAdapterSha256']}'")]:
+  if http.count(before)!=1:raise ValueError('candidate_http_source_unexpected')
+  http=http.replace(before,after)
+ if sha(adapter/'adapter_config.json')!='b31013cd9d43e92b94b6c23f8459f64cdd8de87eeeaa6eb2e813e8cd5590f68a':raise ValueError('candidate_lora_configuration_changed')
+ (root/'runtime/nuknuk-http.py').write_text(http)
+ requests=read(evaluation/'r11-requests.json');config.update(adapter=str(adapter),schema=requests[0]['body']['response_format']['json_schema']['schema'],additionalSchemas=[],warmup=read(operation/'candidate-warmup.json'))
+ write(root/'model-config.json',config)
+ write(root/'plan.json',{'kind':'R11_AUTHORIZED_MATCHED_MAC_TEST','candidateAdapterSha256':receipt['mlxAdapterSha256'],'originalAdapterSha256':R10,'originalPlistSha256':sha(PLIST),'configSha256':sha(root/'model-config.json'),'evaluation':str(evaluation),'requestsSha256':sha(evaluation/'r11-requests.json'),'casesSha256':sha(evaluation/'cases.json'),'sourceGuardSha256':sha(source/'nuknuk-resource-guard.py'),'runtimeHttpSha256':sha(root/'runtime/nuknuk-http.py'),'checkpoint':str(checkpoint),'maxOutageSeconds':2400,'evaluationBudgetSeconds':2100,'independentRestoreAtSeconds':2160,'python':str(PYTHON),'productionActivation':False})
+ print(json.dumps({'phase':'MAC_TEST_PREPARED','cases':164,'maxPauseMinutes':40}),flush=True)
+
+def stop_candidate(root):
+ pidfile=root/'candidate.pid'
+ if not pidfile.exists():return
+ pid=int(pidfile.read_text());expected=str(root/'runtime/nuknuk-resource-guard.py')
+ command=subprocess.run(['/bin/ps','-p',str(pid),'-o','command='],capture_output=True,text=True).stdout
+ if expected not in command:return
+ os.kill(pid,signal.SIGTERM)
+ for _ in range(60):
+  if subprocess.run(['/bin/ps','-p',str(pid)],stdout=subprocess.DEVNULL).returncode:return
+  time.sleep(.5)
+ # Only the exact owned supervisor can be escalated; its independent watchdog owns child cleanup.
+ command=subprocess.run(['/bin/ps','-p',str(pid),'-o','command='],capture_output=True,text=True).stdout
+ if expected in command:os.kill(pid,signal.SIGKILL)
+
+def restore(root):
+ plan=read(root/'plan.json');stop_candidate(root)
+ if sha(PLIST)!=plan['originalPlistSha256']:raise ValueError('original_launchagent_changed')
+ subprocess.run(['/bin/launchctl','bootstrap',DOMAIN,str(PLIST)],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+ restoration_deadline=time.monotonic()+160
+ while time.monotonic()<restoration_deadline:
+  h=health();managed=subprocess.run(['/bin/launchctl','print',LABEL],capture_output=True).returncode==0
+  gateway=False
+  try:
+   urllib.request.urlopen('http://127.0.0.1:8092/v1/chat/completions',timeout=1)
+  except urllib.error.HTTPError as e:gateway=e.code==401
+  except Exception:pass
+  if managed and h and h.get('model')=='nuknuk-9b-r10'and h.get('adapterSha256')==R10 and gateway:
+   write(root/'restored.json',{'status':'HEALTHY_R10_RESTORED','at':time.time(),'health':h,'launchAgentManaged':True,'gatewayUnauthenticatedDenied':True,'plistUnchanged':True});return
+  time.sleep(1)
+ raise RuntimeError('r10_restoration_not_confirmed')
+
+def watch(root):
+ timing=read(root/'timing.json')
+ while time.time()<timing['watchdogRestoreAt']:
+  if (root/'restored.json').exists():return
+  parent=subprocess.run(['/bin/ps','-p',str(timing['parentPid']),'-o','command='],capture_output=True,text=True).stdout
+  if f'{Path(__file__).name} run'not in parent:break
+  time.sleep(1)
+ try:restore(root)
+ except Exception as e:write(root/'restore-error.json',{'error':type(e).__name__,'message':str(e),'at':time.time()});raise
+
+def run(root):
+ plan=read(root/'plan.json');evaluation=Path(plan['evaluation'])
+ if any(sha(path)!=digest for path,digest in [(PLIST,plan['originalPlistSha256']),(root/'model-config.json',plan['configSha256']),(evaluation/'r11-requests.json',plan['requestsSha256']),(evaluation/'cases.json',plan['casesSha256']),(root/'runtime/nuknuk-http.py',plan['runtimeHttpSha256']),(root/'runtime/nuknuk-resource-guard.py',plan['sourceGuardSha256'])]):raise ValueError('mac_frozen_input_changed')
+ if (root/'timing.json').exists():raise ValueError('mac_test_already_started')
+ h=health()
+ if not h or h.get('adapterSha256')!=R10:raise ValueError('original_r10_not_ready')
+ started=time.time();write(root/'timing.json',{'parentPid':os.getpid(),'pauseStartedAt':started,'watchdogRestoreAt':started+plan['independentRestoreAtSeconds'],'maxOutageSeconds':2400})
+ watcher=subprocess.Popen([str(PYTHON),'-B',__file__,'watch','--root',str(root)],start_new_session=True,stdout=(root/'restoration-watch.log').open('w'),stderr=subprocess.STDOUT)
+ subprocess.Popen(['/usr/bin/caffeinate','-i','-w',str(watcher.pid)],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+ try:
+  subprocess.run(['/bin/launchctl','bootout',LABEL],check=True)
+  for _ in range(90):
+   if not health():break
+   time.sleep(1)
+  else:raise ValueError('original_model_not_released')
+  env={**os.environ,'HF_HUB_OFFLINE':'1','TRANSFORMERS_OFFLINE':'1'}
+  candidate=subprocess.Popen([str(PYTHON),'-B',str(root/'runtime/nuknuk-resource-guard.py'),'--receipt',str(root/'candidate-resources.json'),'--persistent-serving','backyrd.nuknuk-http','--config',str(root/'model-config.json')],cwd=root,env=env,stdout=(root/'candidate-model.log').open('w'),stderr=subprocess.STDOUT,start_new_session=True)
+  (root/'candidate.pid').write_text(str(candidate.pid))
+  for _ in range(120):
+   if candidate.poll()is not None:raise ValueError('candidate_exited_before_ready')
+   h=health()
+   if h and h.get('model')=='nuknuk-9b-r11'and h.get('adapterSha256')==plan['candidateAdapterSha256']:break
+   time.sleep(1)
+  else:raise ValueError('candidate_not_ready')
+  write(root/'candidate-health.json',h)
+  print(json.dumps({'phase':'CANDIDATE_READY','model':h['model']}),flush=True)
+  timeout=started+plan['evaluationBudgetSeconds']-time.time()
+  if timeout<=0:raise TimeoutError('candidate_budget_exhausted')
+  subprocess.run([str(PYTHON),'-B',str(Path(__file__).with_name('nuknuk-temporal-http-evaluate.py')),'--root',str(evaluation),'--kind','r11'],check=True,timeout=timeout)
+ finally:
+  signal.signal(signal.SIGTERM,signal.SIG_IGN);signal.signal(signal.SIGINT,signal.SIG_IGN)
+  restore(root)
+  print(json.dumps({'phase':'R10_RESTORED','pauseSeconds':round(time.time()-started,2)}),flush=True)
+
+if __name__=='__main__':
+ p=argparse.ArgumentParser(description=__doc__);p.add_argument('mode',choices=['prepare','run','watch']);p.add_argument('--root',type=Path,required=True)
+ for name in ['operation','checkpoint','evaluation']:p.add_argument('--'+name,type=Path)
+ a=p.parse_args();root=a.root.resolve()
+ if a.mode=='prepare':prepare(root,a.operation.resolve(),a.checkpoint.resolve(),a.evaluation.resolve())
+ elif a.mode=='watch':watch(root)
+ else:
+  def interrupted(_s,_f):raise KeyboardInterrupt()
+  signal.signal(signal.SIGTERM,interrupted);signal.signal(signal.SIGINT,interrupted);run(root)

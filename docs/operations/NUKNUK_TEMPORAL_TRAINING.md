@@ -13,3 +13,24 @@ The 9B represented-base trainer and owned-Pod controller are imported from the h
 Before allocation, read the actual prepaid balance and current GPU quote. This run reserves USD 2 and has a USD 5 run-debit cap, including a cleanup allowance. The independent local guard, provider-injected own-Pod guard, heartbeat deadline and exact owned-Pod deletion remain mandatory. Never restart an ambiguous allocation or spend on another attempt without accounting for the first.
 
 Before Mac inference, freeze the candidate selection and test inputs, verify adapter/config hashes and respect the single-model resource guard. A temporary live-service pause requires authorization and automatic restoration of the existing R10 service. Record raw model output, resolved calendar output, canonical acceptance, understanding, normal/dialect/negative controls, latency and operational cleanup separately. Passing the calendar oracle is not a model-understanding score.
+
+The matched Mac benchmark freezes 144 new temporal cases and 20 known regression controls before candidate inference. Controls retain the user's semantic review rules: group-wide dietary coverage is sufficient, incidental context is not a new constraint, and a missing date may default to today. Canonical acceptance alone is not semantic success for these controls. Report them separately from the fresh temporal set.
+
+Operational commands (local paths are supplied explicitly):
+
+```sh
+node scripts/decision-diagnostics/nuknuk-temporal-evaluate.mjs freeze PACKAGE PREVIOUS_PAYLOAD EVALUATION
+python3 -B scripts/decision-diagnostics/nuknuk-temporal-http-evaluate.py --root EVALUATION --kind r10
+python3 -B scripts/decision-diagnostics/nuknuk-temporal-mac-test.py prepare --root CANDIDATE --operation OPERATION --checkpoint CHECKPOINT_128 --evaluation EVALUATION
+python3 -B scripts/decision-diagnostics/nuknuk-temporal-mac-test.py run --root CANDIDATE
+node scripts/decision-diagnostics/nuknuk-temporal-evaluate.mjs score EVALUATION RESPONSES r11
+```
+
+Candidate preparation requires a fully secured checkpoint 128, confirmed GPU deletion, the complete R10 baseline and the unchanged original Mac base. Its serving copy changes only model alias and pinned adapter hash, uses the same single-model guard and static cache, and has no public gateway. The approved test pause is bounded to 40 minutes: inference gets at most 35 minutes including startup; an independent process begins restoration by minute 36 or immediately on controller death. Restoration checks the unchanged LaunchAgent, exact R10 health identity and the gateway's authentication rejection before reporting success. A timeout yields an incomplete test report, never a fabricated pass or permanent model activation.
+
+CPU checks for this operational boundary:
+
+```sh
+node --test scripts/decision-diagnostics/nuknuk-temporal-evaluate.test.mjs
+python3 -B -m unittest discover -s scripts/decision-diagnostics -p test_nuknuk_temporal_mac_test.py
+```

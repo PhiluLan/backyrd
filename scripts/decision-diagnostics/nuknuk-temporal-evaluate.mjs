@@ -1,0 +1,70 @@
+import { readFile,writeFile,mkdir } from 'node:fs/promises';
+import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { contentHash } from '../../packages/decision-vnext-core/dist/canonical.js';
+import { buildNuknukR10SearchRequest } from '../../packages/decision-vnext-core/dist/nuknuk-r10-profile.js';
+import { buildNuknukR11SearchRequest, validateNuknukR11Search } from '../../packages/decision-vnext-core/dist/nuknuk-temporal.js';
+import { validateNuknukCompactSearch } from '../../packages/decision-vnext-core/dist/nuknuk-understanding.js';
+import { librarianConcept } from '../../packages/world-knowledge-core/dist/index.js';
+const cityKey=v=>v.normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().replace('zuerich','zurich').replace(/^zuri$/u,'zurich');
+export function evaluateTemporalAnswer(row,record,profile){
+ if(record.status!==200)return {id:row.id,ok:false,stage:'HTTP',error:record.error??String(record.status)};
+ try{
+  const response=record.response,choice=response?.choices?.[0];
+  if(response.model!==profile.model||choice?.finish_reason!=='stop'||typeof choice.message?.content!=='string')throw Error('completion_identity_or_finish_invalid');
+  const raw=JSON.parse(choice.message.content),input={query:row.query,reference:row.reference};
+  const r=profile.kind==='r11'?validateNuknukR11Search(raw,input):{search:validateNuknukCompactSearch(raw,input),resolutions:[]};
+  if(r.search.requestState!=='EXECUTABLE'||!r.search.plan)return {id:row.id,ok:false,stage:'CANONICAL',state:r.search.requestState};
+  const facts=r.search.plan.facts;
+  if(row.control)return {id:row.id,ok:true,stage:'CONTROL_CANONICAL',meaning:r.search.output??r.search.plan,semanticReviewRequired:true};
+  const expected=row.target.meaning.facts,location=expected.find(f=>f.key==='location.destination');
+  const destinations=facts.filter(f=>f.key==='location.destination'&&f.modality==='REQUIRED'&&f.value.kind==='TEXT');
+  const city=destinations.length>0&&destinations.every(f=>cityKey(f.value.text)===cityKey(location.value.text));
+  const goal=expected.find(f=>['food.meal','food.drink'].includes(f.key));
+  const wanted=librarianConcept(goal.value.text),actualGoal=facts.some(f=>[goal.key,'experience.activity'].includes(f.key)&&f.modality==='REQUIRED'&&f.value.kind==='TEXT'&&librarianConcept(f.value.text)===wanted);
+  const dates=facts.filter(f=>f.modality==='REQUIRED'&&f.value.kind==='DATE');
+  const clocks=facts.filter(f=>f.modality==='REQUIRED'&&f.value.kind==='CLOCK');
+  const durations=facts.filter(f=>f.modality==='REQUIRED'&&f.value.kind==='DURATION');
+  let calendar=false,exactDate=false;
+  if(row.expectedTime===null){
+   calendar=dates.length===0&&clocks.length===0&&durations.length>0&&durations.every(f=>f.value.amount===row.durationMinutes&&f.value.operator==='LTE'&&f.value.measurementScope==='AVAILABLE_TOTAL'&&['TRAVEL','RETURN'].every(v=>f.value.includes.includes(v)));
+  }else{
+   const e=row.expectedTime;
+   const exact=(date,operator)=>dates.some(f=>f.value.date===date&&f.value.operator===operator&&f.value.timezone==='Europe/Zurich');
+   const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Zurich',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(row.reference.now));
+   exactDate=e.endDate?exact(e.date,'GTE')&&exact(e.endDate,'LTE'):exact(e.date,'EQ');
+   const effectiveDate=exactDate||!e.endDate&&dates.length===0&&e.date===today;
+   const clock=e.time?clocks.some(f=>['time.clock','time.clock_start'].includes(f.key)&&f.value.time===e.time&&f.value.operator==='EQ'&&f.value.timezone==='Europe/Zurich'):clocks.length===0;
+   const noExtraDates=dates.every(f=>f.value.date===e.date&&f.value.operator===(e.endDate?'GTE':'EQ')||e.endDate&&f.value.date===e.endDate&&f.value.operator==='LTE');
+   const noExtraClocks=clocks.every(f=>e.time&&['time.clock','time.clock_start'].includes(f.key)&&f.value.time===e.time&&f.value.operator==='EQ');
+   calendar=effectiveDate&&clock&&noExtraDates&&noExtraClocks&&durations.length===0;
+  }
+  return {id:row.id,ok:city&&actualGoal&&calendar,stage:'SEMANTIC',city,goal:actualGoal,calendar,exactDate,intentResolved:r.resolutions.length===Number(Boolean(row.intent)),family:row.family,locale:row.locale};
+ }catch(error){return {id:row.id,ok:false,stage:'VALIDATION',error:error.message};}
+}
+export async function freezeEvaluation(packageDir,controlsPath,out){
+ const rows=(await readFile(resolve(packageDir,'test-authored.jsonl'),'utf8')).trim().split('\n').map(JSON.parse);
+ const old=JSON.parse(await readFile(controlsPath,'utf8')).evaluation;
+ const controls=[...old.slice(112,122),...old.slice(132,142)].map(r=>({...r,control:true}));
+ if(rows.length!==144||controls.length!==20)throw Error('r11_evaluation_inventory_changed');
+ await mkdir(out,{recursive:false});
+ const cases=[...rows,...controls];
+ await writeFile(resolve(out,'cases.json'),JSON.stringify(cases)+'\n',{flag:'wx'});
+ for(const kind of ['r10','r11']){
+  const requests=cases.map(row=>{const p=(kind==='r10'?buildNuknukR10SearchRequest:buildNuknukR11SearchRequest)(row);return {id:row.id,body:{model:`nuknuk-9b-${kind}`,stream:false,temperature:0,max_tokens:2048,chat_template_kwargs:{enable_thinking:false},messages:[{role:'system',content:p.instructions},{role:'user',content:p.input}],response_format:{type:'json_schema',json_schema:{name:'nuknuk_compact_search',strict:true,schema:p.outputSchema}}}};});
+  await writeFile(resolve(out,kind+'-requests.json'),JSON.stringify(requests)+'\n',{flag:'wx'});
+ }
+ await writeFile(resolve(out,'freeze.json'),JSON.stringify({source:'POST_R10_SOURCE_BOUND_TEMPORAL_INTENT',casesHash:contentHash(cases),testCases:144,knownControls:20,controlPurpose:'paired canonical/semantic regression checks; not an independent new quality score',modelSelection:'checkpoint128 a priori',maxCandidatePauseSeconds:2400,productionActivation:false},null,2)+'\n',{flag:'wx'});
+ return {cases:cases.length,heldOut:144,controls:20};
+}
+if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href){
+ const [mode,a,b,c]=process.argv.slice(2);
+ if(mode==='freeze')console.log(JSON.stringify(await freezeEvaluation(resolve(a),resolve(b),resolve(c))));
+ else if(mode==='score'){
+  const rows=JSON.parse(await readFile(resolve(a,'cases.json'),'utf8')),records=(await readFile(b,'utf8')).trim().split('\n').map(JSON.parse),map=new Map(records.map(r=>[r.id,r]));
+  const kind=c;if(!['r10','r11'].includes(kind))throw Error('evaluation_profile_required');
+  const ids=new Set(rows.map(r=>r.id));if(records.length!==map.size||records.some(r=>!ids.has(r.id)))throw Error('duplicate_or_unknown_response');
+  const scores=rows.filter(r=>map.has(r.id)).map(r=>evaluateTemporalAnswer(r,map.get(r.id),{kind,model:`nuknuk-9b-${kind}`}));
+  console.log(JSON.stringify({kind,completed:scores.length,expected:rows.length,timeCorrect:scores.filter(s=>s.stage==='SEMANTIC'&&s.ok).length,timeTotal:rows.filter(r=>!r.control&&map.has(r.id)).length,controlsCanonicalAccepted:scores.filter(s=>s.stage==='CONTROL_CANONICAL'&&s.ok).length,scores},null,2));
+ }else throw Error('Usage: freeze package controls-payload out | score evaluation-dir records.jsonl r10|r11');
+}

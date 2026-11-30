@@ -1,0 +1,52 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { temporalCases } from './nuknuk-temporal-cases.mjs';
+import { evaluateTemporalAnswer } from './nuknuk-temporal-evaluate.mjs';
+
+const rows = temporalCases().filter(row => row.split === 'TEST');
+const profile = { kind: 'r11', model: 'nuknuk-9b-r11' };
+function record(target) {
+  return { status: 200, response: { model: profile.model, choices: [{ finish_reason: 'stop', message: { content: JSON.stringify(target) } }] } };
+}
+
+test('the frozen semantic rubric accepts the independently checked authored inventory', () => {
+  assert.equal(rows.length, 144);
+  for (const row of rows) assert.equal(evaluateTemporalAnswer(row, record(row.target), profile).ok, true, row.id);
+});
+
+test('a correct calendar does not excuse the wrong city or activity', () => {
+  const row = rows.find(row => row.family === 'now');
+  for (const [key, text] of [['location.destination', 'Bern'], ['food.drink', 'coffee']]) {
+    const target = structuredClone(row.target);
+    target.meaning.facts.find(fact => fact.key === key).value.text = text;
+    assert.equal(evaluateTemporalAnswer(row, record(target), profile).ok, false);
+  }
+});
+
+test('a source quote without the typed visit-time intent cannot stand in for now', () => {
+  const row = rows.find(row => row.family === 'now');
+  const target = structuredClone(row.target);
+  target.timeIntents = [];
+  assert.equal(evaluateTemporalAnswer(row, record(target), profile).ok, false);
+});
+
+test('wrong elapsed minutes and a missing return journey fail the focused rubric', () => {
+  const row = rows.find(row => row.family === 'plus-90');
+  const wrong = structuredClone(row.target);
+  wrong.timeIntents[0].intent.minutes = 120;
+  assert.equal(evaluateTemporalAnswer(row, record(wrong), profile).ok, false);
+  const duration = rows.find(row => row.family === 'duration-not-delay');
+  const incomplete = structuredClone(duration.target);
+  incomplete.meaning.facts.find(fact => fact.key === 'time.duration').value.includes = ['TRAVEL'];
+  assert.equal(evaluateTemporalAnswer(duration, record(incomplete), profile).ok, false);
+});
+
+test('truncated and different-model completions are never accepted', () => {
+  const row = rows[0];
+  const truncated = record(row.target);
+  truncated.response.choices[0].finish_reason = 'length';
+  assert.equal(evaluateTemporalAnswer(row, truncated, profile).ok, false);
+  const different = record(row.target);
+  different.response.model = 'nuknuk-9b-r10';
+  assert.equal(evaluateTemporalAnswer(row, different, profile).ok, false);
+});
