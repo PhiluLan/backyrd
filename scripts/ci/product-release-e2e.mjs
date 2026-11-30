@@ -778,6 +778,12 @@ try {
   await page.getByText('Suchort: Zug', { exact: true }).waitFor();
   await page.getByText('1. Synthetisches Restaurant · Zug', { exact: true }).waitFor();
   if (process.env.BACKYRD_PRODUCT_SCREENSHOT_DIR) await page.screenshot({ path: `${process.env.BACKYRD_PRODUCT_SCREENSHOT_DIR}/beta-feedback-understanding-390.png` });
+  const feedbackShortcut = page.getByRole('button', { name: 'Feedback geben', exact: true });
+  assert.equal(await feedbackShortcut.isVisible(), true, 'feedback has a visible entry point');
+  assert.equal(await page.getByRole('textbox', { name: 'Dein detailliertes Feedback', exact: true }).count(), 0, 'no sentiment is preselected');
+  await feedbackShortcut.click();
+  await page.getByRole('button', { name: 'Falsch verstanden', exact: true }).click();
+  assert.equal(await page.getByRole('button', { name: 'Feedback senden', exact: true }).isDisabled(), true, 'a negative rating needs an explanation');
   const betaMessage = page.getByRole('textbox', { name: 'Dein detailliertes Feedback', exact: true });
   const betaCorrection = page.getByRole('textbox', { name: 'Deine Korrektur', exact: true });
   await betaMessage.fill('Der Ort ist Zug, keine Fahrt nach Zürich.');
