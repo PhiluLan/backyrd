@@ -2,6 +2,23 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createNuknukGateway } from './nuknuk-http-gateway.mjs';
 
+test('a complete request stays connected while inference takes more than five seconds', async () => {
+  const key = 'synthetic-test-key-for-local-fixtures';
+  const gateway = createNuknukGateway({ apiKey: key, fetchImpl: async () => {
+    await new Promise(resolve => setTimeout(resolve, 5200));
+    return Response.json({ model: 'nuknuk-9b-r10', choices: [] });
+  } });
+  await new Promise(resolve => gateway.listen(0, '127.0.0.1', resolve));
+  try {
+    const response = await fetch(`http://127.0.0.1:${gateway.address().port}/v1/chat/completions`, {
+      method: 'POST', headers: { authorization: `Bearer ${key}` },
+      body: JSON.stringify({ model: 'nuknuk-9b-r10', stream: false }),
+    });
+    assert.equal(response.status, 200);
+    assert.equal((await response.json()).model, 'nuknuk-9b-r10');
+  } finally { await new Promise(resolve => gateway.close(resolve)); }
+});
+
 test('public gateway authenticates before inference, binds model and rejects oversized bodies', async () => {
   const key = 'synthetic-test-key-for-local-fixtures'; let calls = 0;
   const gateway = createNuknukGateway({ apiKey: key, fetchImpl: async url => {

@@ -19,6 +19,8 @@ export function createNuknukGateway({ apiKey, fetchImpl = fetch }) {
         if (length > 65536) return response.writeHead(413).end();
         chunks.push(chunk);
       }
+      // The five-second limit protects body upload, not model generation.
+      request.setTimeout(0);
       const input = JSON.parse(Buffer.concat(chunks).toString());
       if (input.model !== 'nuknuk-9b-r10' || input.stream !== false) return response.writeHead(400).end();
       const upstream = await fetchImpl('http://127.0.0.1:8088/v1/chat/completions', {
