@@ -44,11 +44,13 @@
     "supabase/production/auth-config.json"
   ],
   "decisionSemanticPrefixes": [
+    "scripts/decision-diagnostics/nuknuk-http",
     "packages/decision-vnext-core/src/",
     "packages/world-knowledge-core/src/port.ts",
     "supabase/functions/decision-v13/"
   ],
   "decisionEvaluationPrefixes": [
+    "scripts/decision-diagnostics/test_nuknuk_http",
     "packages/decision-vnext-core/test/",
     "packages/decision-vnext-core/type-tests/",
     "scripts/ci/run-product-decision-ci.mjs",
@@ -76,6 +78,7 @@
     "scripts/ci/product-release-"
   ],
   "productReleasePrefixes": [
+    "scripts/decision-diagnostics/nuknuk-http",
     ".easignore",
     ".github/workflows/deep-recertification.yml",
     "mobile/app/auth/",

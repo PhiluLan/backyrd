@@ -13,12 +13,12 @@ const policy = {
   databasePrefixes: ["supabase/migrations/", "supabase/canonical/", "supabase/tests/"],
   authorizationPrefixes: ["mobile/app/auth/", "mobile/app/gate.tsx", "mobile/app/onboarding/index.tsx", "mobile/hooks/useAuth.tsx", "mobile/lib/authDeepLink.ts", "mobile/lib/googleSignIn.ts", "mobile/lib/signOut.ts", "mobile/lib/supabase.ts", "supabase/canonical/auth_hooks.sql", "supabase/canonical/storage.sql"],
   privilegedServerPrefixes: ["supabase/functions/", "supabase/config.toml", "supabase/production/auth-config.json"],
-  decisionSemanticPrefixes: ["packages/decision-vnext-core/src/", "packages/world-knowledge-core/src/port.ts", "supabase/functions/decision-v13/"],
-  decisionEvaluationPrefixes: ["packages/decision-vnext-core/test/", "packages/decision-vnext-core/sandbox/", "decision-lab/"],
+  decisionSemanticPrefixes: ["scripts/decision-diagnostics/nuknuk-http", "packages/decision-vnext-core/src/", "packages/world-knowledge-core/src/port.ts", "supabase/functions/decision-v13/"],
+  decisionEvaluationPrefixes: ["scripts/decision-diagnostics/test_nuknuk_http", "packages/decision-vnext-core/test/", "packages/decision-vnext-core/sandbox/", "decision-lab/"],
   decisionConsumerPrefixes: ["packages/shared/", "packages/user-intelligence-vnext-core/", "packages/world-knowledge-core/"],
   decisionPipelineControlPrefixes: [".github/workflows/", "package.json", "package-lock.json", "scripts/ci/classify-change.mjs", "scripts/ci/decision-", "scripts/ci/verify-decision-shards.mjs"],
   integrationControlPrefixes: ["delivery/integration/", "docs/operations/integration/", "scripts/ci/integration-", "scripts/ci/week2-dark-wiring", "scripts/ci/founder-live-control-plane", "scripts/ci/founder-activation-control-plane", "scripts/ci/source-aware-idempotency-migration-scope", "scripts/world-knowledge/build-week1-production-release-foundation"],
-  productReleasePrefixes: ["mobile/app/auth/", "mobile/app/gate.tsx", "mobile/app/onboarding/index.tsx", "mobile/hooks/useAuth.tsx", "mobile/lib/authDeepLink.ts", "mobile/lib/googleSignIn.ts", "mobile/lib/signOut.ts", "mobile/app/(tabs)/decision.tsx", "mobile/app/(tabs)/wohin.tsx", "mobile/lib/supabase.ts", "mobile/lib/decision/", "packages/decision-vnext-core/src/product-", "supabase/functions/decision-", "scripts/deployment/"],
+  productReleasePrefixes: ["scripts/decision-diagnostics/nuknuk-http", "mobile/app/auth/", "mobile/app/gate.tsx", "mobile/app/onboarding/index.tsx", "mobile/hooks/useAuth.tsx", "mobile/lib/authDeepLink.ts", "mobile/lib/googleSignIn.ts", "mobile/lib/signOut.ts", "mobile/app/(tabs)/decision.tsx", "mobile/app/(tabs)/wohin.tsx", "mobile/lib/supabase.ts", "mobile/lib/decision/", "packages/decision-vnext-core/src/product-", "supabase/functions/decision-", "scripts/deployment/"],
   knownRepositoryPrefixes: [".github/", ".gitleaks.toml", "README.md", "admin-dashboard/", "decision-lab/", "docs/", "mobile/", "package.json", "package-lock.json", "packages/", "scripts/", "supabase/", "web/"],
   deliveryControlPrefixes: [".github/workflows/", ".gitleaks.toml", "delivery/", "scripts/ci/", "scripts/deployment/", "docs/operations/"],
   releaseEvidencePrefixes: ["docs/operations/releases/"],
@@ -42,6 +42,20 @@ const plan = ({ files }) => {
   const context = { baseSha: base, headSha: head };
   return classifyChange({ root, context, policy });
 };
+
+for (const path of ['scripts/decision-diagnostics/nuknuk-http.py', 'scripts/decision-diagnostics/nuknuk-http-gateway.mjs']) {
+  test(`active Mac runtime selects Product and Decision checks: ${path}`, () => {
+    const result = plan({ files: { [path]: 'runtime transport change' } });
+    assert.equal(result.flags.decisionSemantics, true);
+    assert.equal(result.flags.productRelease, true);
+    assert.ok(result.requiredGates.includes('decision'));
+    assert.ok(result.requiredGates.includes('release-certification'));
+  });
+}
+test('offline model diagnostics do not acquire active Product release authority', () => {
+  const result = plan({ files: { 'scripts/decision-diagnostics/nuknuk-fit-score.py': 'offline diagnostic' } });
+  assert.equal(result.flags.productRelease, false);
+});
 
 test("Founder-approved Beta feedback retention is bound to exact bytes, path and scope", () => {
   const path = "supabase/migrations/20261130092504_nuknuk_beta_feedback.sql";
