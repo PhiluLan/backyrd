@@ -253,3 +253,11 @@ synthetic receipts stay in the ignored local release directory.
 The feedback backend, Admin review flow, iOS production updates for runtimes 1.1.0 and 1.1.1, and R10 9B serving are live. The existing NukNuk cohort is preserved; new searches use R10 and dialogue changes retain canonical Luna. Feedback is consent-based and enters human-reviewed batch training, never automatic online weight updates.
 
 The [release receipt](releases/NUKNUK_BETA_FEEDBACK_2026_11_30.json) binds the deployed migrations, function versions, certified iOS publications and model hashes. Publication was verified with EAS; physical-device installation and the additional public manifest download were not verified (HTTP 403). Existing local operational receipts contain the private endpoint-independent rollback material; no credentials or user data are included here.
+
+## Readable review flow
+
+Mobile compares the original query with a deterministic display of the captured full meaning, not the legacy display context (whose null intents and default booleans are not user facts). Required, preferred, excluded and unnecessary needs retain their roles, subjects, alternatives, weather conditions, bindings and numeric bounds. Only recorded values are shown; absent full meaning is explicitly unavailable. The query is never parsed again for this screen. The Admin retains the original structured snapshot.
+
+The default view shows four understanding entries, compact candidate names and availability, and a persistent feedback shortcut. Remaining entries and candidate reasons are expandable. No sentiment is preselected; detail fields appear after a choice. Training consent and per-case permission remain separate and default off.
+
+Validation: Mobile typecheck, focused lint, contracts and presentation regression tests. The actual screen was additionally rendered with React Native Web at 390×844 using an isolated synthetic snapshot and mocked network boundaries: captured meaning visible, feedback shortcut visible, positive feedback submitted with training permission false, and no render errors. This checks the shared screen layout and interaction; it is not a physical iPhone installation test.

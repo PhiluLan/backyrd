@@ -7,8 +7,9 @@ import { StateView } from '@/components/foundation/StateView';
 import { ProductText as Text, ProductTextInput as TextInput } from '@/components/foundation/AppText';
 import { supabase } from '@/lib/supabase';
 import { setMyConsent } from '@/lib/consent';
+import { decisionFeedbackUnderstanding } from '@/lib/decision-feedback-presentation';
 import { backyrdTheme as theme } from '@/theme/backyrd';
-import { decisionFeedbackKinds, feedbackCandidateNames, feedbackCandidateDescriptions, feedbackDisplayLines, feedbackInterpretationLines, parseDecisionFeedbackPage,
+import { decisionFeedbackKinds, feedbackCandidateNames, feedbackCandidateDescriptions, parseDecisionFeedbackPage,
   type DecisionFeedbackHistory, type DecisionFeedbackKind } from '../../../packages/shared/src/decision-feedback';
 
 const sentiments = { helpful: 'Richtig verstanden', almost: 'Teilweise verstanden', not_helpful: 'Falsch verstanden' } as const;
@@ -21,13 +22,17 @@ export default function DecisionFeedbackScreen() {
   const [rows, setRows] = useState<DecisionFeedbackHistory[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
   const [showDetails, setShowDetails] = useState(false);
+  const [showReasons, setShowReasons] = useState(false);
+  const scroll = useRef<ScrollView>(null);
+  const feedbackTop = useRef(0);
   const [loading, setLoading] = useState(true), [error, setError] = useState(''), [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false), [consent, setConsent] = useState(false), [allowTraining, setAllowTraining] = useState(false);
   const [historyEnabled, setHistoryEnabled] = useState(false);
-  const [sentiment, setSentiment] = useState<Sentiment>('almost'), [kind, setKind] = useState<DecisionFeedbackKind>('understanding');
+  const [sentiment, setSentiment] = useState<Sentiment | null>(null), [kind, setKind] = useState<DecisionFeedbackKind>('understanding');
   const [message, setMessage] = useState(''), [correction, setCorrection] = useState('');
   const inFlight = useRef(false), generation = useRef(0);
   const current = rows.find(r => r.decisionId === selected);
+  const understanding = current ? decisionFeedbackUnderstanding(current.snapshot) : null;
   const load = useCallback(async (more = false) => {
     const run = ++generation.current;
     setLoading(true); setError('');
@@ -65,11 +70,11 @@ export default function DecisionFeedbackScreen() {
     } finally { inFlight.current = false; setBusy(false); }
   }
   function open(row: DecisionFeedbackHistory) {
-    setShowDetails(false); setSelected(row.decisionId); setMessage(''); setCorrection(''); setSentiment('almost');
+    scroll.current?.scrollTo({ y: 0, animated: false }); setShowDetails(false); setShowReasons(false); setSelected(row.decisionId); setMessage(''); setCorrection(''); setSentiment(null);
     setKind('understanding'); setAllowTraining(false); setError(''); setNotice('');
   }
   async function submit() {
-    if (!current) return;
+    if (!current || !sentiment) return;
     const { data, error: rpcError } = await supabase.rpc('submit_product_decision_correction_v1', {
       p_decision_id: current.decisionId, p_sentiment: sentiment, p_kind: kind,
       p_message: message.trim(), p_correction: correction.trim(),
@@ -86,13 +91,13 @@ export default function DecisionFeedbackScreen() {
       <Text style={active ? styles.activeText : styles.text}>{label}</Text>
     </Pressable>
   );
-  return <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
+  return <SafeAreaView style={styles.screen} edges={['top', 'left', 'right', 'bottom']}>
     <Stack.Screen options={{ headerShown: false }} />
     <ScreenHeader title={current ? 'Deine Suche prüfen' : 'NukNuk Feedback'} eyebrow="Beta · Dein Beitrag"
-      subtitle="Sieh nach, was verstanden wurde, und hilf uns, Fehler gezielt zu verbessern."
+      subtitle={current ? "Vergleiche deine Anfrage mit dem, was erkannt wurde. Stimmt das für dich?" : "Wähle eine Suche und sag uns, was gepasst hat."}
       backLabel={selected ? 'Zurück zum Feedback-Verlauf' : 'Zurück zum Profil'}
       onBack={() => selected ? setSelected(null) : router.canGoBack() ? router.back() : router.replace('/profile')} />
-    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
+    <ScrollView ref={scroll} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
       {!!error && <StateView kind="error" title="Das hat nicht geklappt" message={error} actionLabel="Verlauf neu laden" onAction={() => void load()} />}
       {!!notice && <Text accessibilityRole="alert" style={styles.notice}>{notice}</Text>}
       {loading && <StateView kind="loading" title="Deine Suchen werden geladen" />}
@@ -116,39 +121,38 @@ export default function DecisionFeedbackScreen() {
       </>}
       {current && <>
         <View style={styles.card}><Text style={styles.heading}>Deine Anfrage</Text><Text style={styles.text}>{String(current.snapshot.query)}</Text><Text style={styles.muted}>{date(current.createdAt)}</Text></View>
-        <View style={styles.card}><Text style={styles.heading}>Das wurde verstanden</Text>
-          {feedbackInterpretationLines(current.snapshot.interpretation).map((line, i) => <Text key={i} style={styles.text}>{line}</Text>)}
-          {button(showDetails ? 'Einzelangaben schliessen' : 'Einzelangaben und Zeitbezug ansehen', () => setShowDetails(v => !v))}
-          {showDetails && <>
-          <Text style={styles.heading}>Erkannte Einzelangaben und Bezüge</Text>
-          {feedbackDisplayLines(current.snapshot.meaning).map((line, i) => <Text key={i} style={styles.muted}>{line}</Text>)}
-          <Text style={styles.heading}>Zeitbezug der Anfrage</Text>
-          {feedbackDisplayLines(current.snapshot.reference).map((line, i) => <Text key={i} style={styles.muted}>{line}</Text>)}
-          </>}
+        <View style={styles.card}><Text style={styles.heading}>So wurde deine Anfrage verstanden</Text>
+          <Text style={styles.muted}>Das sind die gespeicherten Angaben zu deiner Suche. Vergleiche sie mit deinem Wunsch oben.</Text>
+          {(showDetails ? understanding?.lines : understanding?.lines.slice(0, 4))?.map((line, i) => <Text key={i} style={styles.text}>{line}</Text>)}
+          {(understanding?.lines.length ?? 0) > 4 && button(showDetails ? 'Weniger anzeigen' : `Alle ${understanding?.lines.length} Angaben ansehen`, () => setShowDetails(v => !v))}
         </View>
-        <View style={styles.card}><Text style={styles.heading}>Diese Vorschläge wurden ausgeliefert</Text>
+        <View style={styles.card}><Text style={styles.heading}>Diese Orte wurden dir vorgeschlagen</Text>
           {typeof current.snapshot.clarification === 'string' && <Text style={styles.text}>Rückfrage: {current.snapshot.clarification}</Text>}
-          {feedbackCandidateDescriptions(current.snapshot.candidates).map((candidate, i) => <View key={i} style={{ gap: 8 }}>
+          {feedbackCandidateDescriptions(current.snapshot.candidates).map((candidate, i) => <View key={i} style={{ gap: 4 }}>
             <Text style={styles.text}>{i + 1}. {candidate.name}</Text>
             {candidate.status.map((line, j) => <Text key={j} style={styles.muted}>{line}</Text>)}
-            {candidate.reasons.map((line, j) => <Text key={j} style={styles.muted}>{line}</Text>)}
+            {showReasons && [...new Set(candidate.reasons)].map((line, j) => <Text key={j} style={styles.muted}>{line}</Text>)}
           </View>)}
           {!feedbackCandidateNames(current.snapshot.candidates).length && <Text style={styles.muted}>Keine Vorschläge ausgeliefert.</Text>}
+          {!!feedbackCandidateNames(current.snapshot.candidates).length && button(showReasons ? 'Begründungen schliessen' : 'Begründungen ansehen', () => setShowReasons(v => !v))}
         </View>
-        <View style={styles.card}><Text style={styles.heading}>Hat NukNuk dich verstanden?</Text>
-          {Object.entries(sentiments).map(([key, label]) => button(label, () => setSentiment(key as Sentiment), sentiment === key, busy))}
-          <Text style={styles.heading}>Worum geht es?</Text>
-          {Object.entries(decisionFeedbackKinds).map(([key, label]) => button(label, () => setKind(key as DecisionFeedbackKind), kind === key, busy))}
-          <Text style={styles.text}>Was hat nicht gepasst?</Text>
+        <View onLayout={event => { feedbackTop.current = event.nativeEvent.layout.y; }} style={styles.card}><Text style={styles.heading}>Stimmt das mit deinem Wunsch überein?</Text>
+          {Object.entries(sentiments).map(([key, label]) => button(label, () => { setSentiment(key as Sentiment); if (key === 'helpful') setCorrection(''); }, sentiment === key, busy))}
+          {!sentiment && <Text style={styles.muted}>Wähle zuerst eine Antwort. Wenn etwas fehlt oder falsch ist, kannst du es danach beschreiben.</Text>}
+          {!!sentiment && <>
+          {sentiment !== 'helpful' && <><Text style={styles.heading}>Worum geht es?</Text>
+          {Object.entries(decisionFeedbackKinds).map(([key, label]) => button(label, () => setKind(key as DecisionFeedbackKind), kind === key, busy))}</>}
+          <Text style={styles.text}>{sentiment === 'helpful' ? 'Möchtest du etwas ergänzen? (freiwillig)' : 'Was fehlt oder ist falsch?'}</Text>
           <TextInput accessibilityLabel="Dein detailliertes Feedback" editable={!busy} multiline maxLength={1000} value={message} onChangeText={setMessage} style={styles.input} placeholder="Beschreibe kurz, was richtig oder falsch war." placeholderTextColor={theme.color.textMuted} />
-          <Text style={styles.text}>Was hast du gemeint?</Text>
-          <TextInput accessibilityLabel="Deine Korrektur" editable={!busy} multiline maxLength={2000} value={correction} onChangeText={setCorrection} style={styles.input} placeholder="Zum Beispiel: Zug ist der Suchort, keine Zugfahrt." placeholderTextColor={theme.color.textMuted} />
+          {sentiment !== 'helpful' && <><Text style={styles.text}>Was hast du gemeint?</Text>
+          <TextInput accessibilityLabel="Deine Korrektur" editable={!busy} multiline maxLength={2000} value={correction} onChangeText={setCorrection} style={styles.input} placeholder="Zum Beispiel: Zug ist der Suchort, keine Zugfahrt." placeholderTextColor={theme.color.textMuted} /></>}
           <Text style={styles.muted}>Bitte keine Namen, Kontaktdaten oder privaten Adressen eintragen. Dein Feedback funktioniert auch ohne Trainingsfreigabe.</Text>
           <Text style={styles.heading}>Freiwillig zum Training beitragen</Text>
           <Text style={styles.muted}>Freigegebene Anfragen und Korrekturen werden erst nach menschlicher Prüfung und Entfernung persönlicher Angaben für ein späteres Training verwendet. Widerruf sperrt künftige Trainings; bereits trainierte Modelle werden dadurch nicht automatisch zurückgesetzt.</Text>
           <View style={styles.switchRow}><Text style={styles.text}>Modellverbesserung erlauben</Text><Switch accessibilityLabel="Einwilligung zur Modellverbesserung" disabled={busy} value={consent} onValueChange={value => void mutate(async () => { await setMyConsent('model_improvement', value); setConsent(value); setAllowTraining(false); await load(); })} /></View>
           {consent && kind !== 'changed_intent' && kind !== 'unclear' && <View style={styles.switchRow}><Text style={styles.text}>Diese Rückmeldung freigeben</Text><Switch accessibilityLabel="Diese Rückmeldung zum Training freigeben" disabled={busy} value={allowTraining} onValueChange={setAllowTraining} /></View>}
-          {button(busy ? 'Wird gespeichert …' : 'Feedback senden', () => void mutate(submit), true, busy || loading || (!message.trim() && !correction.trim() && sentiment !== 'helpful'))}
+          {button(busy ? 'Wird gespeichert …' : 'Feedback senden', () => void mutate(submit), true, busy || loading || !sentiment || (!message.trim() && !correction.trim() && sentiment !== 'helpful'))}
+          </>}
         </View>
         {current.feedback.map(f => <View style={styles.card} key={f.id}>
           <Text style={styles.heading}>{statusCopy[f.status]} · {date(f.createdAt)}</Text>
@@ -162,12 +166,16 @@ export default function DecisionFeedbackScreen() {
         </View>)}
       </>}
     </ScrollView>
+    {current && <View style={styles.footer}>
+      {button('Feedback geben', () => scroll.current?.scrollTo({ y: feedbackTop.current, animated: true }), true)}
+    </View>}
   </SafeAreaView>;
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: theme.color.background },
   content: { padding: 20, paddingBottom: 100, gap: 16 },
+  footer: { paddingHorizontal: 20, paddingVertical: 10, borderTopWidth: 1, borderTopColor: theme.color.border },
   card: { padding: 20, gap: 12, borderRadius: 24, backgroundColor: theme.color.surface, borderWidth: 1, borderColor: theme.color.border },
   heading: { color: theme.color.textPrimary, fontSize: 19, fontWeight: '700' },
   text: { color: theme.color.textPrimary, fontSize: 15, lineHeight: 22, flexShrink: 1 },
