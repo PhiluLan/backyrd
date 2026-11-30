@@ -395,15 +395,22 @@ try {
   const cards = page.getByTestId("wohin-result-card");
   const dock = page.getByTestId("wohin-composer-dock");
   await dock.waitFor();
-  for (const [mode, expected] of [["light", "rgb(245, 247, 250)"], ["dark", "rgb(29, 34, 43)"]]) {
-    await page.emulateMedia({ colorScheme: mode });
-    await dock.evaluate(async (node, background) => {
-      for (let tick = 0; tick < 30; tick++) {
-        if (getComputedStyle(node).backgroundColor === background) return;
-        await new Promise(resolve => setTimeout(resolve, 30));
-      }
-      throw new Error("Wohin did not adopt the system appearance");
-    }, expected);
+  const appearanceSession = await context.newCDPSession(page);
+  await appearanceSession.send("Emulation.setCPUThrottlingRate", { rate: 4 });
+  try {
+    for (const [mode, expected] of [["light", "rgb(245, 247, 250)"], ["dark", "rgb(29, 34, 43)"]]) {
+      await page.emulateMedia({ colorScheme: mode });
+      await dock.evaluate(async (node, background) => {
+        for (let tick = 0; tick < 30; tick++) {
+          if (getComputedStyle(node).backgroundColor === background) return;
+          await new Promise(resolve => setTimeout(resolve, 30));
+        }
+        throw new Error("Wohin did not adopt the system appearance");
+      }, expected);
+    }
+  } finally {
+    await appearanceSession.send("Emulation.setCPUThrottlingRate", { rate: 1 });
+    await appearanceSession.detach();
   }
   assert.deepEqual(await cards.getByRole("heading").allTextContents(), spots.map(spot => spot.name()), "the list keeps the server order");
   for (let attempt=0; attempt<40 && !state.interactions.some(row=>row.eventType === "candidate_impression"); attempt++) await page.waitForTimeout(100);

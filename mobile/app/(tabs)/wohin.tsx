@@ -1,10 +1,11 @@
+import { useColorScheme } from "@/hooks/use-color-scheme";
 import { DecisionProductClarification, DecisionProductDialogueRoute } from "@backyrd/product-decision-contract";
 import { useAuth } from "@/hooks/useAuth";
 import { clearRecentDecisionSearches, hasUnsavedRecentDecisionSearches, readRecentDecisionSearches, retryRecentDecisionSearches, recordRecentDecisionRequest, rememberRecentDecisionSearch, removeRecentDecisionSearch, type RecentDecisionHistoryEntry } from "@/lib/decision/recentDecisionSearch";
 import { WohinHistorySheet, WohinRecentRequests } from "@/components/WohinHistory";
 import { clearJourneySelection, rememberJourneySelection, canCarryPlaceRecommendation } from "@/lib/discovery-journey";
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { type LayoutChangeEvent, ActivityIndicator, FlatList, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, useColorScheme, useWindowDimensions, View } from "react-native";
+import { type LayoutChangeEvent, ActivityIndicator, FlatList, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useIsFocused } from "@react-navigation/native";
 import type { NuknukMotionState } from "@/lib/nuknuk-motion";

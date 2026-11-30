@@ -1,4 +1,5 @@
-import { DynamicColorIOS, Platform, PlatformColor, useColorScheme } from "react-native";
+import { useColorScheme } from "../hooks/use-color-scheme";
+import { DynamicColorIOS, Platform, PlatformColor } from "react-native";
 import { runtimeVersion } from "expo-updates";
 import appearanceColors from "./appearance-colors.json";
 
