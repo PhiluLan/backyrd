@@ -182,11 +182,11 @@ const valueLabel = (field: AuthoringField, value: unknown): string => {
 };
 
 const sectionCopy: Record<string, {title:string;description:string;icon:string}> = {
-    basics:{title:"Grunddaten & Kontakt",description:"Name, Adresse, Website und öffentliche Kontaktangaben.",icon:"01"},
+    basics:{title:"Spotprofil",description:"Die wichtigsten Angaben zu diesem Ort.",icon:"01"},
     classification:{title:"Spottyp & Kategorie",description:"Restaurant, Hotel, Zoo oder mehrere passende Ortstypen auswählen.",icon:"02"},
-    discovery:{title:"Angebote",description:"Leistungen wie Essen, Übernachten oder Aktivitäten – mit eigenen Preisen und Zeiten.",icon:"03"},
+    discovery:{title:"Angebote",description:"Was können Gäste hier erleben oder nutzen?",icon:"03"},
     areas:{title:"Räume & Bereiche",description:"Innenräume und Aussenflächen beschreiben und den Angeboten zuordnen.",icon:"04"},
-    shared:{title:"Gemeinsame Angaben",description:"Öffnungs- und Küchenzeiten, allgemeine Preise, Ausstattung und Regeln einmal für den gesamten Spot pflegen.",icon:"05"},
+    shared:{title:"Besuch & Ausstattung",description:"Alles, was für den gesamten Spot gilt.",icon:"05"},
     hours:{title:"Öffnungszeiten",description:"Reguläre Öffnung, Feiertage und abweichende Küchenzeiten.",icon:"06"},
     offering:{title:"Küche & Service",description:"Küchenrichtungen, Spezialitäten, Bedienung und Take-away.",icon:"07"},
     context:{title:"Atmosphäre & Besuch",description:"Stimmung des Spots, Besuchsanlässe und typische Tageszeiten.",icon:"08"},
@@ -204,10 +204,11 @@ export function WorldProductCorrection({ client, prepareDiscovery, search, addre
   const [spotId, setSpotId] = useState("");
   const [detail, setDetail] = useState<Detail | null>(null);
   const [step, setStep] = useState(0);
-  const [overview,setOverview] = useState(true);
+  const [sharedTab,setSharedTab] = useState("hours");
+  const [sourceHelpOpen,setSourceHelpOpen]=useState(false);
   const [fieldTarget,setFieldTarget] = useState<{key:string}|null>(null);
   useEffect(() => {
-    if (!fieldTarget || overview) return;
+    if (!fieldTarget) return;
     const element = document.getElementById(`wk-editor-${fieldTarget.key}`);
     if (!element) return;
     for (let parent = element.parentElement; parent; parent = parent.parentElement) {
@@ -215,7 +216,7 @@ export function WorldProductCorrection({ client, prepareDiscovery, search, addre
     }
     element.focus({preventScroll:true});
     element.scrollIntoView({block:"start"});
-  }, [fieldTarget,overview,step]);
+  }, [fieldTarget,step]);
   const [fieldDrafts,setFieldDrafts] = useState<Record<string,boolean>>({});
   const scopedDraftDirty = Object.values(fieldDrafts).some(Boolean);
   const markFieldDraft = useCallback((key:string,dirty:boolean)=>{
@@ -361,7 +362,7 @@ export function WorldProductCorrection({ client, prepareDiscovery, search, addre
       setDetail(loaded);
       setSpotId(id);
       setStep(0);
-      setOverview(true);
+      setSharedTab("hours");
       setAddressSelection(null);
     } catch (error) {
       if (sequence !== loadSequence.current) return;
@@ -498,7 +499,7 @@ export function WorldProductCorrection({ client, prepareDiscovery, search, addre
     if (id === "shared") return careSteps.find(item=>item.id===id)!.attributeKeys.flatMap(key=>AUTHORING_FIELDS.filter(field=>field.attributeKey===key));
     return getAuthoringFieldsForContext(id === "areas" ? "discovery" : id, typeof primaryCategory === "string" ? primaryCategory : undefined, guidance).filter(field => id !== "areas" || field.attributeKey === "experience.profile");
   };
-  const visibleSteps = careSteps.filter(item=>item.id==="review"||!detail||fieldsForStep(item.id).some(field=>detail.actor.allowedAttributeKeys.includes(field.attributeKey))).sort((a,b)=>Number(sectionCopy[a.id]?.icon)-Number(sectionCopy[b.id]?.icon));
+  const visibleSteps = careSteps.filter(item=>item.id==="review"||!detail||fieldsForStep(item.id).some(field=>detail.actor.allowedAttributeKeys.includes(field.attributeKey))).sort((a,b)=>["discovery","areas","shared","basics","classification","review"].indexOf(a.id)-["discovery","areas","shared","basics","classification","review"].indexOf(b.id));
   const current = visibleSteps[Math.min(step,visibleSteps.length-1)]!;
   const experienceWorkspace:ExperienceWorkspace = current.id === "areas" ? "AREAS" : current.id === "shared" ? "SPOT" : "OFFERS";
   const proLocked = surface === "OWNER" && detail?.actor.role === "VERIFIED_OWNER" && detail.actor.entitlement === "OWNER_BASIC" && (current.id === "objective" || current.id === "amenities");
@@ -512,7 +513,6 @@ export function WorldProductCorrection({ client, prepareDiscovery, search, addre
   const goToStep = (index: number, savedField?:string) => {
     if(Object.entries(fieldDrafts).some(([key,dirty])=>dirty&&key!==savedField)){setMessage("Du hast noch ungespeicherte Änderungen. Speichere die bearbeitete Angabe zuerst oder verwirf den Entwurf bewusst.");setMessageIsError(false);return;}
     setFieldTarget(null);
-    setOverview(false);
     setStep(Math.max(0, Math.min(visibleSteps.length - 1, index)));
     document.querySelector(".wk-product-app .wk-main")?.scrollIntoView({ behavior: surface === "OWNER" ? "auto" : "smooth", block: "start" });
   };
@@ -521,19 +521,18 @@ export function WorldProductCorrection({ client, prepareDiscovery, search, addre
     const index=visibleSteps.findIndex(item=>item.attributeKeys.includes(key));
     if(index<0)return;
     goToStep(index);
+    if(visibleSteps[index]?.id==="shared"){
+      const tab=SHARED_AUTHORING_STEPS.find(id=>getAuthoringFieldsForContext(id,primaryCategory,guidance).some(field=>field.attributeKey===key));
+      setSharedTab(tab??"special");
+    }
     setFieldTarget({key});
-  };
-  const showOverview = () => {
-    if(scopedDraftDirty){setMessage("Dein Entwurf ist noch nicht gespeichert. Speichere ihn zuerst oder verwirf ihn bewusst.");setMessageIsError(false);return;}
-    setOverview(true);
-    document.querySelector(".wk-product-app")?.scrollIntoView({block:"start"});
   };
   const renderFieldGroups = (items: AuthoringField[]) => [...new Set(items.map((field) => field.group))].map((group) =>
     <section className="wk-group" key={group}><h3>{group}</h3>{items.filter((field) => field.group === group).map((field) => {
       const editor = <FieldEditor field={field} answer={detail?.answers[field.attributeKey]}
         existingAnswers={detail?.answers}
         onDraftChange={dirty=>markFieldDraft(field.attributeKey,dirty)}
-        onContinue={()=>goToStep(step+1,field.attributeKey)}
+        onContinue={()=>goToStep(visibleSteps.findIndex(item=>item.id===(current.id==="discovery"?"shared":current.id==="shared"?"basics":"review")),field.attributeKey)}
         experienceWorkspace={experienceWorkspace}
         sharedFacilitiesManaged={detail?.actor.allowedAttributeKeys.includes("amenity.features")}
         referenceValue={field.attributeKey === "hours.kitchen" ? detail?.answers["hours.regular"]?.value : undefined}
@@ -552,32 +551,25 @@ export function WorldProductCorrection({ client, prepareDiscovery, search, addre
           <span className={presentationUse[field.attributeKey]?.webVisible ? "visible" : "hidden"}>Browser: {presentationUse[field.attributeKey]?.webVisible ? "sichtbar" : "ausgeblendet"}</span>
         </div></details>}
         {heldReview}
-        {field.control === "DISCOVERY_PROFILE" ? <section className="wk-source-preparation" aria-label="KI-Ausfüllhilfe">{editor}</section> : editor}
+        {field.control === "DISCOVERY_PROFILE" ? <section className="wk-source-preparation" aria-label="KI-Ausfüllhilfe"><button type="button" className="wk-secondary" aria-expanded={sourceHelpOpen} onClick={()=>{if(!scopedDraftDirty)setSourceHelpOpen(!sourceHelpOpen);else{setMessage("Speichere oder verwirf zuerst deinen Entwurf.");setMessageIsError(false);}}}>Aus öffentlichem Text vorbereiten (optional)</button><div hidden={!sourceHelpOpen}>{sourceHelpOpen&&editor}</div></section> : editor}
       </div>;
     })}</section>);
 
 
+  const sharedPanels: Array<{id:string;title:string;items:AuthoringField[]}> = SHARED_AUTHORING_STEPS.map(id=>({id,title:({hours:"Zeiten",price:"Preise & Zahlung",offering:"Küche & Service",context:"Atmosphäre",objective:"Besuchsregeln",amenities:"Ausstattung & Zugang"} as Record<string,string>)[id],items:fields.filter(field=>getAuthoringFieldsForContext(id,primaryCategory,guidance).some(original=>original.attributeKey===field.attributeKey))})).filter(panel=>panel.items.length>0);
+  if(fields.some(field=>field.attributeKey==="experience.profile"))sharedPanels.push({id:"special",title:"Weitere Merkmale",items:fields.filter(field=>field.attributeKey==="experience.profile")});
+  const activeSharedTab=sharedPanels.some(panel=>panel.id===sharedTab)?sharedTab:sharedPanels[0]?.id;
   const sharedContent = <div className="wk-shared-sections">
-    <aside className="wk-scope-notice"><strong>Einmal für den gesamten Spot</strong><p>Diese Angaben bleiben allgemein gespeichert. Tatsächliche Abweichungen pflegst du beim Angebot oder Bereich; vorhandene Einzelangaben werden nicht automatisch überschrieben.</p></aside>
-    {SHARED_AUTHORING_STEPS.map(id=>{
-      const items=fields.filter(field=>getAuthoringFieldsForContext(id,primaryCategory,guidance).some(original=>original.attributeKey===field.attributeKey));
-      const locked=surface==="OWNER"&&detail?.actor.role==="VERIFIED_OWNER"&&detail.actor.entitlement==="OWNER_BASIC"&&["objective","amenities"].includes(id);
-      if(!items.length&&!locked)return null;
-      return <details className="wk-shared-section" key={id}><summary>{sectionCopy[id].title}{locked?" · Owner Pro":""}</summary>
-        <p>{sectionCopy[id].description}</p>
-        {locked?<section className="wk-note"><strong>Mit Owner Pro verfügbar</strong><p>Die bisherigen Zugriffsgrenzen bleiben erhalten. Pro garantiert keine Platzierung in Empfehlungen.</p><a href={`/owner/billing?spot=${encodeURIComponent(detail!.spotId)}`}>Owner Pro entdecken</a></section>:renderFieldGroups(items)}
-      </details>;
-    })}
-    {fields.some(field=>field.attributeKey==="experience.profile")&&<details className="wk-shared-section"><summary>Gemeinsame Ausstattung & Besonderheiten</summary>{renderFieldGroups(fields.filter(field=>field.attributeKey==="experience.profile"))}</details>}
+    <p className="wk-care-hint">Einmal für den gesamten Spot. Unterschiede ergänzt du direkt beim jeweiligen Angebot.</p>
+    <nav className="wk-care-subnav" aria-label="Gemeinsame Angaben">{sharedPanels.map(panel=><button type="button" key={panel.id} aria-pressed={activeSharedTab===panel.id} onClick={()=>setSharedTab(panel.id)}>{panel.title}</button>)}</nav>
+    {sharedPanels.map(panel=><section key={panel.id} hidden={activeSharedTab!==panel.id} aria-label={panel.title}>{renderFieldGroups(panel.items)}</section>)}
   </div>;
 
 
-  return <div className={`wk-app wk-product-app wk-studio${overview?" is-overview":""}`}>
+  return <div className="wk-app wk-product-app wk-studio wk-care">
     <header className="wk-header">
-      <div><span className="wk-eyebrow">SPOT STUDIO</span><h1>{detail?.name ?? "Spots pflegen"}</h1>
-        <p>{detail ? surface === "OWNER" ? `${known} Angaben vorhanden · ${unknown} bewusst offen · ${unresolved} Widersprüche` : `${known} gespeicherte Angaben · ${unresolved} Widersprüche` : "Wähle einen Spot und pflege seine Angaben Schritt für Schritt."}</p>
-        {surface === "OWNER" && detail?.actor.role === "ADMIN" && <p className="wk-admin-access-note">Admin-Zugriff: Alle Bereiche sind für dich freigeschaltet. Für Betreiber:innen gelten die Basis- und Pro-Grenzen.</p>}</div>
-      <div className="wk-header-actions">{detail && !overview && <button type="button" className="wk-secondary" onClick={showOverview}>Alle Bereiche</button>}<span className="wk-status">{surface === "OWNER" ? detail?.manifest ? "● Spot-Ansicht aktuell" : "● Spot-Ansicht noch offen" : detail?.manifest ? "● Datenvorschau vorhanden" : "● Noch keine Datenvorschau"}</span></div>
+      <div><span className="wk-eyebrow">SPOTPROFIL</span><h1>{detail?.name ?? "Spots pflegen"}</h1><p>{detail?"Was macht diesen Spot aus?":"Wähle einen Spot, um loszulegen."}</p></div>
+      {detail&&<button type="button" className="wk-secondary" onClick={()=>goToStep(visibleSteps.findIndex(item=>item.id==="review"))}>Prüfhinweise{unresolved+reviewNotices>0?` (${unresolved+reviewNotices})`:""}</button>}
     </header>
     {search && !initialSpotId && surface === "ADMIN" && <details className="wk-panel wk-catalog-details" aria-label="World-Bestandsabgleich">
       <summary><strong>Bestand im Wissensspeicher</strong><span>{coverage ? `${coverage.withClaims} von ${coverage.approved} Spots mit Claims · ${coverage.withSnapshots} Datenvorschauen` : "Bestandsstatus prüfen"}</span></summary>
@@ -609,64 +601,16 @@ export function WorldProductCorrection({ client, prepareDiscovery, search, addre
         </div>}
       </div> : <div className="wk-product-search"><label>Spot-ID<input className="wk-input" value={spotId} onChange={(event) => setSpotId(event.target.value)} /></label>
         <button type="button" disabled={busy} onClick={() => void selectSpot(spotId)}>Spot laden</button></div>}</div></details>}
-      {detail && <label className="wk-owner-step-picker">Bereich auswählen
-        <select aria-label="Bereich auswählen" value={step} onChange={(event) => goToStep(Number(event.target.value))}>
-          {visibleSteps.map((item, index) => <option key={item.id} value={index}>{sectionCopy[item.id]?.icon} {sectionCopy[item.id]?.title??item.title}</option>)}
-        </select>
-      </label>}
-      {detail && <nav aria-label="Bereiche der Spot-Pflege">{[...visibleSteps].sort((a,b)=>Number(sectionCopy[a.id]?.icon)-Number(sectionCopy[b.id]?.icon)).map((item) => {
-        const index=visibleSteps.indexOf(item);
-        const sectionFields = fieldsForStep(item.id).map(field=>field.attributeKey).filter((key) => detail.actor.allowedAttributeKeys.includes(key));
-        const status=sectionStatus(fieldsForStep(item.id).filter(field=>sectionFields.includes(field.attributeKey)),detail.answers,primaryCategory);
-        const proLocked = surface === "OWNER" && detail.actor.role === "VERIFIED_OWNER" && detail.actor.entitlement === "OWNER_BASIC" && (item.id === "objective" || item.id === "amenities");
-        return <button type="button" className={!overview && step === index ? "selected" : ""} aria-current={!overview && step===index?"page":undefined} key={item.id} onClick={() => goToStep(index)}>
-          <b>{sectionCopy[item.id]?.icon}</b><span>{sectionCopy[item.id]?.title??item.title}<small>{proLocked ? "Mit Owner Pro verfügbar" : item.id === "review" ? "Zusammenfassung" : profileSummary(item.id) ?? `${status.primary} · ${status.secondary}`}</small></span>
-        </button>;
-      })}</nav>}
+      {detail && <nav className="wk-care-nav" aria-label="Bereiche der Spot-Pflege">{[
+        {id:"discovery",label:"Angebote",hint:"Was Gäste erleben können",active:["discovery","areas"]},
+        {id:"shared",label:"Besuch & Ausstattung",hint:"Zeiten, Preise und Regeln",active:["shared"]},
+        {id:"basics",label:"Spotprofil",hint:"Name, Ort und Spottyp",active:["basics","classification"]},
+      ].map(item=>{const index=visibleSteps.findIndex(step=>step.id===item.id);return index<0?null:<button type="button" className={item.active.includes(current.id)?"selected":""} aria-current={item.active.includes(current.id)?"page":undefined} key={item.id} onClick={()=>goToStep(index)}><span>{item.label}<small>{item.hint}</small></span></button>;})}</nav>}
     </aside>
-    <main className="wk-main">{detail && !overview && (current.id === "review" ? <ProfileStatus detail={detail} onOpen={openField} /> : <details className="wk-profile-status-toggle"><summary>Profilstatus ansehen{reviewNotices > 0 ? ` · ${reviewNotices} separate Prüfnotizen` : ""}</summary><ProfileStatus detail={detail} onOpen={openField} /></details>)}{detail && overview ? <section className="wk-studio-home">
-      {(() => {
-        const required=evaluateAuthoringReadiness({answers:detail.answers}).blocking.filter(issue=>detail.actor.allowedAttributeKeys.includes(issue.attributeKey)).sort((a,b)=>visibleSteps.findIndex(item=>item.id===a.stepId)-visibleSteps.findIndex(item=>item.id===b.stepId));
-        let profile=null, profileInvalid=false;
-        if(detail.answers["experience.profile"]?.knowledgeState==="KNOWN_VALUE"){try{profile=parseExperienceProfile(detail.answers["experience.profile"].value,false);}catch{profileInvalid=true;}}
-        const offers=profile?.offers.length??0, areas=profile?.areas.length??0;
-        const first=required[0];
-        const taskLabel=(label:string)=>label==="Art des Ortes"?"Spottyp":label;
-        const next=()=>first?openField(first.attributeKey):goToStep(Math.max(0,visibleSteps.findIndex(item=>item.id==="discovery")));
-        const started=offers>0 || required.length===0;
-        return <>
-          <section className="wk-entry-lead" aria-labelledby="wk-entry-title">
-            <div><span className="wk-entry-kicker">SPOTPROFIL</span><h2 id="wk-entry-title">Dein Spotprofil</h2>
-            <p>{first?`Als Nächstes: ${taskLabel(first.label)} ergänzen oder prüfen.`:profileInvalid?"Das gespeicherte Angebotsprofil konnte nicht gelesen werden. Öffne die Angebote zur Prüfung.":offers?"Deine Angebote sind gespeichert. Ergänze als Nächstes die passenden Details zu Preisen, Zeiten und Besuchsregeln.":"Beginne mit deinen Angeboten. Lege fest, was Gäste bei dir erleben oder nutzen können."}</p>
-            <button type="button" className="wk-entry-primary" onClick={next}>{started?"Profil weiterbearbeiten":"Profil einrichten"}<span aria-hidden="true"> →</span></button></div>
-            <dl className="wk-entry-facts"><div><dt>Grundprofil</dt><dd>{required.length?`${required.length} ${required.length===1?"Angabe":"Angaben"} prüfen`:"Pflichtangaben vorhanden"}</dd></div><div><dt>Angebote</dt><dd>{profileInvalid?"Bitte prüfen":offers?`${offers} erfasst`:"Noch keine erfasst"}</dd></div><div><dt>Räume & Bereiche</dt><dd>{areas?`${areas} erfasst`:"Noch keine erfasst"}</dd></div></dl>
-          </section>
-          {required.length>0&&<section className="wk-entry-tasks" aria-label="Nächste Aufgaben"><h3>Nächste Aufgaben</h3>{required.slice(0,3).map(issue=><button type="button" className="wk-secondary" key={issue.id} onClick={()=>openField(issue.attributeKey)}>{taskLabel(issue.label)}<span aria-hidden="true"> →</span></button>)}{required.length>3&&<p>Weitere Hinweise findest du unter „Gespeichertes Profil prüfen“.</p>}</section>}
-          {unresolved>0&&<p className="wk-entry-warning" role="status">{unresolved} {unresolved===1?"Widerspruch muss":"Widersprüche müssen"} geprüft werden. <button type="button" className="wk-secondary" onClick={()=>goToStep(visibleSteps.findIndex(item=>item.id==="review"))}>Hinweise öffnen</button></p>}
-        </>;
-      })()}
-      <div className="wk-section-heading"><h3>Alle Profilbereiche</h3><p>Öffne einen Abschnitt oder nutze den geführten Ablauf oben.</p></div>
-      <div className="wk-task-grid">{visibleSteps.map(item=>{
-        const keys=fieldsForStep(item.id).filter(f=>detail.actor.allowedAttributeKeys.includes(f.attributeKey));
-        const status=sectionStatus(keys,detail.answers,primaryCategory);
-        const copy=sectionCopy[item.id];
-        const locked=surface==="OWNER"&&detail.actor.role==="VERIFIED_OWNER"&&detail.actor.entitlement==="OWNER_BASIC"&&["objective","amenities"].includes(item.id);
-        return <button type="button" className="wk-task-card" key={item.id} onClick={()=>goToStep(visibleSteps.indexOf(item))}>
-          <span className="wk-task-number">{copy?.icon}</span><span className="wk-task-content"><strong>{copy?.title??item.title}</strong><span>{copy?.description??item.explanation}</span></span><small className="wk-task-status">{locked?"Owner Pro":item.id==="review"?"Zusammenfassung":profileSummary(item.id)??<>{status.primary}<span>{status.secondary}</span></>}</small><span className="wk-task-arrow" aria-hidden="true">→</span>
-        </button>;
-      })}</div>
-      <details className="wk-entry-audit"><summary>Alle Prüfhinweise{reviewNotices>0?` · ${reviewNotices} separate Prüfnotizen`:""}</summary><ProfileStatus detail={detail} onOpen={openField}/></details>
-    </section> : !detail ? <section className="wk-panel"><h2>Spot auswählen</h2><p>{surface === "OWNER" ? "Suche deinen freigegebenen Spot nach Namen. Danach kannst du seine Angaben Schritt für Schritt ergänzen." : "Suche links nach einem freigegebenen Spot. Anschließend kannst du alle für deine Rolle freigegebenen Angaben direkt und ohne JSON-Eingabe pflegen."}</p></section>
-      : <section className="wk-panel"><div className="wk-step-progress" aria-label={`Bereich ${step + 1} von ${visibleSteps.length}`}><span style={{ width: `${((step + 1) / visibleSteps.length) * 100}%` }} /></div><div className="wk-step-title"><span>Spotprofil bearbeiten · {surface === "OWNER" && detail.actor.entitlement === "OWNER_BASIC" && (current.id === "objective" || current.id === "amenities") ? "Owner Pro" : profileSummary(current.id) ?? sectionStatus(fields,detail.answers,primaryCategory).primary}</span><h2>{sectionCopy[current.id]?.title??current.title}</h2><p>{sectionCopy[current.id]?.description??current.explanation}</p>
+    <main className="wk-main">{!detail ? <section className="wk-panel"><h2>Spot auswählen</h2><p>Suche deinen Spot nach Namen und öffne sein Profil.</p></section>
+      : <section className="wk-panel"><div className="wk-step-title"><span>Spotprofil bearbeiten · {surface === "OWNER" && detail.actor.entitlement === "OWNER_BASIC" && (current.id === "objective" || current.id === "amenities") ? "Owner Pro" : profileSummary(current.id) ?? sectionStatus(fields,detail.answers,primaryCategory).primary}</span><h2>{sectionCopy[current.id]?.title??current.title}</h2><p>{sectionCopy[current.id]?.description??current.explanation}</p>
         </div>
-        {current.id!=="review" && !proLocked && !["discovery","areas","shared"].includes(current.id) && (()=>{
-          const status=sectionStatus(fields,detail.answers,primaryCategory);
-          return <section className="wk-section-status" aria-label="Stand dieses Abschnitts"><p><strong>{status.primary}</strong> · {status.secondary}</p>
-            {status.issues.length>0&&<div><span>Bitte ergänzen oder prüfen:</span>{status.issues.map(issue=><button type="button" className="wk-secondary" key={issue.id} onClick={()=>openField(issue.attributeKey)}>{issue.label}</button>)}</div>}
-            {status.optionalOpen.length>0&&<div><span>Optional ergänzbar:</span>{status.optionalOpen.map(field=><button type="button" className="wk-secondary" key={field.attributeKey} onClick={()=>openField(field.attributeKey)}>{field.label}</button>)}</div>}
-            {status.unknown.length>0&&<div><span>Bewusst unbekannt:</span>{status.unknown.map(field=><button type="button" className="wk-secondary" key={field.attributeKey} onClick={()=>openField(field.attributeKey)}>{field.label}</button>)}</div>}
-          </section>;
-        })()}
+        {["discovery","areas","basics","classification"].includes(current.id)&&<nav className="wk-care-subnav" aria-label={current.id==="discovery"||current.id==="areas"?"Angebote und Bereiche":"Profilangaben"}>{(current.id==="discovery"||current.id==="areas"?current.id==="discovery"?[{id:"areas",label:"Bereiche (optional)"}]:[{id:"discovery",label:"← Angebote"}]:[{id:"basics",label:"Grunddaten"},{id:"classification",label:"Art des Ortes"}]).map(item=>{const index=visibleSteps.findIndex(step=>step.id===item.id);return index<0?null:<button type="button" key={item.id} aria-pressed={current.id===item.id} onClick={()=>goToStep(index)}>{item.label}</button>;})}</nav>}
         {unresolved > 0 && <div className="wk-error-summary" role="alert"><strong>{unresolved} {unresolved === 1 ? "Angabe" : "Angaben"} mit Widerspruch{surface === "ADMIN" ? " im World-Reader" : ""}</strong>
           <p>Die betroffenen Angaben können korrigiert werden; bis zur Klärung werden sie nicht als gesichert ausgegeben.</p></div>}
         {current.id === "basics" && AddressPicker && detail.actor.role === "ADMIN" && <div className="wk-address-assist"><h3>Adresse suchen statt Koordinaten eintippen</h3><p>Nutze die gleiche Adresssuche wie beim Anlegen eines Spots. Erst nach deiner Auswahl und Bestätigung werden Adresse, Ort und Position als World-Angaben gespeichert.</p><AddressPicker disabled={busy} onSelect={setAddressSelection} />{addressSelection && <div className="wk-address-selection"><strong>{addressSelection.addressLine1}, {addressSelection.locality}</strong><span>Position: {addressSelection.latitude.toFixed(6)}, {addressSelection.longitude.toFixed(6)}</span><button type="button" disabled={busy} onClick={() => void saveSelectedAddress()}>{busy ? "Adresse wird geprüft …" : "Adresse und Position speichern"}</button><button type="button" className="wk-secondary" disabled={busy} onClick={() => setAddressSelection(null)}>Auswahl verwerfen</button></div>}</div>}
@@ -680,7 +624,7 @@ export function WorldProductCorrection({ client, prepareDiscovery, search, addre
             <small>Angaben werden weiterhin geprüft. Pro garantiert keine Platzierung in Empfehlungen.</small>
           </div>
         </section>
-        : current.id === "review" ? <div className="wk-review">
+        : current.id === "review" ? <div className="wk-review"><ProfileStatus detail={detail} onOpen={openField} />
           <article><b>Bestätigt</b><strong>{known}</strong><span>gespeicherte Angaben</span></article>
           <article><b>Bewusst unbekannt</b><strong>{unknown}</strong><span>weder Ja noch Nein</span></article>
           <article><b>{surface === "OWNER" ? "Widersprüche" : "Reader-Konflikte"}</b><strong>{unresolved}</strong><span>fachlich zu prüfen</span></article>
@@ -696,9 +640,6 @@ export function WorldProductCorrection({ client, prepareDiscovery, search, addre
             <p>{detail.manifest ? "Jede gespeicherte Änderung wird mit dem aktuellen Spot-Wissen abgeglichen." : "Speichere eine Angabe. Danach wird die Spot-Ansicht geprüft."}</p></section>
         </div> : current.id === "shared" ? sharedContent : fields.length ? <div className="wk-fields">{["offering","context","price","objective","amenities"].includes(current.id)&&<aside className="wk-scope-notice"><strong>Diese Angaben gelten für den gesamten Spot</strong><p>Gilt etwas nur für eine bestimmte Leistung oder einen Raum? Pflege es unter „Angebote“ oder „Räume & Bereiche“. Hier bleiben deine allgemeinen Angaben erhalten.</p></aside>}{renderFieldGroups(fields)}</div>
           : <div className="wk-note"><strong>Für diesen Spot keine bearbeitbaren Angaben in diesem Bereich.</strong><p>Du kannst zum nächsten Bereich wechseln.</p></div>}
-        {!fields.some(field=>field.control==="EXPERIENCE_PROFILE")&&<footer className="wk-footer"><button type="button" className="wk-secondary" disabled={step === 0} onClick={() => goToStep(step - 1)}>Zurück</button>
-          <span>{surface === "OWNER" ? "Jede Änderung wird einzeln gespeichert und geprüft." : "Jede Änderung wird einzeln gespeichert und danach im World-Reader geprüft."}</span>
-          <button type="button" disabled={step >= visibleSteps.length - 1} onClick={() => goToStep(step + 1)}>Weiter</button></footer>}
       </section>}</main></div>
     {message && <div className={`wk-toast ${messageIsError ? "error" : "success"}`} role={messageIsError ? "alert" : "status"}>{message}
       <button type="button" aria-label="Meldung schließen" onClick={() => setMessage("")}>×</button></div>}

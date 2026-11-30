@@ -101,7 +101,8 @@ test("Product World authoring is compact on mobile without hiding rules or optio
   assert.match(product, /wk-spot-picker/);
   assert.match(product, /open=\{spotPickerOpen\}/);
   assert.match(product, /setSpotPickerOpen\(event\.currentTarget\.open\)/);
-  assert.match(product, /wk-step-progress/);
+  assert.match(product, /wk-care-nav/);
+  assert.doesNotMatch(product, /aria-label="Bereich auswählen"/);
   assert.doesNotMatch(product, /wk-optional-fields/);
   assert.match(product, /renderFieldGroups\(fields\)/);
   assert.match(styles, /wk-spot-picker:not\(\[open\]\) \.wk-spot-picker-content/);

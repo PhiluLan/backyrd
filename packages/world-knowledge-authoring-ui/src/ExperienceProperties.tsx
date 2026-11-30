@@ -39,7 +39,7 @@ export function Properties({category,scope,offerKind,areaKind,group,values,onCha
    {index>=0&&<><Conditions value={p.conditions} onChange={conditions=>update(index,{conditions},p.key)}/><button type="button" className="wk-secondary" onClick={()=>onChange(values.filter((_,i)=>i!==index))}>Angabe entfernen</button></>}
   </section>;
  };
- if(group==="Zusätzliche Hinweise")return <div className="wk-stack"><p>Freie Hinweise bleiben am bisherigen Angebot, Bereich oder gesamten Spot erhalten. Für gezielte Suchkriterien verwende die passenden auswählbaren Eigenschaften; ein freier Text bestätigt sie nicht automatisch.</p>{values.map((v,i)=>({v,i})).filter(({v})=>!questions.some(q=>q.key===v.key)).map(({v,i})=>row(v,i,EXPERIENCE_QUESTIONS.find(q=>q.key===v.key)))}</div>;
+ if(group==="Zusätzliche Hinweise")return <div className="wk-stack"><p>Notizen bleiben hier erhalten. Damit ein Merkmal in der Suche gefunden wird, ergänze es über „Angabe ergänzen“.</p>{values.map((v,i)=>({v,i})).filter(({v})=>!questions.some(q=>q.key===v.key)).map(({v,i})=>row(v,i,EXPERIENCE_QUESTIONS.find(q=>q.key===v.key)))}</div>;
  return <div className="wk-stack">{questions.filter(q=>q.label===group).map(q=>{
   const spec=experienceAnswerGuidance(q.key,category,offerKind,areaKind,existingAnswers);
   const entries=values.map((v,i)=>({v,i})).filter(({v})=>v.key===q.key);

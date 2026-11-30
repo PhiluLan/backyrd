@@ -11,8 +11,8 @@ export default function NewSpotPage() {
           <div className="spot-editor-eyebrow">Spot Management</div>
           <h1>Neuen Spot anlegen</h1>
           <p>
-            Stammdaten, Decision Intelligence, Öffnungszeiten und Medien an
-            einem Ort pflegen.
+            Lege zuerst den Ort an. Angebote und Besuchsangaben pflegst du
+            anschliessend im Spotprofil.
           </p>
         </div>
 
@@ -25,10 +25,10 @@ export default function NewSpotPage() {
       <div className="spot-editor-hint">
         <div className="spot-editor-hintIcon">✦</div>
         <div>
-          <strong>Intelligence-ready</strong>
+          <strong>Ein Ort. Ein Profil.</strong>
           <span>
-            Beschreibung, Keywords und strukturierte Angaben fliessen direkt
-            in die Recommendation Engine ein.
+            Für Empfehlungen zählen bestätigte Angaben und konkrete Angebote.
+            Eine Beschreibung allein ersetzt diese Angaben nicht.
           </span>
         </div>
       </div>

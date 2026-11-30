@@ -12,7 +12,7 @@ const runtime=new URL('../../packages/world-knowledge-core/dist/browser-runtime.
 const source=await readFile(new URL('../../packages/world-knowledge-authoring-ui/src/experience-authoring.ts',import.meta.url),'utf8');
 const path=join(dir,'scope.mjs');
 await writeFile(path,ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.ES2022,target:ts.ScriptTarget.ES2022}}).outputText.replaceAll('"@backyrd/world-knowledge-core/browser"',JSON.stringify(runtime)));
-const {getSpotCareSteps,categoryOfferChoices,getExperienceCareQuestions,getExperienceAdditionalQuestions,experienceQuestionSections,simpleOfferSetting,setSimpleOfferSetting}=await import(pathToFileURL(path).href);
+const {getExperienceAuthoringQuestions,getSpotCareSteps,categoryOfferChoices,getExperienceCareQuestions,getExperienceAdditionalQuestions,experienceQuestionSections,simpleOfferSetting,setSimpleOfferSetting}=await import(pathToFileURL(path).href);
 const property=(key,value)=>({key,value,label:null,state:'KNOWN',conditions:emptyExperienceConditions()});
 const fixture=()=>({...emptyExperienceProfile('MUSEUM'),reviewed:true,properties:[],areas:[{id:'old-room',kind:'EXHIBITION',name:'Bestehender Ausstellungsraum',properties:[property('amenity.step_free',false)]}],offers:[{id:'visit',kind:'PERMANENT_EXHIBITION',name:'Sammlung',areaIds:[],properties:[property('custom.detail','Besondere Sammlung')].map(p=>({...p,label:'Sammlungshinweis'})),prices:[{label:'Eintritt',min:12,max:12,currency:'CHF',basis:'PER_PERSON',includes:'Eintritt',mandatoryFeesIncluded:true,minimumAge:null,maximumAge:null,conditions:emptyExperienceConditions()}],schedule:[{weekday:1,start:'10:00',end:'17:00'}],validFrom:null,validUntil:null},{id:'tour',kind:'GUIDED_TOUR',name:'Führung',areaIds:['old-room'],properties:[],prices:[],schedule:[],validFrom:null,validUntil:null}]});
 
@@ -146,4 +146,24 @@ test('deliberate scoped exceptions start unknown and do not copy common facts or
  assert.equal(getExperienceCareQuestions('MUSEUM','AREA',undefined,'EXHIBITION',shared,true,values).filter(q=>q.key==='amenity.toilet').length,1);
  assert.ok(!getExperienceAdditionalQuestions('MUSEUM','AREA',undefined,'EXHIBITION',shared,true,values).some(q=>q.key==='amenity.toilet'));
  assert.equal(values[0].value,null);
+});
+
+test('offer starters are bounded without removing any supported follow-up or stored field',()=>{
+ for(const offer of OFFER_CATALOG){
+  const sections=experienceQuestionSections('OTHER','OFFER',offer.kind);
+  assert.ok(sections.primary.length<=4,offer.kind);
+  const all=getExperienceAuthoringQuestions('OTHER','OFFER',offer.kind);
+  assert.deepEqual([...sections.primary,...sections.additional].map(q=>q.key).sort(),all.map(q=>q.key).sort());
+ }
+ assert.ok(experienceQuestionSections('ACTIVITIES_PLAY','OFFER','PRIVATE_CELEBRATION').primary.some(q=>q.key==='participation.age_suitability'));
+});
+
+
+test('drink and stay starters ask about the actual experience instead of unrelated meal or entry forms',()=>{
+ const drink=experienceQuestionSections('BAR','OFFER','DRINKS');
+ assert.ok(drink.primary.some(q=>q.key==='food.drink'));
+ assert.ok(!drink.primary.some(q=>q.key==='food.meal_extent'));
+ const stay=experienceQuestionSections('STAY','OFFER','OVERNIGHT_STAY');
+ assert.ok(stay.primary.some(q=>q.key==='stay.minimum_nights'));
+ assert.ok(stay.primary.some(q=>q.key==='stay.room_type'));
 });
