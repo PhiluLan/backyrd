@@ -26,6 +26,17 @@ class TemporalTrainingGuards(unittest.TestCase):
   self.assertGreater(cloud.training_budget(100,2,plan),100)
   for key,value in [('accountBalanceAtPreparationUsd',6.99),('reserveUsd',0),('runDebitCapUsd',20),('cumulativeCampaignCeilingEnforced',True)]:
    with self.assertRaises(ValueError):cloud.training_budget(100,2,{**plan,key:value})
+ def test_r12_budget_and_full_dev_are_separately_bound(self):
+  rows=[{'id':f'{family}-{i}','split':'DEV','family':family,'locale':'de'if i%2==0 else'de-CH'}for family,count in training.R12_DEV_FAMILIES.items()for i in range(count)]
+  self.assertEqual(len(training.diagnostic_dev_rows(rows,training.R12_KIND)),128)
+  with self.assertRaises(ValueError):training.diagnostic_dev_rows(rows[:96],training.R12_KIND)
+  plan={'kind':cloud.R12_BALANCE_KIND,'attemptDebitLimitUsd':8,'reserveUsd':2,'totalCeilingUsd':8,'runDebitCapUsd':6,'runCleanupAllowanceUsd':.25,'accountBalanceAtPreparationUsd':17.97,'budgetMode':'CURRENT_PREPAID_BALANCE_V1','cumulativeCampaignCeilingEnforced':False}
+  self.assertAlmostEqual((cloud.training_budget(100,4,plan)-100)*4/3600,5.75)
+  for key,value in [('accountBalanceAtPreparationUsd',7.99),('runDebitCapUsd',5),('reserveUsd',1)]:
+   with self.assertRaises(ValueError):cloud.training_budget(100,4,{**plan,key:value})
+  self.assertEqual(len(training.training_batches(list(range(696)),training.R12_RECIPE)),174)
+  self.assertEqual(training.r12_warmstart()['mlxSha256'],training.SYMBOLIC_MLX)
+
  def test_selected_r10_and_train_only_rows_are_required(self):
   with TemporaryDirectory()as folder:
    root=Path(folder);warm=root/'repair-parent';warm.mkdir()

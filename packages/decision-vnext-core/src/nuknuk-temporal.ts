@@ -97,32 +97,50 @@ export function resolveNuknukTemporalOutput(raw: unknown, input: { query: string
   const markers = original.filter(f => obj(f) && typeof f.id === 'string' && selected.has(f.id));
   if (markers.length !== selected.size) return fail('intent_fact_missing');
   const { timeIntents: _intents, ...canonicalRaw } = raw;
-  if (markers.length > 8) return fail('too_many_intents');
-  if (!markers.length) return { raw: canonicalRaw, resolutions: [], version: NUKNUK_TEMPORAL_VERSION };
-  if (original.some(f => !obj(f) || typeof f.id !== 'string' || !Array.isArray(f.subjectIds))) return fail('explicit_identifiers_required');
-  const occupied = new Set(original.map(f => (f as JsonObject).id));
-  const replacements = new Map<string, string[]>(), resolutions: { factId: string; quote: string; intent: NuknukTimeIntent; result: NuknukResolvedTime }[] = [];
-  const facts = original.flatMap((row, index) => {
-    const f = row as JsonObject;
-    if (typeof f.id !== 'string' || !selected.has(f.id)) return [f];
+  if (!markers.length) return {raw:canonicalRaw,resolutions:[],version:NUKNUK_TEMPORAL_VERSION};
+  const quotes = new Map<string,string>();
+  for (const marker of markers) {
+    const f = marker as JsonObject;
     if (f.key !== 'time.original') return fail('intent_source_family_invalid');
     if (!obj(f.value) || typeof f.value.text !== 'string' || !f.value.text.trim() || f.value.text.length > 120
         || f.modality !== 'CONTEXT' || f.basis !== 'EXPLICIT' || !sourceBound(input.query, f.value.text)) return fail('source_binding_invalid');
-    const intent = parseNuknukTimeIntent(f.value.text);
-    if (contentHash(intent) !== contentHash(selected.get(f.id as string))) return fail('intent_source_mismatch');
+    if (contentHash(parseNuknukTimeIntent(f.value.text)) !== contentHash(selected.get(f.id as string))) return fail('intent_source_mismatch');
+    quotes.set(f.id as string,f.value.text);
+  }
+  const result = materializeNuknukTimeIntents(canonicalRaw,input,selected,NUKNUK_TEMPORAL_VERSION);
+  return deepFreeze({...result,resolutions:result.resolutions.map(r=>({...r,quote:quotes.get(r.factId)!}))});
+}
+
+/** Shared typed calendar materialization. Callers validate their own semantic contract first. */
+export function materializeNuknukTimeIntents(raw: unknown, input: {query:string;reference:LibrarianReference}, selected: ReadonlyMap<string,NuknukTimeIntent>, version:string, preservePreference=false, allowContextCalendar=false) {
+  if (!obj(raw) || !obj(raw.meaning) || !Array.isArray(raw.meaning.facts)) return fail('output_invalid');
+  const original = raw.meaning.facts;
+  const markers = original.filter(f => obj(f) && typeof f.id === 'string' && selected.has(f.id));
+  if (markers.length !== selected.size) return fail('intent_fact_missing');
+  if (markers.length > 8) return fail('too_many_intents');
+  if (!markers.length) return {raw,resolutions:[],version};
+  if (original.some(f => !obj(f) || typeof f.id !== 'string' || !Array.isArray(f.subjectIds))) return fail('explicit_identifiers_required');
+  const occupied = new Set(original.map(f => (f as JsonObject).id));
+  const replacements = new Map<string, string[]>(), resolutions: { factId: string; intent: NuknukTimeIntent; result: NuknukResolvedTime }[] = [];
+  const facts = original.flatMap((row, index) => {
+    const f = row as JsonObject;
+    if (typeof f.id !== 'string' || !selected.has(f.id)) return [f];
+    const intent = selected.get(f.id)!;
     const result = calculateNuknukTime(intent, input.reference);
     const sameScope = (other: JsonObject) => JSON.stringify(other.subjectIds) === JSON.stringify(f.subjectIds)
       || !(other.subjectIds as unknown[]).length || !(f.subjectIds as unknown[]).length;
     if (original.some(other => obj(other) && other !== f && sameScope(other) && obj(other.value)
+      && (!allowContextCalendar || !['CONTEXT','NOT_REQUIRED','EXCLUDED'].includes(String(other.modality)))
       && (typeof other.value.date === 'string' || result.time && typeof other.value.time === 'string'))) return fail('competing_calendar_facts');
     if (resolutions.some(r => JSON.stringify((original.find(v => obj(v) && v.id === r.factId) as JsonObject).subjectIds) === JSON.stringify(f.subjectIds))) return fail('competing_relative_intents');
     const id = f.id as string, extra = `r11Time${index + 1}`;
     if (occupied.has(extra)) return fail('identifier_collision');
-    const first = { ...f, modality: 'REQUIRED', key: result.endDate ? 'time.date_start' : 'time.date', value: { date: result.date, operator: result.endDate ? 'GTE' : 'EQ', timezone: result.timezone } };
-    const second = result.time ? { ...f, modality: 'REQUIRED', id: extra, key: 'time.clock_start', value: { time: result.time, operator: 'EQ', timezone: result.timezone } }
-      : result.endDate ? { ...f, modality: 'REQUIRED', id: extra, key: 'time.date_end', value: { date: result.endDate, operator: 'LTE', timezone: result.timezone } } : null;
+    const modality = preservePreference && f.modality === 'PREFERRED' ? 'PREFERRED' : 'REQUIRED';
+    const first = { ...f, modality, key: result.endDate ? 'time.date_start' : 'time.date', value: { date: result.date, operator: result.endDate ? 'GTE' : 'EQ', timezone: result.timezone } };
+    const second = result.time ? { ...f, modality, id: extra, key: 'time.clock_start', value: { time: result.time, operator: 'EQ', timezone: result.timezone } }
+      : result.endDate ? { ...f, modality, id: extra, key: 'time.date_end', value: { date: result.endDate, operator: 'LTE', timezone: result.timezone } } : null;
     replacements.set(id, second ? [id, extra] : [id]);
-    resolutions.push({ factId: id, quote: f.value.text, intent, result });
+    resolutions.push({ factId: id, intent, result });
     return second ? [first, second] : [first];
   });
   function logic(v: unknown, depth = 0): unknown {
@@ -139,7 +157,7 @@ export function resolveNuknukTemporalOutput(raw: unknown, input: { query: string
   }
   const bindings = Array.isArray(raw.meaning.bindings) ? raw.meaning.bindings.map(b => obj(b) && Array.isArray(b.factIds)
     ? { ...b, factIds: b.factIds.flatMap(id => typeof id === 'string' ? replacements.get(id) ?? [id] : [id]) } : b) : raw.meaning.bindings;
-  return deepFreeze({ raw: { ...canonicalRaw, meaning: { ...raw.meaning, facts, ...(raw.meaning.logic === undefined ? {} : { logic: logic(raw.meaning.logic) }), ...(bindings === undefined ? {} : { bindings }) } }, resolutions, version: NUKNUK_TEMPORAL_VERSION });
+  return deepFreeze({ raw: { ...raw, meaning: { ...raw.meaning, facts, ...(raw.meaning.logic === undefined ? {} : { logic: logic(raw.meaning.logic) }), ...(bindings === undefined ? {} : { bindings }) } }, resolutions, version });
 }
 const policy = `\nZEITABSICHT R11 — diese Regel ersetzt das Ausrechnen relativer Besuchszeiten durch das Sprachmodell:
 Bei jetzt, heute/morgen/übermorgen, nächstem Wochentag, in X Minuten/Stunden oder im Monat nächstes Jahr:
