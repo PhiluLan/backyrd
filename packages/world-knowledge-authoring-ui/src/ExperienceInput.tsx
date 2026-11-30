@@ -68,6 +68,7 @@ export function ExperienceInput({value,onChange,onSave,disabled,existingAnswers=
  const [extraOpen,setExtraOpen]=useState(false);
  const [propertySearch,setPropertySearch]=useState("");
  const [offerTab,setOfferTab]=useState("details");
+ const [expandedTopics,setExpandedTopics]=useState<string[]>([]);
  const updateOffer=(id:string,patch:Partial<ExperienceOffer>)=>change({...profile,offers:profile.offers.map(offer=>offer.id===id?{...offer,...patch}:offer)});
  const groupsFor=(scope:ExperienceScope,kind?:string,values:readonly ExperienceProperty[]=[])=>{
   const questions=getExperienceCareQuestions(category,scope,scope==="OFFER"?kind:undefined,scope==="AREA"?kind:undefined,existingAnswers,sharedFacilitiesManaged,values);
@@ -77,12 +78,12 @@ export function ExperienceInput({value,onChange,onSave,disabled,existingAnswers=
   const candidates=[...getExperienceCareQuestions(category,scope,scope==="OFFER"?kind:undefined,scope==="AREA"?kind:undefined,existingAnswers,sharedFacilitiesManaged,values),...getExperienceAdditionalQuestions(category,scope,scope==="OFFER"?kind:undefined,scope==="AREA"?kind:undefined,existingAnswers,sharedFacilitiesManaged,values)];
   const primary=experienceQuestionSections(category,scope,scope==="OFFER"?kind:undefined,scope==="AREA"?kind:undefined,existingAnswers).primary;
   const choices=candidates.filter((q,i)=>candidates.findIndex(v=>v.key===q.key)===i&&(scope==="SPOT"||!primary.some(v=>v.key===q.key))&&!values.some(v=>v.key===q.key)&&q.label.toLocaleLowerCase("de-CH").includes(propertySearch.toLocaleLowerCase("de-CH")));
-  const add=(key:string)=>{onPropertiesChange([...values,{key,label:key==="custom.detail"?"Zusätzlicher Hinweis":null,state:"UNKNOWN",value:null,conditions:emptyExperienceConditions()}]);setExtraOpen(false);setPropertySearch("");};
+  const add=(key:string)=>{onPropertiesChange([...values,{key,label:key==="custom.detail"?"Zusätzlicher Hinweis":null,state:"UNKNOWN",value:null,conditions:emptyExperienceConditions()}]);setExpandedTopics(current=>[...new Set([...current,candidates.find(q=>q.key===key)?.label??"Zusätzliche Hinweise"])]);setExtraOpen(false);setPropertySearch("");};
   return <section className="wk-property-add"><button type="button" className="wk-secondary" aria-expanded={extraOpen} onClick={()=>setExtraOpen(!extraOpen)}>{extraOpen?"Auswahl schliessen":"+ Angabe ergänzen"}</button>{extraOpen&&<div className="wk-property-picker"><label>Welche Angabe möchtest du ergänzen?<input className="wk-input" placeholder="Zum Beispiel Dauer oder Altersgrenze" value={propertySearch} onChange={event=>setPropertySearch(event.target.value)}/></label><div className="wk-choices">{choices.map(q=><button type="button" className="wk-secondary" disabled={values.length>=100} key={q.key} onClick={()=>add(q.key)}>{q.label}</button>)}</div>{!choices.length&&<p>Keine weitere passende Suchangabe gefunden.</p>}<button type="button" className="wk-secondary" disabled={values.length>=100} onClick={()=>add("custom.detail")}>Freien Hinweis ergänzen</button><small>Freier Text bleibt als Hinweis erhalten. Suchmerkmale bitte gezielt auswählen.</small></div>}</section>;
  };
  const addArea=(kind:string,name:string,offerId?:string)=>{const id=crypto.randomUUID();change({...profile,areas:[...profile.areas,{id,kind,name,properties:[]}],offers:profile.offers.map(offer=>offer.id===offerId?{...offer,areaIds:[...offer.areaIds,id]}:offer)});setAdding(false);if(!offerId){setEditor({scope:"AREA",id});focus();}};
- const addOffer=(kind:string,name:string,properties:readonly ExperienceProperty[]=[])=>{const id=crypto.randomUUID();change({...profile,offers:[...profile.offers,{id,kind,name,areaIds:[],properties,prices:[],schedule:[],validFrom:null,validUntil:null}]});setAdding(false);setEditor({scope:"OFFER",id});setOfferTab("details");setExtraOpen(false);focus();};
- const edit=(scope:"OFFER"|"AREA",id:string)=>{setEditor({scope,id});setOfferTab("details");setExtraOpen(false);setAdding(false);focus();};
+ const addOffer=(kind:string,name:string,properties:readonly ExperienceProperty[]=[])=>{const id=crypto.randomUUID();change({...profile,offers:[...profile.offers,{id,kind,name,areaIds:[],properties,prices:[],schedule:[],validFrom:null,validUntil:null}]});setAdding(false);setEditor({scope:"OFFER",id});setOfferTab("details");setExtraOpen(false);setExpandedTopics([]);focus();};
+ const edit=(scope:"OFFER"|"AREA",id:string)=>{setEditor({scope,id});setOfferTab("details");setExtraOpen(false);setExpandedTopics([]);setAdding(false);focus();};
  const save=async():Promise<boolean>=>{
   if(saving.current)return false;
   if(!dirty)return !initial.invalid;
@@ -106,10 +107,20 @@ export function ExperienceInput({value,onChange,onSave,disabled,existingAnswers=
  const targets=profile.offers.map(offer=>({value:`OFFER:${offer.id}`,label:`Angebot: ${offer.name}`}));
  const selectedOffer=workspace==="OFFERS"&&editor?.scope==="OFFER"?profile.offers.find(offer=>offer.id===editor.id):undefined;
  const selectedArea=workspace==="AREAS"&&editor?.scope==="AREA"?profile.areas.find(area=>area.id===editor.id):undefined;
- const topics=editor?groupsFor(editor.scope,selectedOffer?.kind??selectedArea?.kind,selectedOffer?.properties??selectedArea?.properties):[];
+ const selectedProperties=selectedOffer?.properties??selectedArea?.properties??[];
+ const selectedQuestions=getExperienceCareQuestions(category,selectedOffer?"OFFER":"AREA",selectedOffer?.kind,selectedArea?.kind,existingAnswers,sharedFacilitiesManaged,selectedProperties);
  const sharedGroups=groupsFor("SPOT",undefined,profile.properties);
  const questionSections=experienceQuestionSections(category,selectedOffer?"OFFER":"AREA",selectedOffer?.kind,selectedArea?.kind,existingAnswers);
- const primaryTopics=topics.filter(label=>questionSections.primary.some(question=>question.label===label)||[...(selectedOffer?.properties??selectedArea?.properties??[])].some(value=>getExperienceCareQuestions(category,selectedOffer?"OFFER":"AREA",selectedOffer?.kind,selectedArea?.kind,existingAnswers,false,[value]).some(question=>question.key===value.key&&question.label===label))||label==="Zusätzliche Hinweise");
+ const primaryTopics=questionSections.primary.map(question=>question.label);
+ const extraTopics=[...new Set(selectedQuestions.filter(question=>selectedProperties.some(property=>property.key===question.key)&&!primaryTopics.includes(question.label)).map(question=>question.label))];
+ if(selectedProperties.some(property=>!selectedQuestions.some(question=>question.key===property.key)))extraTopics.push("Zusätzliche Hinweise");
+ const renderTopic=(topic:string)=>selectedOffer?<Properties existingAnswers={existingAnswers} category={category} scope="OFFER" offerKind={selectedOffer.kind} group={topic} values={selectedOffer.properties} onChange={properties=>updateOffer(selectedOffer.id,{properties})}/>:selectedArea?<Properties existingAnswers={existingAnswers} category={category} scope="AREA" areaKind={selectedArea.kind} group={topic} values={selectedArea.properties} onChange={properties=>change({...profile,areas:profile.areas.map(area=>area.id===selectedArea.id?{...area,properties}:area)})}/>:null;
+ const topicValues=(topic:string)=>selectedProperties.filter(property=>topic==="Zusätzliche Hinweise"?!selectedQuestions.some(question=>question.key===property.key):selectedQuestions.some(question=>question.key===property.key&&question.label===topic));
+ const answerSummary=(property:ExperienceProperty)=>{
+  const unit=selectedQuestions.find(question=>question.key===property.key)?.unit;
+  const value=property.state==="UNKNOWN"?"Noch offen":property.state==="NOT_APPLICABLE"?"Nicht relevant":`${displayValue(property.value)}${typeof property.value==="number"&&unit?` ${unit}`:""}`;
+  return property.key==="custom.detail"&&property.label?`${property.label}: ${value}`:value;
+ };
  const setting=selectedOffer?simpleOfferSetting(profile,selectedOffer.id):null;
  const headings={OFFERS:"Was können Gäste hier machen?",AREAS:"Räume & Bereiche",SPOT:"Gemeinsame Angaben"};
  const reusePanel=workspace==="OFFERS"&&suggestions.length>0&&<section className="wk-reuse-details" aria-label="Vorhandene Küchenangaben zuordnen"><h3>Vorhandene Küchenangaben einem Angebot zuordnen</h3>
@@ -158,7 +169,13 @@ export function ExperienceInput({value,onChange,onSave,disabled,existingAnswers=
      <p>Verknüpfte Angebote: {profile.offers.filter(o=>o.areaIds.includes(selectedArea.id)).map(o=>o.name).join(", ")||"Noch keine"}</p>
      <button type="button" className="wk-secondary" disabled={profile.offers.some(o=>o.areaIds.includes(selectedArea.id))} onClick={()=>{change({...profile,areas:profile.areas.filter(a=>a.id!==selectedArea.id)});setEditor(null);}}>Bereich entfernen</button>{profile.offers.some(o=>o.areaIds.includes(selectedArea.id))&&<p>Entferne zuerst die Angebotsverknüpfungen.</p>}
     </>}
-    {primaryTopics.map(topic => <div className="wk-open-topic" key={topic}>{selectedOffer ? <Properties existingAnswers={existingAnswers} category={category} scope="OFFER" offerKind={selectedOffer.kind} group={topic} values={selectedOffer.properties} onChange={properties=>updateOffer(selectedOffer.id,{properties})}/> : selectedArea ? <Properties existingAnswers={existingAnswers} category={category} scope="AREA" areaKind={selectedArea.kind} group={topic} values={selectedArea.properties} onChange={properties=>change({...profile,areas:profile.areas.map(a=>a.id===selectedArea.id?{...a,properties}:a)})}/> : null}</div>)}
+    {primaryTopics.map(topic=><div className="wk-open-topic" key={topic}>{renderTopic(topic)}</div>)}
+    {extraTopics.map(topic=>{
+     const title=topic==="Zusätzliche Hinweise"?"Notizen":topic;
+     const values=topicValues(topic);
+     const restricted=values.some(value=>value.conditions.weekdays.length||value.conditions.dayparts.length||value.conditions.event||value.conditions.validFrom||value.conditions.validUntil);
+     return expandedTopics.includes(topic)?<section className="wk-saved-fact-editor" key={topic}>{renderTopic(topic)}<button type="button" className="wk-secondary" aria-label={`Schliessen: ${title}`} onClick={()=>setExpandedTopics(current=>current.filter(value=>value!==topic))}>Eingabe schliessen</button></section>:<article className="wk-saved-fact" key={topic} aria-label={title}><div><h4>{title}</h4><p>{values.map(answerSummary).join(" · ")}</p>{restricted&&<small>Mit zeitlichen Bedingungen oder Ausnahmen</small>}</div><button type="button" className="wk-secondary" aria-label={`Bearbeiten: ${title}`} onClick={()=>setExpandedTopics(current=>[...current,topic])}>Bearbeiten</button></article>;
+    })}
     {selectedOffer?additionalControl("OFFER",selectedOffer.kind,selectedOffer.properties,properties=>updateOffer(selectedOffer.id,{properties})):selectedArea?additionalControl("AREA",selectedArea.kind,selectedArea.properties,properties=>change({...profile,areas:profile.areas.map(area=>area.id===selectedArea.id?{...area,properties}:area)})):null}
     </div>
     {selectedOffer&&<div hidden={offerTab!=="prices"}><Prices category={category} offerKind={selectedOffer.kind} values={selectedOffer.prices} onChange={prices=>updateOffer(selectedOffer.id,{prices})}/></div>}

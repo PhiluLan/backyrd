@@ -432,3 +432,10 @@
 .wk-care.wk-studio .wk-review>.wk-profile-status{grid-column:1/-1}
 .wk-care.wk-studio .wk-knowledge-buttons .wk-secondary{background:transparent!important;border:0!important}
 @media(max-width:760px){.wk-care.wk-studio .wk-guided-footer{flex-direction:column}.wk-care.wk-studio .wk-guided-footer>button{flex:none;width:100%;min-width:0;max-width:none;white-space:normal;overflow-wrap:normal;word-break:normal}}
+.wk-care.wk-studio .wk-saved-fact{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 0;border-bottom:1px solid var(--line)}
+.wk-care.wk-studio .wk-saved-fact>div{min-width:0;flex:1}
+.wk-care.wk-studio .wk-saved-fact h4{margin:0 0 6px;font-size:14px;line-height:1.4}
+.wk-care.wk-studio .wk-saved-fact p{margin:0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.wk-care.wk-studio .wk-saved-fact small{display:block;color:#ffd0a3;margin-top:6px;font-size:12px}
+.wk-care.wk-studio .wk-saved-fact>button{flex:0 0 auto;min-height:44px;font-size:12px;padding:10px}
+.wk-care.wk-studio .wk-saved-fact-editor{border-bottom:1px solid var(--line);padding-bottom:16px}

@@ -106,6 +106,8 @@ for(const width of [320,390,1280])test(`Reduce to Max: direkte Pflege erhält de
  const saved=owner.submissions[0].p_value as typeof profile;
  expect(saved.offers[0].prices).toEqual(profile.offers[0].prices);expect(saved.offers[0].schedule).toEqual(profile.offers[0].schedule);expect(saved.offers[0].properties).toEqual(profile.offers[0].properties);expect(saved.areas[0]).toEqual(profile.areas[0]);expect(saved.offers[0].areaIds).toHaveLength(1);
  await reloadEditor(page);await guided(page).getByRole('button',{name:'Angebot Sammlung entdecken bearbeiten',exact:true}).click();
+ await expect(guided(page).getByRole('article',{name:'Notizen',exact:true})).toContainText('Eingang rechts');
+ await guided(page).getByRole('button',{name:'Bearbeiten: Notizen',exact:true}).click();
  await expect(guided(page).getByLabel('Treffpunkt Formulierung',{exact:true})).toHaveValue('Eingang rechts');
  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
  await page.evaluate(()=>window.scrollTo(0,0));
@@ -343,6 +345,7 @@ const mainStep=async(page:Page,step:number)=>{
  else{await main.getByRole('button',{name:'Angebote',exact:false}).click();if(step===1)await page.getByRole('navigation',{name:'Angebote und Bereiche'}).getByRole('button',{name:'Bereiche (optional)',exact:true}).click();}
 };
 const part=async(page:Page,name:string)=>{
+ const edit=guided(page).getByRole("button",{name:`Bearbeiten: ${name}`,exact:true});if(await edit.count())await edit.click();
  const nav=guided(page).getByRole('navigation',{name:'Angebot bearbeiten'});
  if(await nav.count())await nav.getByRole('button',{name:name==='Preise'?/^Preise/:name==='Angebotszeiten'?/^Zeiten/:'Merkmale',exact:name!=='Preise'&&name!=='Angebotszeiten'}).click();
  const heading=name==='Preise'?guided(page).getByRole('heading',{name:/^Preise \(\d+\)$/}):guided(page).getByRole('heading',{name:name==='Angebotszeiten'?'Wann ist dieses Angebot erhältlich?':name,exact:true});

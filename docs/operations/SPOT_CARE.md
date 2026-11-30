@@ -14,7 +14,7 @@ The separate review action retains actual required-field issues, conflicts, held
 
 ## Short, specific offer editing
 
-At most four relevant questions start an empty offer. Bars/cafés ask about drinks, stays about minimum nights and accommodation, sports about experience level. Stored answers are always directly editable even if they are outside the starter set or no longer offered for the current category.
+At most four relevant questions start an empty offer. Bars/cafés ask about drinks, stays about minimum nights and accommodation, sports about experience level. Stored answers outside the starter set appear as compact labelled values, with a direct edit action and a visible notice for conditions. They remain editable even if no longer offered for the current category. Newly added questions open their typed input immediately.
 
 `Merkmale`, `Preise` and `Zeiten` are direct views of one retained draft. Further structured questions can be found by label and deliberately added, instead of opening another complete questionnaire. Free notes remain notes. They do not automatically establish structured search evidence.
 
