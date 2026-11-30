@@ -45,6 +45,30 @@ class TemporalTrainingGuards(unittest.TestCase):
   self.assertFalse(training.worker_authority_valid(root,authority,{**heartbeat,'podId':'foreign'},110,ceiling=8))
   self.assertFalse(training.worker_authority_valid(root,authority,heartbeat,110,True,ceiling=8))
 
+ def test_r13_needs_the_closed_exact_r12_parent_and_its_full_retention(self):
+  with TemporaryDirectory()as folder:
+   root=Path(folder);warm=root/'repair-parent';warm.mkdir();mapping={f'a{i}':f'b{i}'for i in range(64)}
+   save_file({a:np.ones((2,3),dtype=np.float32)for a in mapping},str(warm/'adapters.safetensors'));save_file({b:np.ones((3,2),dtype=np.float32)for b in mapping.values()},str(warm/'adapter_model.safetensors'))
+   mlx=training.sha(warm/'adapters.safetensors');hf=training.sha(warm/'adapter_model.safetensors');write=lambda p,x:p.write_text(json.dumps(x))
+   state={'phase':'REMOVED','resourcesRemoved':True,'optimizerUpdates':174,'failure':None};write(warm/'previous-state.json',state)
+   previous={'kind':training.R12_KIND,'recipe':training.R12_RECIPE,'counts':training.R12_COUNTS,'parentMapping':mapping};write(warm/'previous-manifest.json',previous)
+   write(warm/'receipt.json',{'step':174,'factorsChangedFromParent':64,'mlxAdapterSha256':mlx,'hfAdapterSha256':hf})
+   rows=[{'id':str(i),'split':'TRAIN','provenance':'R13_TARGETED_CORRECTION'if i<312 else'R12_TARGETED_REPAIR','source':'NEW'if i<312 else'R13_R12_TRAIN_RETENTION'if i<408 else'R13_R10_TRAIN_REPLAY'}for i in range(536)]
+   (root/'train.jsonl').write_text(''.join(json.dumps(r)+'\n'for r in rows));dev=[{'id':f'{family}-{i}','split':'DEV','family':family,'locale':'de'if i%2==0 else'de-CH'}for family,count in training.R12_DEV_FAMILIES.items()for i in range(count)];(root/'dev.jsonl').write_text(''.join(json.dumps(r)+'\n'for r in dev))
+   freeze={'kind':'R13_DEV_DERIVED_TYPED_CORRECTION','counts':training.R13_COUNTS,'testRowsInBundle':0,'trainSha256':training.sha(root/'train.jsonl'),'devSha256':training.sha(root/'dev.jsonl')};write(root/'repair-freeze.json',freeze)
+   with patch.object(training,'R13_MLX',mlx),patch.object(training,'R13_HF',hf):
+    manifest={'kind':training.R13_KIND,'repairWarmstart':training.r13_warmstart(),'optimizerStateResumed':False,'parentMapping':mapping};training.verify_symbolic(root,manifest)
+    self.assertEqual(len(training.diagnostic_dev_rows(dev,training.R13_KIND)),128);self.assertEqual(len(training.training_batches(rows,training.R13_RECIPE)),268)
+    write(warm/'previous-state.json',{**state,'optimizerUpdates':128})
+    with self.assertRaises(ValueError):training.verify_symbolic(root,manifest)
+    write(warm/'previous-state.json',state);write(warm/'previous-manifest.json',{**previous,'kind':training.TIME_KIND})
+    with self.assertRaises(ValueError):training.verify_symbolic(root,manifest)
+    write(warm/'previous-manifest.json',previous);rows[-1]['source']='NEW';(root/'train.jsonl').write_text(''.join(json.dumps(r)+'\n'for r in rows));freeze['trainSha256']=training.sha(root/'train.jsonl');write(root/'repair-freeze.json',freeze)
+    with self.assertRaisesRegex(ValueError,'retention_inventory'):training.verify_symbolic(root,manifest)
+  plan={'kind':cloud.R13_BALANCE_KIND,'attemptDebitLimitUsd':8,'reserveUsd':2,'totalCeilingUsd':8,'runDebitCapUsd':6,'runCleanupAllowanceUsd':.25,'accountBalanceAtPreparationUsd':13.95,'budgetMode':'CURRENT_PREPAID_BALANCE_V1','cumulativeCampaignCeilingEnforced':False}
+  self.assertAlmostEqual((cloud.training_budget(100,4,plan)-100)*4/3600,5.75)
+  with self.assertRaises(ValueError):cloud.training_budget(100,4,{**plan,'accountBalanceAtPreparationUsd':6.99})
+
  def test_selected_r10_and_train_only_rows_are_required(self):
   with TemporaryDirectory()as folder:
    root=Path(folder);warm=root/'repair-parent';warm.mkdir()

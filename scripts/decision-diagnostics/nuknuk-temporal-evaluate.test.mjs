@@ -84,3 +84,15 @@ test('DEV preflight freezes the full inventory including both negative families'
     await assert.rejects(freezeEvaluation(root,null,join(root,'partial'),'DEV'),/inventory_changed/);
   } finally { await rm(root,{recursive:true,force:true}); }
 });
+
+test('R13 DEV changes only the model alias and retains the R12 interface',async()=>{
+ const {mkdtemp,writeFile,readFile,rm}=await import('node:fs/promises'),{tmpdir}=await import('node:os'),{join}=await import('node:path'),{repairCases}=await import('./nuknuk-r12-cases.mjs');
+ const root=await mkdtemp(join(tmpdir(),'nuknuk-r13-freeze-'));
+ try{
+  const dev=repairCases().filter(r=>r.split==='DEV');await writeFile(join(root,'dev-authored.jsonl'),dev.map(r=>JSON.stringify(r)).join('\n')+'\n');
+  const out=join(root,'evaluation');await freezeEvaluation(root,null,out,'DEV',{repair:true,candidateKind:'r13',modelSelection:'checkpoint268 a priori'});
+  const freeze=JSON.parse(await readFile(join(out,'freeze.json'),'utf8')),before=JSON.parse(await readFile(join(out,'r10-requests.json'),'utf8')),after=JSON.parse(await readFile(join(out,'r13-requests.json'),'utf8'));
+  assert.equal(freeze.candidateProtocol,'r12');assert.equal(freeze.candidateKind,'r13');assert.equal(freeze.maxCandidatePauseSeconds,3900);
+  assert.equal(after.length,128);for(let i=0;i<128;i++){assert.equal(after[i].body.model,'nuknuk-9b-r13');assert.deepEqual({...after[i].body,model:'nuknuk-9b-r10'},before[i].body);}
+ }finally{await rm(root,{recursive:true,force:true});}
+});

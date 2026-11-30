@@ -98,15 +98,21 @@ R12_DEV_FAMILIES = {'now':6,'next-weekday':14,'plus-90':8,'plus-120':8,'days':12
     'duration-not-delay':8,'negated-delay':6,'booking-polarity':8,'guidance-polarity':8,'area-grounding':8,
     'sequence-same-place':8,'location-intent':6,'group-age':8,'context-no-extra-demand':8}
 
+R13_KIND = 'NUKNUK_DENSE9B_R12_DEV_CORRECTION_V1'
+R13_MLX = '775cab0513ccd975cdeb6f38d9b02c6aca5d4bcedd0ebf42ae6dfe8caafe5feb'
+R13_HF = '4e122cb8fd24670dca275283b3d1ef7090365573b2a967356229d0ae43364d6c'
+R13_COUNTS = {'TRAIN':536,'DEV':128}
+R13_RECIPE = {**SYMBOLIC_RECIPE,'epochs':2,'learningRate':5e-6,'seed':20261208,'checkpointEvery':134}
+
 SYMBOLIC_DEV_FAMILIES = {**{f:14 for f in ('now','next-weekday','plus-90','plus-120','days','month-next-year')},
     'duration-not-delay':6, 'negated-delay':6}
 
 def diagnostic_dev_rows(rows, kind):
     """Full R11 DEV diagnostics. Loss remains diagnostic, never a release gate."""
-    if kind not in (SYMBOLIC_KIND,R12_KIND):
+    if kind not in (SYMBOLIC_KIND,R12_KIND,R13_KIND):
         return rows[:16]
-    expected = R12_DEV_FAMILIES if kind==R12_KIND else SYMBOLIC_DEV_FAMILIES
-    total = R12_COUNTS['DEV'] if kind==R12_KIND else SYMBOLIC_COUNTS['DEV']
+    expected = R12_DEV_FAMILIES if kind in (R12_KIND,R13_KIND) else SYMBOLIC_DEV_FAMILIES
+    total = R12_COUNTS['DEV'] if kind in (R12_KIND,R13_KIND) else SYMBOLIC_COUNTS['DEV']
     from collections import Counter
     if (len(rows)!=total or any(not isinstance(r,dict) or not isinstance(r.get('id'),str) or not r['id'].strip() or not isinstance(r.get('family'),str) for r in rows) or len({r.get('id')for r in rows})!=total
             or any(r.get('split')!='DEV'for r in rows)
@@ -115,6 +121,10 @@ def diagnostic_dev_rows(rows, kind):
         raise ValueError('symbolic_complete_diverse_dev_required')
     return rows
 
+
+def r13_warmstart():
+    return {'mlxSha256':R13_MLX,'hfSha256':R13_HF,'priorOptimizerUpdates':174,
+        'optimizerStateResumed':False,'repairRows':312,'processedExamples':1072,'updates':268}
 
 def r12_warmstart():
     return {**symbolic_warmstart(),'repairRows':568,'processedExamples':696,'updates':174}
@@ -921,22 +931,22 @@ def verify_time_focus(root, manifest):
         raise ValueError('time_sampler_changed')
 
 
-def prepare_symbolic(args,r12=False):
-    counts=R12_COUNTS if r12 else SYMBOLIC_COUNTS
-    recipe=R12_RECIPE if r12 else SYMBOLIC_RECIPE
-    kind=R12_KIND if r12 else SYMBOLIC_KIND
-    data_kind='R12_TYPED_VISIT_AND_CTO_REPAIR'if r12 else'R11_SOURCE_BOUND_TIME_DATA_PACKAGE'
-    oracle=446 if r12 else 624
+def prepare_symbolic(args,r12=False,r13=False):
+    counts=R13_COUNTS if r13 else R12_COUNTS if r12 else SYMBOLIC_COUNTS
+    recipe=R13_RECIPE if r13 else R12_RECIPE if r12 else SYMBOLIC_RECIPE
+    kind=R13_KIND if r13 else R12_KIND if r12 else SYMBOLIC_KIND
+    data_kind='R13_DEV_DERIVED_TYPED_CORRECTION'if r13 else'R12_TYPED_VISIT_AND_CTO_REPAIR'if r12 else'R11_SOURCE_BOUND_TIME_DATA_PACKAGE'
+    oracle=366 if r13 else 446 if r12 else 624
     previous=verify(args.previous)
     freeze=json.loads(args.freeze.read_text())
     state=json.loads(args.previous_state.read_text())
     receipt=json.loads((args.repair_hf_parent/'receipt.json').read_text())
-    if (previous['kind']!=TIME_KIND or freeze.get('kind')!=data_kind
+    if (previous['kind']!=(R12_KIND if r13 else TIME_KIND) or freeze.get('kind')!=data_kind
             or freeze.get('counts')!=counts or freeze.get('testUploadedForTraining')is not False
             or freeze.get('optimizerUpdates')!=0 or freeze.get('independentOracleMatched')!=oracle
             or state.get('phase')!='REMOVED' or state.get('resourcesRemoved')is not True or state.get('failure')is not None
-            or state.get('optimizerUpdates')!=128 or receipt.get('step')!=128
-            or receipt.get('mlxAdapterSha256')!=SYMBOLIC_MLX or receipt.get('hfAdapterSha256')!=SYMBOLIC_HF):
+            or state.get('optimizerUpdates')!=(174 if r13 else 128) or receipt.get('step')!=(174 if r13 else 128)
+            or receipt.get('mlxAdapterSha256')!=(R13_MLX if r13 else SYMBOLIC_MLX) or receipt.get('hfAdapterSha256')!=(R13_HF if r13 else SYMBOLIC_HF)):
         raise ValueError('symbolic_reviewed_data_and_closed_r10_required')
     for name,digest in freeze['files'].items():
         if Path(name).is_absolute()or '..'in Path(name).parts or sha(args.data/name)!=digest:
@@ -953,16 +963,17 @@ def prepare_symbolic(args,r12=False):
     for src,dest in [(args.repair_parent/'adapters.safetensors','adapters.safetensors'),(args.repair_hf_parent/'adapter_model.safetensors','adapter_model.safetensors'),(args.repair_hf_parent/'receipt.json','receipt.json'),(args.previous_state,'previous-state.json'),(args.previous/'manifest.json','previous-manifest.json')]:shutil.copyfile(src,warm/dest)
     write(root/'repair-freeze.json',{'kind':freeze['kind'],'counts':counts,'sourceFreezeSha256':sha(args.freeze),'trainSha256':sha(root/'train.jsonl'),'devSha256':sha(root/'dev.jsonl'),'testRowsInBundle':0})
     manifest={k:previous[k]for k in('modelRevision','sourceRepo','sourceFiles','representedReceiptSha256','representedShards','expectedKeys','parentMlxSha256','parentMapping')}
-    manifest.update({'kind':kind,'optimizerAllowed':True,'productionActivation':False,'optimizerStateResumed':False,'recipe':dict(recipe),'counts':counts,'repairWarmstart':r12_warmstart()if r12 else symbolic_warmstart(),'testRowsInBundle':0,'allPrefixAndTargetTokensBound':True,'generationGrammarSeparators':[', ',': '],
+    manifest.update({'kind':kind,'optimizerAllowed':True,'productionActivation':False,'optimizerStateResumed':False,'recipe':dict(recipe),'counts':counts,'repairWarmstart':r13_warmstart()if r13 else r12_warmstart()if r12 else symbolic_warmstart(),'testRowsInBundle':0,'allPrefixAndTargetTokensBound':True,'generationGrammarSeparators':[', ',': '],
         'files':{str(p.relative_to(root)):sha(p)for p in root.rglob('*')if p.is_file()}})
     write(root/'manifest.json',manifest);verify(root);return manifest
 
 
 def verify_symbolic(root, manifest):
+    r13=manifest.get('kind')==R13_KIND
     r12=manifest.get('kind')==R12_KIND
-    counts=R12_COUNTS if r12 else SYMBOLIC_COUNTS
-    recipe=R12_RECIPE if r12 else SYMBOLIC_RECIPE
-    data_kind='R12_TYPED_VISIT_AND_CTO_REPAIR'if r12 else'R11_SOURCE_BOUND_TIME_DATA_PACKAGE'
+    counts=R13_COUNTS if r13 else R12_COUNTS if r12 else SYMBOLIC_COUNTS
+    recipe=R13_RECIPE if r13 else R12_RECIPE if r12 else SYMBOLIC_RECIPE
+    data_kind='R13_DEV_DERIVED_TYPED_CORRECTION'if r13 else'R12_TYPED_VISIT_AND_CTO_REPAIR'if r12 else'R11_SOURCE_BOUND_TIME_DATA_PACKAGE'
     import numpy as np
     from safetensors.numpy import load_file
     warm=root/'repair-parent'
@@ -970,13 +981,13 @@ def verify_symbolic(root, manifest):
     state=json.loads((warm/'previous-state.json').read_text())
     receipt=json.loads((warm/'receipt.json').read_text())
     freeze=json.loads((root/'repair-freeze.json').read_text())
-    if (manifest.get('repairWarmstart')!=(r12_warmstart()if r12 else symbolic_warmstart()) or manifest.get('optimizerStateResumed')is not False
-            or 'continuation'in manifest or previous.get('kind')!=TIME_KIND or previous.get('recipe')!=TIME_RECIPE
-            or previous.get('counts')!=TIME_COUNTS or previous.get('parentMapping')!=manifest['parentMapping']
+    if (manifest.get('repairWarmstart')!=(r13_warmstart()if r13 else r12_warmstart()if r12 else symbolic_warmstart()) or manifest.get('optimizerStateResumed')is not False
+            or 'continuation'in manifest or previous.get('kind')!=(R12_KIND if r13 else TIME_KIND) or previous.get('recipe')!=(R12_RECIPE if r13 else TIME_RECIPE)
+            or previous.get('counts')!=(R12_COUNTS if r13 else TIME_COUNTS) or previous.get('parentMapping')!=manifest['parentMapping']
             or state.get('phase')!='REMOVED' or state.get('resourcesRemoved')is not True or state.get('failure')is not None
-            or state.get('optimizerUpdates')!=128 or receipt.get('step')!=128 or receipt.get('factorsChangedFromParent')!=64
-            or receipt.get('mlxAdapterSha256')!=SYMBOLIC_MLX or receipt.get('hfAdapterSha256')!=SYMBOLIC_HF
-            or sha(warm/'adapters.safetensors')!=SYMBOLIC_MLX or sha(warm/'adapter_model.safetensors')!=SYMBOLIC_HF
+            or state.get('optimizerUpdates')!=(174 if r13 else 128) or receipt.get('step')!=(174 if r13 else 128) or receipt.get('factorsChangedFromParent')!=64
+            or receipt.get('mlxAdapterSha256')!=(R13_MLX if r13 else SYMBOLIC_MLX) or receipt.get('hfAdapterSha256')!=(R13_HF if r13 else SYMBOLIC_HF)
+            or sha(warm/'adapters.safetensors')!=(R13_MLX if r13 else SYMBOLIC_MLX) or sha(warm/'adapter_model.safetensors')!=(R13_HF if r13 else SYMBOLIC_HF)
             or freeze.get('kind')!=data_kind or freeze.get('counts')!=counts
             or freeze.get('testRowsInBundle')!=0 or freeze.get('trainSha256')!=sha(root/'train.jsonl')
             or freeze.get('devSha256')!=sha(root/'dev.jsonl')):
@@ -989,10 +1000,11 @@ def verify_symbolic(root, manifest):
         raise ValueError('symbolic_exact_gpu_mac_parent_required')
     rows=[json.loads(line)for line in(root/'train.jsonl').read_text().splitlines()]
     if (len(rows)!=counts['TRAIN'] or len({r['id']for r in rows})!=counts['TRAIN']
-            or sum(r.get('provenance')==('R12_TARGETED_REPAIR'if r12 else'POST_R10_SOURCE_BOUND_TEMPORAL_INTENT')for r in rows)!=(568 if r12 else 384)
-            or any(r.get('split')!='TRAIN'for r in rows) or len(training_batches(rows,recipe))!=(174 if r12 else 128)):
+            or sum(r.get('provenance')==('R13_TARGETED_CORRECTION'if r13 else'R12_TARGETED_REPAIR'if r12 else'POST_R10_SOURCE_BOUND_TEMPORAL_INTENT')for r in rows)!=(312 if r13 else 568 if r12 else 384)
+            or any(r.get('split')!='TRAIN'for r in rows) or len(training_batches(rows,recipe))!=(268 if r13 else 174 if r12 else 128)):
         raise ValueError('symbolic_train_only_sampler_changed')
-    diagnostic_dev_rows([json.loads(line)for line in(root/'dev.jsonl').read_text().splitlines()], R12_KIND if r12 else SYMBOLIC_KIND)
+    if r13 and (sum(r.get('source')=='R13_R12_TRAIN_RETENTION'for r in rows)!=96 or sum(r.get('source')=='R13_R10_TRAIN_REPLAY'for r in rows)!=128):raise ValueError('r13_train_retention_inventory_changed')
+    diagnostic_dev_rows([json.loads(line)for line in(root/'dev.jsonl').read_text().splitlines()], R13_KIND if r13 else R12_KIND if r12 else SYMBOLIC_KIND)
 
 
 def verify(root):
@@ -1003,6 +1015,7 @@ def verify(root):
     polish=manifest.get('kind')==POLISH_KIND
     alignment=manifest.get('kind')==ALIGNMENT_KIND
     resume=manifest.get('kind')==ALIGNMENT_RESUME_KIND
+    r13=manifest.get('kind')==R13_KIND
     r12=manifest.get('kind')==R12_KIND
     symbolic=manifest.get('kind')==SYMBOLIC_KIND
     time_focus=manifest.get('kind')==TIME_KIND
@@ -1010,9 +1023,9 @@ def verify(root):
     field=manifest.get('kind')==FIELD_KIND
     targeted=manifest.get('kind')==TARGETED_KIND
     alignment=alignment or resume
-    broad = r12 or symbolic or time_focus or calendar_round or field or targeted or manifest.get('kind') in (GRAMMAR_KIND,REPAIR_KIND,INTEGRATED_KIND,SWISS_KIND,POLISH_KIND,ALIGNMENT_KIND,ALIGNMENT_RESUME_KIND)
-    counts=R12_COUNTS if r12 else SYMBOLIC_COUNTS if symbolic else TIME_COUNTS if time_focus else CALENDAR_COUNTS if calendar_round else FIELD_COUNTS if field else TARGETED_COUNTS if targeted else ALIGNMENT_COUNTS if alignment else POLISH_COUNTS if polish else SWISS_COUNTS if swiss else {'TRAIN':3288,'DEV':748}if integrated else {'TRAIN':3144,'DEV':676} if repair else {'TRAIN':2920,'DEV':564} if broad else {'TRAIN':750,'DEV':76}
-    if (manifest.get('kind') not in (KIND, CONTINUATION_KIND, GRAMMAR_KIND,REPAIR_KIND,INTEGRATED_KIND,SWISS_KIND,POLISH_KIND,ALIGNMENT_KIND,ALIGNMENT_RESUME_KIND,TARGETED_KIND,FIELD_KIND,CALENDAR_KIND,TIME_KIND,SYMBOLIC_KIND,R12_KIND) or manifest.get('modelRevision') != REVISION
+    broad = r13 or r12 or symbolic or time_focus or calendar_round or field or targeted or manifest.get('kind') in (GRAMMAR_KIND,REPAIR_KIND,INTEGRATED_KIND,SWISS_KIND,POLISH_KIND,ALIGNMENT_KIND,ALIGNMENT_RESUME_KIND)
+    counts=R13_COUNTS if r13 else R12_COUNTS if r12 else SYMBOLIC_COUNTS if symbolic else TIME_COUNTS if time_focus else CALENDAR_COUNTS if calendar_round else FIELD_COUNTS if field else TARGETED_COUNTS if targeted else ALIGNMENT_COUNTS if alignment else POLISH_COUNTS if polish else SWISS_COUNTS if swiss else {'TRAIN':3288,'DEV':748}if integrated else {'TRAIN':3144,'DEV':676} if repair else {'TRAIN':2920,'DEV':564} if broad else {'TRAIN':750,'DEV':76}
+    if (manifest.get('kind') not in (KIND, CONTINUATION_KIND, GRAMMAR_KIND,REPAIR_KIND,INTEGRATED_KIND,SWISS_KIND,POLISH_KIND,ALIGNMENT_KIND,ALIGNMENT_RESUME_KIND,TARGETED_KIND,FIELD_KIND,CALENDAR_KIND,TIME_KIND,SYMBOLIC_KIND,R12_KIND,R13_KIND) or manifest.get('modelRevision') != REVISION
             or manifest.get('parentMlxSha256') != PARENT or manifest.get('productionActivation') is not False
             or manifest.get('testRowsInBundle') != 0 or len(manifest.get('expectedKeys', [])) != 427
             or len(set(manifest.get('expectedKeys', []))) != 427
@@ -1026,13 +1039,13 @@ def verify(root):
     for name, digest in manifest['files'].items():
         if Path(name).is_absolute() or '..' in Path(name).parts or sha(root / name) != digest:
             raise ValueError('dense9b_campaign_file_changed:' + name)
-    recipe = R12_RECIPE if r12 else SYMBOLIC_RECIPE if symbolic else TIME_RECIPE if time_focus else CALENDAR_RECIPE if calendar_round else FIELD_RECIPE if field else TARGETED_RECIPE if targeted else ALIGNMENT_RECIPE if alignment else POLISH_RECIPE if polish else SWISS_RECIPE if swiss else INTEGRATED_RECIPE if integrated else REPAIR_RECIPE if repair else GRAMMAR_RECIPE if broad else {'epochs': 1, 'gradientAccumulation': 4, 'learningRate': 2e-5,
+    recipe = R13_RECIPE if r13 else R12_RECIPE if r12 else SYMBOLIC_RECIPE if symbolic else TIME_RECIPE if time_focus else CALENDAR_RECIPE if calendar_round else FIELD_RECIPE if field else TARGETED_RECIPE if targeted else ALIGNMENT_RECIPE if alignment else POLISH_RECIPE if polish else SWISS_RECIPE if swiss else INTEGRATED_RECIPE if integrated else REPAIR_RECIPE if repair else GRAMMAR_RECIPE if broad else {'epochs': 1, 'gradientAccumulation': 4, 'learningRate': 2e-5,
             'warmupFraction': .07, 'weightDecay': 0.0, 'seed': 20261126, 'checkpointEvery': 20}
     if manifest['recipe'] != recipe:
         raise ValueError('dense9b_recipe_changed')
     if broad:
         verify_grammar(root, manifest)
-    if symbolic or r12:
+    if symbolic or r12 or r13:
         verify_symbolic(root,manifest)
     elif time_focus:
         verify_time_focus(root,manifest)
@@ -1123,13 +1136,13 @@ def worker_authority_valid(root, authority, heartbeat, now, guard_failed=False, 
 def worker(root):
     authority = json.loads((root / 'authority.json').read_text())
     kind=json.loads((root/'manifest.json').read_text()).get('kind')
-    if (kind in(ALIGNMENT_KIND,ALIGNMENT_RESUME_KIND,TARGETED_KIND,FIELD_KIND,CALENDAR_KIND,TIME_KIND,SYMBOLIC_KIND,R12_KIND)
+    if (kind in(ALIGNMENT_KIND,ALIGNMENT_RESUME_KIND,TARGETED_KIND,FIELD_KIND,CALENDAR_KIND,TIME_KIND,SYMBOLIC_KIND,R12_KIND,R13_KIND)
             and (authority.get('budgetMode')!='CURRENT_PREPAID_BALANCE_V1'
-                or authority.get('totalCeilingUsd')!=(8 if kind==R12_KIND else 7 if kind in (CALENDAR_KIND,TIME_KIND,SYMBOLIC_KIND,R12_KIND) else 15 if kind==FIELD_KIND else 9 if kind==ALIGNMENT_RESUME_KIND else 11))):
+                or authority.get('totalCeilingUsd')!=(8 if kind in (R12_KIND,R13_KIND) else 7 if kind in (CALENDAR_KIND,TIME_KIND,SYMBOLIC_KIND,R12_KIND,R13_KIND) else 15 if kind==FIELD_KIND else 9 if kind==ALIGNMENT_RESUME_KIND else 11))):
         raise ValueError('alignment_current_prepaid_authority_required')
     heartbeat = json.loads(Path('/tmp/backyrd-guard.ready').read_text())
     if (not worker_authority_valid(root, authority, heartbeat, time.time(), Path('/tmp/backyrd-guard.failed').exists(),
-            ceiling=authority.get('totalCeilingUsd') if kind in(ALIGNMENT_KIND,ALIGNMENT_RESUME_KIND,TARGETED_KIND,FIELD_KIND,CALENDAR_KIND,TIME_KIND,SYMBOLIC_KIND,R12_KIND) else 60 if kind in (SWISS_KIND,POLISH_KIND) else 50)
+            ceiling=authority.get('totalCeilingUsd') if kind in(ALIGNMENT_KIND,ALIGNMENT_RESUME_KIND,TARGETED_KIND,FIELD_KIND,CALENDAR_KIND,TIME_KIND,SYMBOLIC_KIND,R12_KIND,R13_KIND) else 60 if kind in (SWISS_KIND,POLISH_KIND) else 50)
             or authority.get('manifestSha256') != sha(root / 'manifest.json')
             or os.getpid() != os.getpgrp()):
         raise ValueError('dense9b_execution_authority_invalid')
@@ -1245,7 +1258,7 @@ def train_gpu(root, manifest, authority, result):
         shutil.copyfile(root / 'mlx-adapter-config.json', path / 'mlx-adapter-config.json')
         write(path / 'receipt.json', {'step': step, 'status': status, 'elapsedSeconds': time.time()-started,
             'mlxAdapterSha256': sha(path / 'adapters.safetensors'), 'hfAdapterSha256': sha(path / 'adapter_model.safetensors'),
-            'parentMlxSha256': manifest['continuation']['warmStartMlxSha256'] if manifest['kind']==ALIGNMENT_RESUME_KIND else manifest['repairWarmstart']['mlxSha256'] if manifest['kind']in(POLISH_KIND,ALIGNMENT_KIND,TARGETED_KIND,FIELD_KIND,CALENDAR_KIND,TIME_KIND,SYMBOLIC_KIND,R12_KIND) else SWISS_MLX if manifest['kind']==SWISS_KIND else INTEGRATED_MLX if manifest['kind']==INTEGRATED_KIND else REPAIR_MLX if manifest['kind']==REPAIR_KIND else PARENT,
+            'parentMlxSha256': manifest['continuation']['warmStartMlxSha256'] if manifest['kind']==ALIGNMENT_RESUME_KIND else manifest['repairWarmstart']['mlxSha256'] if manifest['kind']in(POLISH_KIND,ALIGNMENT_KIND,TARGETED_KIND,FIELD_KIND,CALENDAR_KIND,TIME_KIND,SYMBOLIC_KIND,R12_KIND,R13_KIND) else SWISS_MLX if manifest['kind']==SWISS_KIND else INTEGRATED_MLX if manifest['kind']==INTEGRATED_KIND else REPAIR_MLX if manifest['kind']==REPAIR_KIND else PARENT,
             'originalMacAnchorMlxSha256':PARENT,'factorsChangedFromParent': changed,
             'optimizerStateResumed': False, 'optimizerStateSaved': False,
             'optimizerResetAtStep': manifest.get('continuation',{}).get('startStep')})
@@ -1268,12 +1281,12 @@ def train_gpu(root, manifest, authority, result):
         'optimizerUpdates': 0, 'generationParityClaimed': False})
     if not compatible:
         raise ValueError('dense9b_parent_mac_gpu_compatibility_screen_failed')
-    if manifest['kind'] in (CONTINUATION_KIND,REPAIR_KIND,INTEGRATED_KIND,SWISS_KIND,POLISH_KIND,ALIGNMENT_KIND,ALIGNMENT_RESUME_KIND,TARGETED_KIND,FIELD_KIND,CALENDAR_KIND,TIME_KIND,SYMBOLIC_KIND,R12_KIND):
+    if manifest['kind'] in (CONTINUATION_KIND,REPAIR_KIND,INTEGRATED_KIND,SWISS_KIND,POLISH_KIND,ALIGNMENT_KIND,ALIGNMENT_RESUME_KIND,TARGETED_KIND,FIELD_KIND,CALENDAR_KIND,TIME_KIND,SYMBOLIC_KIND,R12_KIND,R13_KIND):
         # Explicit weights-only warmstart; the original Mac anchor above was
         # checked again before applying checkpoint100. Adam moments start fresh.
-        repairing=manifest['kind']in(REPAIR_KIND,INTEGRATED_KIND,SWISS_KIND,POLISH_KIND,ALIGNMENT_KIND,TARGETED_KIND,FIELD_KIND,CALENDAR_KIND,TIME_KIND,SYMBOLIC_KIND,R12_KIND)
+        repairing=manifest['kind']in(REPAIR_KIND,INTEGRATED_KIND,SWISS_KIND,POLISH_KIND,ALIGNMENT_KIND,TARGETED_KIND,FIELD_KIND,CALENDAR_KIND,TIME_KIND,SYMBOLIC_KIND,R12_KIND,R13_KIND)
         swiss=manifest['kind']==SWISS_KIND
-        polish=manifest['kind']in(POLISH_KIND,ALIGNMENT_KIND,TARGETED_KIND,FIELD_KIND,CALENDAR_KIND,TIME_KIND,SYMBOLIC_KIND,R12_KIND)
+        polish=manifest['kind']in(POLISH_KIND,ALIGNMENT_KIND,TARGETED_KIND,FIELD_KIND,CALENDAR_KIND,TIME_KIND,SYMBOLIC_KIND,R12_KIND,R13_KIND)
         integrated=manifest['kind']==INTEGRATED_KIND
         warm = load_file(str(root/('repair-parent' if repairing else 'continuation')/'adapter_model.safetensors'))
         if set(warm) != set(normalized) or optimizer.state:
@@ -1297,7 +1310,7 @@ def train_gpu(root, manifest, authority, result):
             write(result/'repair-parent-loaded.json',{'status':'PASS','startStep':0,
                 'all64FactorsEqualSavedCheckpoint':True,'warmStartMlxSha256':manifest['repairWarmstart']['mlxSha256'] if polish else SWISS_MLX if swiss else INTEGRATED_MLX if integrated else REPAIR_MLX,
                 'warmStartHfSha256':manifest['repairWarmstart']['hfSha256'] if polish else SWISS_HF if swiss else INTEGRATED_HF if integrated else REPAIR_HF,'optimizerStateResumed':False,'optimizerReset':True,
-                **({'priorR10SelectedOptimizerUpdates':128} if manifest['kind']in(SYMBOLIC_KIND,R12_KIND) else {'priorR9SelectedOptimizerUpdates':128} if manifest['kind']==TIME_KIND else {'priorR8SelectedOptimizerUpdates':256} if manifest['kind']==CALENDAR_KIND else {'priorR7TargetedOptimizerUpdates':156} if manifest['kind']==FIELD_KIND else {'priorR6AlignmentOptimizerUpdates':348} if manifest['kind']==TARGETED_KIND else {'priorR5PolishOptimizerUpdates':100} if manifest['kind']==ALIGNMENT_KIND else {'priorR5OptimizerUpdates':600} if polish else {'priorR4OptimizerUpdates':930} if swiss else {'priorR3OptimizerUpdates':957}if integrated else{'priorR2OptimizerUpdates':1460}),
+                **({'priorR12SelectedOptimizerUpdates':174} if manifest['kind']==R13_KIND else {'priorR10SelectedOptimizerUpdates':128} if manifest['kind']in(SYMBOLIC_KIND,R12_KIND,R13_KIND) else {'priorR9SelectedOptimizerUpdates':128} if manifest['kind']==TIME_KIND else {'priorR8SelectedOptimizerUpdates':256} if manifest['kind']==CALENDAR_KIND else {'priorR7TargetedOptimizerUpdates':156} if manifest['kind']==FIELD_KIND else {'priorR6AlignmentOptimizerUpdates':348} if manifest['kind']==TARGETED_KIND else {'priorR5PolishOptimizerUpdates':100} if manifest['kind']==ALIGNMENT_KIND else {'priorR5OptimizerUpdates':600} if polish else {'priorR4OptimizerUpdates':930} if swiss else {'priorR3OptimizerUpdates':957}if integrated else{'priorR2OptimizerUpdates':1460}),
                 'originalMacAnchorProbeRepeatedBeforeWarmstart':True})
         else:
             write(result/'continuation-loaded.json', {'status':'PASS','startStep':100,
@@ -1365,14 +1378,14 @@ def train_gpu(root, manifest, authority, result):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('command', choices=['prepare', 'prepare-grammar','prepare-repair','prepare-integrated','prepare-swiss','prepare-polish','prepare-alignment','prepare-alignment-continuation','prepare-targeted','prepare-field','prepare-calendar','prepare-time-focus', 'prepare-symbolic-time','prepare-r12', 'worker'])
+    parser.add_argument('command', choices=['prepare', 'prepare-grammar','prepare-repair','prepare-integrated','prepare-swiss','prepare-polish','prepare-alignment','prepare-alignment-continuation','prepare-targeted','prepare-field','prepare-calendar','prepare-time-focus', 'prepare-symbolic-time','prepare-r12','prepare-r13', 'worker'])
     parser.add_argument('--root', type=Path)
     for name in ('output', 'catalog', 'payload', 'model', 'adapter', 'represented', 'mac-losses', 'data', 'previous',
                  'repair-parent','repair-hf-parent','previous-state','freeze'):
         parser.add_argument('--' + name, type=Path)
     args = parser.parse_args()
-    if args.command in ('prepare', 'prepare-grammar','prepare-repair','prepare-integrated','prepare-swiss','prepare-polish','prepare-alignment','prepare-alignment-continuation','prepare-targeted','prepare-field','prepare-calendar','prepare-time-focus','prepare-symbolic-time','prepare-r12'):
-        prepared = prepare_symbolic(args,r12=True) if args.command=='prepare-r12' else prepare_symbolic(args) if args.command=='prepare-symbolic-time' else prepare_targeted(args,time_focus=True) if args.command=='prepare-time-focus' else prepare_targeted(args,calendar_round=True) if args.command=='prepare-calendar' else prepare_targeted(args,field=True) if args.command=='prepare-field' else prepare_targeted(args) if args.command=='prepare-targeted' else prepare_alignment_resume(args) if args.command=='prepare-alignment-continuation' else prepare_integrated(args,alignment=True) if args.command=='prepare-alignment' else prepare_integrated(args,calibrated=True,polish=True) if args.command=='prepare-polish' else prepare_integrated(args,calibrated=True) if args.command=='prepare-swiss' else prepare_integrated(args)if args.command=='prepare-integrated'else prepare_repair(args) if args.command=='prepare-repair' else prepare_grammar(args) if args.command == 'prepare-grammar' else prepare(args)
+    if args.command in ('prepare', 'prepare-grammar','prepare-repair','prepare-integrated','prepare-swiss','prepare-polish','prepare-alignment','prepare-alignment-continuation','prepare-targeted','prepare-field','prepare-calendar','prepare-time-focus','prepare-symbolic-time','prepare-r12','prepare-r13'):
+        prepared = prepare_symbolic(args,r13=True) if args.command=='prepare-r13' else prepare_symbolic(args,r12=True) if args.command=='prepare-r12' else prepare_symbolic(args) if args.command=='prepare-symbolic-time' else prepare_targeted(args,time_focus=True) if args.command=='prepare-time-focus' else prepare_targeted(args,calendar_round=True) if args.command=='prepare-calendar' else prepare_targeted(args,field=True) if args.command=='prepare-field' else prepare_targeted(args) if args.command=='prepare-targeted' else prepare_alignment_resume(args) if args.command=='prepare-alignment-continuation' else prepare_integrated(args,alignment=True) if args.command=='prepare-alignment' else prepare_integrated(args,calibrated=True,polish=True) if args.command=='prepare-polish' else prepare_integrated(args,calibrated=True) if args.command=='prepare-swiss' else prepare_integrated(args)if args.command=='prepare-integrated'else prepare_repair(args) if args.command=='prepare-repair' else prepare_grammar(args) if args.command == 'prepare-grammar' else prepare(args)
         print(json.dumps({'kind': prepared['kind'], 'counts': prepared['counts'], 'testRowsInBundle': 0}))
     else:
         try:

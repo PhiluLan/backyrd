@@ -110,4 +110,157 @@ export async function prepareRepairCases(out,replayFile,forbiddenQueriesFile){
  const receipt={kind:'R12_TYPED_VISIT_AND_CTO_REPAIR',authored:{TRAIN:568,DEV:128,TEST:144},replayRows:128,counts:{TRAIN:696,DEV:128},families:REPAIR_FAMILIES,sourceHashes:Object.fromEntries(['TRAIN','DEV','TEST'].map(split=>[split,contentHash(authored.filter(r=>r.split===split))])),previousQueriesChecked:forbidden.size,testUploadedForTraining:false,independentHumanReview:false,productionActivation:false};
  await writeFile(resolve(out,'authored-receipt.json'),JSON.stringify(receipt,null,2)+'\n',{flag:'wx'});return receipt;
 }
+
+/** DEV-derived correction stage. TEST targets and queries remain untouched. */
+export function correctionCases(){
+ const rows=[];
+ const goals=[{value:'beer',de:'Bier trinken',ch:'Bier trinke'},{value:'coffee',de:'Kaffee trinken',ch:'Kaffee trinke'},{value:'tea',de:'Tee trinken',ch:'Tee trinke'},{value:'lunch',de:'Mittagessen',ch:'Zmittag esse'}];
+ function add(family,query,locale,facts,timeValue=null,durationMinutes=null,extra={}){
+  const i=rows.length,sample=Number.parseInt(contentHash({query}).slice(-8),16),month=[0,1,2,9,11][Math.floor(sample/4)%5],ref={now:new Date(Date.UTC(2033+sample%4,month,month===1?28:month===11?31:17,[0,11,22,23][Math.floor(sample/20)%4],[11,41,56,55][Math.floor(sample/80)%4])).toISOString(),timezone:'Europe/Zurich'};
+  const target={meaning:{facts,...extra.meaning}};if(timeValue)target.meaning.facts.push(F('when','time.visit_intent',timeValue));
+  const checked=validateNuknukR12Search(target,{query,reference:ref});if(checked.search.requestState!=='EXECUTABLE')throw Error('r13_gold_invalid:'+i);
+  const request=buildNuknukR12SearchRequest({query,reference:ref});
+  rows.push({id:'r13-train-correction-'+i,split:'TRAIN',family,locale,scenarioGroup:'r13-train-'+family,query,reference:ref,intent:timeValue?r12TimeOperation(timeValue):null,r12TimeValue:timeValue,expectedTime:timeValue?checked.resolutions[0].result:null,durationMinutes,expectations:extra.expectations??null,target:orderForSchema(target,request.outputSchema,request.outputSchema),messages:[{role:'system',content:request.instructions},{role:'user',content:request.input}],provenance:'R13_TARGETED_CORRECTION',source:'R13_DEV_DERIVED_CONTRAST',...(extra.parentCaseId?{parentCaseId:extra.parentCaseId}:{})});
+ }
+ for(let day=0;day<3;day++)for(let language=0;language<2;language++)for(let frame=0;frame<4;frame++)for(let g=0;g<4;g++){
+  const swiss=language===1,city=cities[(day+g+frame+language)%cities.length],goal=goals[g],word=(swiss?['hüt','morn','übermorn']:['heute','morgen','übermorgen'])[day],purpose=swiss?goal.ch:goal.de;
+  const query=(swiss?[
+   `Zum ${purpose} z ${city} meine ich ${word}, d Uhrziit isch no offe.`,
+   `Min Uusflug nach ${city} zum ${purpose} söll ${word} sii.`,
+   `Als Bsuechstag fürs ${purpose} z ${city} isch ${word} plant.`,
+   `Ich wett z ${city} ${purpose}; mit em Tag meine ich ${word}, nöd en bestimmte Ziitpunkt.`
+  ]:[
+   `Zum ${purpose} in ${city} meine ich ${word}, die Uhrzeit ist noch offen.`,
+   `Mein Ausflug nach ${city} zum ${purpose} soll ${word} stattfinden.`,
+   `Als Besuchstag fürs ${purpose} in ${city} ist ${word} geplant.`,
+   `Ich möchte in ${city} ${purpose}; als Tag meine ich ${word}, ohne einen bestimmten Beginn.`
+  ])[frame];
+  add('days',query,swiss?'de-CH':'de',[F('place','location.destination',city),goalFact(goal.value)],{kind:'DAYS_FROM_TODAY',days:day});
+ }
+ for(const minutes of [90,120])for(let mode=0;mode<2;mode++)for(let language=0;language<2;language++)for(let frame=0;frame<6;frame++){
+  const swiss=language===1,city=cities[(frame+mode+language)%cities.length],goal=goals[(frame+mode)%4],purpose=swiss?goal.ch:goal.de;
+  const query=mode===0?(swiss?[
+   `Als Bsuechsziit fürs ${purpose} z ${city} stelle ich mer i ${minutes} Minute vor.`,
+   `Z ${city} go ${purpose}: i ${minutes} Minute möcht i loslegge.`,
+   `Für min Bsuech z ${city} zum ${purpose} hani en Start i ${minutes} Minute im Sinn.`,
+   `Mini Bsuechsziit fürs ${purpose} z ${city} isch i ${minutes} Minute.`,
+   `D Ziit vom Bsuech z ${city} fürs ${purpose} meine ich i ${minutes} Minute.`,
+   `Bsueche wett i öppis zum ${purpose} z ${city} i ${minutes} Minute.`
+  ]:[
+   `Als Besuchszeit fürs ${purpose} in ${city} stelle ich mir in ${minutes} Minuten vor.`,
+   `In ${city} zum ${purpose}: in ${minutes} Minuten möchte ich anfangen.`,
+   `Für meinen Besuch in ${city} zum ${purpose} plane ich den Start in ${minutes} Minuten.`,
+   `Meine Besuchszeit fürs ${purpose} in ${city} ist in ${minutes} Minuten.`,
+   `Die Zeit meines Besuchs in ${city} fürs ${purpose} meine ich in ${minutes} Minuten.`,
+   `Besuchen möchte ich etwas zum ${purpose} in ${city} in ${minutes} Minuten.`
+  ])[frame]:(swiss?[
+   `Mini Ziit fürs ${purpose} z ${city} isch insgesamt ${minutes} Minute inklusiv Hin- und Rückwäg.`,
+   `Zum ${purpose} z ${city} hani ${minutes} Minute Ziit, alli Wäg scho mit drin.`,
+   `Z ${city} ${purpose}; de ganz Uusflug inklusiv Aareis und Heimwäg darf ${minutes} Minute duure.`,
+   `S Ziitbudget zum ${purpose} z ${city} isch ${minutes} Minute, mit Hin- und Rückfahrt.`,
+   `Ich ha insgesamt ${minutes} Minute fürs ${purpose} z ${city}, inklusive Wäg hi und zrugg.`,
+   `Mit allem drum und dra hani fürs ${purpose} z ${city} ${minutes} Minute; d Wäg zälled mit.`
+  ]:[
+   `Meine Zeit fürs ${purpose} in ${city} beträgt insgesamt ${minutes} Minuten inklusive Hin- und Rückweg.`,
+   `Zum ${purpose} in ${city} habe ich ${minutes} Minuten Zeit, alle Wege schon eingerechnet.`,
+   `In ${city} ${purpose}; der ganze Ausflug mit Anreise und Heimweg darf ${minutes} Minuten dauern.`,
+   `Das Zeitbudget zum ${purpose} in ${city} beträgt ${minutes} Minuten mit Hin- und Rückfahrt.`,
+   `Ich habe insgesamt ${minutes} Minuten fürs ${purpose} in ${city}, einschliesslich Weg hin und zurück.`,
+   `Mit allem zusammen habe ich fürs ${purpose} in ${city} ${minutes} Minuten; die Wege zählen mit.`
+  ])[frame];
+  const facts=[F('place','location.destination',city),goalFact(goal.value)];if(mode===1)facts.push(F('duration','time.duration',{amount:minutes,operator:'LTE',unit:'MINUTES',measurementScope:'AVAILABLE_TOTAL',includes:['TRAVEL','ACTIVITY','RETURN']}));
+  add(mode===0?'plus-'+minutes:'duration-not-delay',query,swiss?'de-CH':'de',facts,mode===0?{kind:'MINUTES_FROM_NOW',minutes}:null,mode===1?minutes:null);
+ }
+ for(let month=0;month<12;month++)for(let language=0;language<2;language++){
+  const swiss=language===1,city=cities[(month+language)%cities.length],goal=goals[(month+language)%4];
+  const query=swiss?`Ich plane z ${city} ${goal.ch}, und zwar im ${monthNames[month]} vom nächschte Johr.`:`Ich plane in ${city} ${goal.de}, und zwar im ${monthNames[month]} des nächsten Jahres.`;
+  add('month-next-year',query,swiss?'de-CH':'de',[F('place','location.destination',city),goalFact(goal.value)],{kind:'MONTH_NEXT_YEAR',month:monthEnums[month]});
+ }
+ const intro=(swiss,city,v)=>(swiss?[
+  `Für en Uusflug z ${city} bruuche mer das: `,`Mis Vorhabe z ${city} isch: `,`Bitte suech z ${city} öppis fürs Folgende: `,`Z ${city} söll de Bsuech so sii: `
+ ]:[`Für einen Ausflug in ${city} brauchen wir Folgendes: `,`Mein Vorhaben in ${city} ist: `,`Bitte suche in ${city} etwas für Folgendes: `,`In ${city} soll der Besuch so sein: `])[v%4];
+ for(let mode=0;mode<4;mode++)for(let language=0;language<2;language++)for(let v=0;v<4;v++){
+  const swiss=language===1,city=cities[(mode+language+v)%cities.length],area=mode===1?{value:'outdoor',modality:'PREFERRED'}:mode===2?{value:'indoor',modality:'REQUIRED'}:null,temperature=v<2?'warm_water':v===2?'cool_water':null;
+  const water=temperature?(swiss?` S Wasser mues ${temperature==='warm_water'?'warm':'chüel'} sii.`:` Das Wasser muss ${temperature==='warm_water'?'warm':'kühl'} sein.`):'';
+  const areaText=(swiss?['',' Am liebschte dusse.',' Es mues dinne sii.',' Ob dinne oder dusse isch egal.']:['',' Am liebsten draussen.',' Es muss drinnen sein.',' Ob drinnen oder draussen ist egal.'])[mode];
+  const query=intro(swiss,city,v)+(swiss?'schwümme.':'schwimmen.')+water+areaText;
+  const facts=[F('place','location.destination',city),...(temperature?[F('temperature','offer.temperature',temperature)]:[]),F('goal','experience.activity','swimming')];if(area)facts.push(F('area','offer.area',area.value,area.modality));
+  add('area-grounding',query,swiss?'de-CH':'de',facts,null,null,{expectations:{goal:'swimming',temperature,noTemperature:temperature===null,area}});
+ }
+ for(let mode=0;mode<3;mode++)for(let language=0;language<2;language++)for(let v=0;v<(mode===0?8:4);v++){
+  const swiss=language===1,city=cities[(v+mode+language)%cities.length];
+  let ending=(swiss?['erscht e Usstellig und direkt nachher am gliiche Ort Kaffee trinke.','erscht e Usstellig und nachher Kaffee trinke; de Ort darf en andere sii.','e Usstellig bsueche und Kaffee trinke am gliiche Ort, d Reihefolg isch frei.']:['erst eine Ausstellung und direkt danach am gleichen Ort Kaffee trinken.','erst eine Ausstellung und danach Kaffee trinken; der Ort darf ein anderer sein.','eine Ausstellung besuchen und Kaffee trinken am gleichen Ort, die Reihenfolge ist frei.'])[mode];
+  if(mode===0&&v%4!==0)ending=swiss?['','erscht e Usstellig und nachher det Kaffee trinke.','e Usstellig bsueche und aaschlüssend det Kaffee trinke.','zersch e Usstellig aaluege und nachher genau det Kaffee trinke.'][v%4]:['','zuerst eine Ausstellung und danach dort Kaffee trinken.','eine Ausstellung besuchen und anschliessend dort Kaffee trinken.','erst eine Ausstellung ansehen und danach genau dort Kaffee trinken.'][v%4];
+  const bindings=[];if(mode!==2)bindings.push({kind:'SEQUENCE',factIds:['goal','drink']});if(mode!==1)bindings.push({kind:'SAME_PLACE',factIds:['goal','drink']});if(v%2)bindings.reverse();
+  add('sequence-same-place',intro(swiss,city,v)+ending,swiss?'de-CH':'de',[F('place','location.destination',city),F('goal','experience.activity','exhibition','REQUIRED',['a1']),F('drink','food.drink','coffee','REQUIRED',['a2'])],null,null,{meaning:{entities:[{id:'a1',kind:'ACTIVITY',label:'Ausstellung'},{id:'a2',kind:'ACTIVITY',label:'Kaffee'}],bindings},expectations:{goal:'exhibition',secondGoal:'coffee',sequence:mode!==2,samePlace:mode!==1}});
+ }
+ for(let mode=0;mode<4;mode++)for(let language=0;language<2;language++)for(let v=0;v<4;v++){
+  const swiss=language===1,city=cities[(v+mode+language)%cities.length];const facts=[F('place','location.destination',city)];let expectations;
+  if(mode===0&&v>=2){const value=v===2?'loud':'quiet',goal=v===2?'beer':'coffee',clause=swiss?(v===2?'Bier trinke; es mues luut sii.':'Kaffee trinke; es mues ruhig sii.'):(v===2?'Bier trinken; es muss laut sein.':'Kaffee trinken; es muss ruhig sein.');add('context-no-extra-demand',intro(swiss,city,v)+clause,swiss?'de-CH':'de',[F('place','location.destination',city),goalFact(goal),F('noise','atmosphere.noise',value)],null,null,{expectations:{goal,noise:{value,modality:'REQUIRED'}}});continue;}
+  const clause=(swiss?[
+   'is Museum go; s Sandwich bring i sälber mit und mues es dörfe esse.',
+   'Schach spiele; luut isch au erlaubt und s Budget isch no offe.',
+   'zu viert is Museum, zwei sind vegan; mir wänd det nüt esse, s Bier trinked mir erscht dehei.',
+   'z viert in es Restaurant zum Esse; für zwei devo bruuche mer vegani Optione.'
+  ]:[
+   'ins Museum gehen; das Sandwich bringe ich selbst mit und muss es essen dürfen.',
+   'Schach spielen; laut ist auch erlaubt und das Budget ist noch offen.',
+   'zu viert ins Museum, zwei sind vegan; wir wollen dort nichts essen, das Bier trinken wir erst zuhause.',
+   'zu viert in ein Restaurant zum Essen; für zwei davon brauchen wir vegane Optionen.'
+  ])[mode];
+  if(mode===0){facts.push(F('goal','offer.kind','MUSEUM'),F('permission','participation.permission','own_food'),F('foodContext','food.dish','sandwich','CONTEXT'));expectations={goal:'museum',ownFood:true,noMeal:true};}
+  if(mode===1){facts.push(F('goal','experience.activity','chess'),F('noise','atmosphere.noise','loud','NOT_REQUIRED'));expectations={goal:'chess',openNoise:true,noBudget:true};}
+  if(mode===2){facts.push(F('goal','offer.kind','MUSEUM'),F('count','people.count',{amount:4,operator:'EQ',unit:'PEOPLE'}),F('dietContext','food.diet','vegan','CONTEXT'),F('drinkContext','food.drink','beer','CONTEXT'),F('mealNotNeeded','food.meal','meal','NOT_REQUIRED'));expectations={goal:'museum',groupTotal:4,noMeal:true,noDrink:true,noRequiredDiet:true};}
+  if(mode===3){facts.push(F('goal','offer.kind','RESTAURANT'),F('meal','food.meal','meal'),F('vegan','food.diet','vegan'),F('count','people.count',{amount:4,operator:'EQ',unit:'PEOPLE'}));expectations={goal:'restaurant',groupTotal:4,vegan:true};}
+  add('context-no-extra-demand',intro(swiss,city,v)+clause,swiss?'de-CH':'de',facts,null,null,{expectations});
+ }
+ for(let language=0;language<2;language++)for(let v=0;v<4;v++){
+  const swiss=language===1,current=v%2?'Zürich':'Zug',city=v%2?'Zug':'Zürich';
+  const query=(swiss?[
+   `Jetzt bini no z ${current}; min Kaffi-Bsuech söll aber z ${city} sii.`,
+   `Mis Ziel zum Kaffi trinke isch ${city}, jetzt bini no z ${current}.`,
+   `Jetzt wart i z ${current}; sueche wett i es Kaffi z ${city}.`,
+   `Zum Kaffi trinke wett i z ${city}; jetzt bini no z ${current}, das isch nume min momentane Standort.`
+  ]:[
+   `Jetzt bin ich noch in ${current}; mein Kaffeebesuch soll aber in ${city} sein.`,
+   `Mein Ziel zum Kaffeetrinken ist ${city}, jetzt bin ich noch in ${current}.`,
+   `Jetzt warte ich in ${current}; suchen möchte ich ein Café in ${city}.`,
+   `Zum Kaffeetrinken möchte ich nach ${city}; jetzt bin ich noch in ${current}, das ist nur mein momentaner Standort.`
+  ])[v];
+  add('location-intent',query,swiss?'de-CH':'de',[F('place','location.destination',city),goalFact(),F('currentContext','time.original','jetzt','CONTEXT')],null,null,{expectations:{goal:'coffee',city}});
+ }
+ for(let mode=0;mode<2;mode++)for(let language=0;language<2;language++)for(let v=0;v<4;v++){
+  const swiss=language===1,city=cities[(mode+language+v)%cities.length];
+  const clause=mode===0?(swiss?['Kaffee trinke, ohni vorher müesse reserviere.','Kaffee trinke, ohni dass mer müend reserviere.','Kaffee trinke; mir müend ohni Reservation chönne ine.','Kaffee trinke; spontane Zuegang ohni Reservation isch Pflicht.']:['Kaffee trinken, ohne vorher reservieren zu müssen.','Kaffee trinken, ohne dass wir reservieren müssen.','Kaffee trinken; wir müssen ohne Reservation hineinkommen können.','Kaffee trinken; spontaner Zugang ohne Reservation ist Pflicht.'])[v]:(swiss?['Kaffee trinke; spontan mues es nöd sii, reserviere isch okay.','Kaffee trinke; ohni Reservation isch kei Muss, mir chönd reserviere.','Kaffee trinke; spontane Zuegang isch nöd nötig.','Kaffee trinke; mer bruuched nöd zwingend spontan chönne ine.']:['Kaffee trinken; spontan muss es nicht sein, reservieren ist okay.','Kaffee trinken; ohne Reservation ist kein Muss, wir können reservieren.','Kaffee trinken; spontaner Zugang ist nicht nötig.','Kaffee trinken; wir brauchen keinen zwingend spontanen Zugang.'])[v];
+  add('booking-polarity',intro(swiss,city,v)+clause,swiss?'de-CH':'de',[F('place','location.destination',city),goalFact(),F('booking','participation.booking','spontaneous',mode===0?'REQUIRED':'NOT_REQUIRED')],null,null,{expectations:{goal:'coffee',booking:mode===0?'REQUIRED':'NOT_REQUIRED'}});
+ }
+ for(let mode=0;mode<2;mode++)for(let language=0;language<2;language++)for(let v=0;v<2;v++){
+  const swiss=language===1,city=cities[(mode+language+v)%cities.length],modality=mode===0?'REQUIRED':'PREFERRED';const clause=swiss?(mode===0?'e Usstellig ganz uf eigeti Fuuscht bsueche, ohni Füehrig.':'e Usstellig am liebschte uf eigeti Fuuscht bsueche.'):(mode===0?'eine Ausstellung ganz auf eigene Faust besuchen, ohne Führung.':'eine Ausstellung am liebsten auf eigene Faust besuchen.');
+  add('guidance-polarity',intro(swiss,city,v)+clause,swiss?'de-CH':'de',[F('place','location.destination',city),F('goal','experience.activity','exhibition'),F('format','participation.format','self_guided',modality)],null,null,{expectations:{goal:'exhibition',format:{value:'self_guided',modality}}});
+ }
+ const groupsToTrain=[[2,[6,11]],[3,[5,12]],[4,[4,9]],[2,[8]]];
+ for(const[adults,ages]of groupsToTrain)for(let language=0;language<2;language++)for(let v=0;v<2;v++){
+  const swiss=language===1,city=cities[(adults+v+language)%cities.length],ageText=ages.join(' und ');const query=intro(swiss,city,v)+(swiss?`${adults} Erwachseni gönd mit ${ages.length===1?'eim Chind':ages.length+' Chind'} is Museum; ${ages.length===1?'s Chind isch':'d Chind sind'} ${ageText} Jahr alt.`:`${adults} Erwachsene gehen mit ${ages.length===1?'einem Kind':ages.length+' Kindern'} ins Museum; ${ages.length===1?'das Kind ist':'die Kinder sind'} ${ageText} Jahre alt.`);
+  const entities=[{id:'g1',kind:'GROUP',label:'Gesamtgruppe',members:['ga',...ages.map((_,i)=>'c'+(i+1))]},{id:'ga',kind:'GROUP',label:'Erwachsene'},...ages.map((_,i)=>({id:'c'+(i+1),kind:'PERSON',label:'Kind'}))];
+  const facts=[F('place','location.destination',city),F('goal','offer.kind','MUSEUM'),F('adultCount','people.count',{amount:adults,operator:'EQ',unit:'PEOPLE'},'REQUIRED',['ga']),F('adultRole','people.relationship','adult','CONTEXT',['ga'])];ages.forEach((age,i)=>facts.push(F('age'+i,'people.age',{amount:age,operator:'EQ',unit:'YEARS'},'CONTEXT',['c'+(i+1)]),F('child'+i,'people.relationship','child','CONTEXT',['c'+(i+1)])));
+  add('group-age',query,swiss?'de-CH':'de',facts,null,null,{meaning:{entities},expectations:{goal:'museum',groupTotal:adults+ages.length,ages}});
+ }
+ if(rows.length!==312)throw Error('r13_correction_inventory');return rows;
+}
+export async function prepareCorrectionCases(out,r12Package,forbiddenQueriesFile){
+ await mkdir(out,{recursive:false});const readRows=async name=>(await readFile(resolve(r12Package,name+'-authored.jsonl'),'utf8')).trim().split('\n').map(JSON.parse);
+ const priorTrain=await readRows('train'),dev=await readRows('dev'),test=await readRows('test'),corrections=correctionCases();
+ const retention=REPAIR_FAMILIES.filter(f=>!['days','plus-90','plus-120'].includes(f)).flatMap(f=>priorTrain.filter(r=>r.provenance==='R12_TARGETED_REPAIR'&&r.family===f).slice(0,8)).map(r=>({...r,source:'R13_R12_TRAIN_RETENTION'}));
+ const replay=priorTrain.filter(r=>r.source==='R12_PREVIOUS_TRAIN_REPLAY').map(r=>({...r,source:'R13_R10_TRAIN_REPLAY'}));
+ if(retention.length!==96||replay.length!==128)throw Error('r13_retention_inventory');
+ const normalize=q=>q.normalize('NFKC').trim().toLocaleLowerCase('de-CH');
+ const forbidden=new Set([...JSON.parse(await readFile(forbiddenQueriesFile,'utf8')),...priorTrain.map(r=>r.query),...dev.map(r=>r.query),...test.map(r=>r.query)].map(normalize));
+ if(corrections.some(r=>forbidden.has(normalize(r.query))))throw Error('r13_correction_query_overlap');
+ const train=[...corrections,...retention,...replay],all=[...train,...dev,...test];if(new Set(all.map(r=>r.id)).size!==all.length||new Set(all.map(r=>normalize(r.query))).size!==all.length)throw Error('r13_duplicate_or_split_overlap');
+ for(const [split,rows]of [['train',train],['dev',dev],['test',test]])await writeFile(resolve(out,split+'-authored.jsonl'),rows.map(r=>JSON.stringify(r)).join('\n')+'\n',{flag:'wx'});
+ await writeFile(resolve(out,'output-schema.json'),await readFile(resolve(r12Package,'output-schema.json')),{flag:'wx'});
+ const receipt={kind:'R13_DEV_DERIVED_TYPED_CORRECTION',counts:{TRAIN:536,DEV:128,TEST:144},newCorrections:312,retentionFromR12Train:96,originalTrainReplay:128,expectedOracleChecks:366,previousQueriesChecked:forbidden.size,devUsedForSelection:true,candidateTestExposureBeforeThisRound:0,testTargetsUnchanged:true,testUploadedForTraining:false,independentHumanReview:false,productionActivation:false};
+ await writeFile(resolve(out,'authored-receipt.json'),JSON.stringify(receipt,null,2)+'\n',{flag:'wx'});return receipt;
+}
+
 if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href){const[out,replay,forbidden]=process.argv.slice(2);console.log(JSON.stringify(await prepareRepairCases(resolve(out),resolve(replay),resolve(forbidden))));}

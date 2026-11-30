@@ -71,6 +71,7 @@ export function evaluateRepairFacts(row,plan){
   checks.formatConsistent=!facts.some(f=>f.key==='participation.format'&&f.modality==='REQUIRED'&&text(f,wanted.value==='self_guided'?'guided':'self_guided'));
  }
  if(expected.temperature)checks.temperature=has('offer.temperature',expected.temperature);
+ if(expected.noTemperature)checks.noTemperature=!facts.some(f=>hard(f)&&(f.key==='offer.temperature'||['offer.feature','offer.facility'].includes(f.key)&&['warm_water','cool_water','heated_pool'].some(value=>text(f,value))));
  if(expected.secondGoal){
   const first=facts.filter(f=>['experience.activity','offer.kind'].includes(f.key)&&f.modality==='REQUIRED'&&text(f,expected.goal));
   const second=facts.filter(f=>['food.drink','experience.activity'].includes(f.key)&&f.modality==='REQUIRED'&&text(f,expected.secondGoal));
@@ -104,24 +105,26 @@ export function evaluateRepairFacts(row,plan){
  if(expected.noRequiredDiet)checks.noRequiredDiet=!facts.some(f=>f.key==='food.diet'&&f.modality==='REQUIRED');
  if(expected.vegan)checks.vegan=has('food.diet','vegan');
  if(expected.noBudget)checks.noBudget=!facts.some(f=>f.key.startsWith('budget.')&&hard(f));
+ if(expected.noise)checks.noise=has('atmosphere.noise',expected.noise.value,expected.noise.modality);
  if(expected.openNoise)checks.openNoise=!facts.some(f=>f.key==='atmosphere.noise'&&hard(f));
  return {id:row.id,ok:Object.values(checks).every(Boolean),stage:'SEMANTIC',family:row.family,locale:row.locale,checks};
 }
 export async function freezeEvaluation(packageDir,controlsPath,out,phase='TEST',options={}){
  if(!['DEV','TEST'].includes(phase))throw Error('evaluation_phase_invalid');
  const rows=(await readFile(resolve(packageDir,phase.toLowerCase()+'-authored.jsonl'),'utf8')).trim().split('\n').map(JSON.parse);
- const repair=options.repair===true;
+ const repair=options.repair===true,candidate=options.candidateKind??'r12';
+ if(repair&&!['r12','r13'].includes(candidate))throw Error('repair_candidate_alias_invalid');
  const old=phase==='TEST'&&!options.controls?JSON.parse(await readFile(controlsPath,'utf8')).evaluation:[];
  const controls=(phase==='TEST'&&options.controls?options.controls:[...old.slice(112,122),...old.slice(132,142)]).map(r=>({...r,control:true}));
  if(rows.length!==(phase==='TEST'?144:repair?128:96)||controls.length!==(phase==='TEST'?20:0)||rows.some(r=>r.split!==phase))throw Error('r11_evaluation_inventory_changed');
  await mkdir(out,{recursive:false});
  const cases=[...rows,...controls];
  await writeFile(resolve(out,'cases.json'),JSON.stringify(cases)+'\n',{flag:'wx'});
- for(const kind of ['r10',repair?'r12':'r11']){
-  const requests=cases.map(row=>{const p=(kind==='r12'||repair&&phase==='DEV'?buildNuknukR12SearchRequest:kind==='r10'?buildNuknukR10SearchRequest:buildNuknukR11SearchRequest)(row);return {id:row.id,body:{model:`nuknuk-9b-${kind}`,stream:false,temperature:0,max_tokens:2048,chat_template_kwargs:{enable_thinking:false},messages:[{role:'system',content:p.instructions},{role:'user',content:p.input}],response_format:{type:'json_schema',json_schema:{name:'nuknuk_compact_search',strict:true,schema:p.outputSchema}}}};});
+ for(const kind of ['r10',repair?candidate:'r11']){
+  const requests=cases.map(row=>{const p=(repair&&(kind!=='r10'||phase==='DEV')?buildNuknukR12SearchRequest:kind==='r10'?buildNuknukR10SearchRequest:buildNuknukR11SearchRequest)(row);return {id:row.id,body:{model:`nuknuk-9b-${kind}`,stream:false,temperature:0,max_tokens:2048,chat_template_kwargs:{enable_thinking:false},messages:[{role:'system',content:p.instructions},{role:'user',content:p.input}],response_format:{type:'json_schema',json_schema:{name:'nuknuk_compact_search',strict:true,schema:p.outputSchema}}}};});
   await writeFile(resolve(out,kind+'-requests.json'),JSON.stringify(requests)+'\n',{flag:'wx'});
  }
- await writeFile(resolve(out,'freeze.json'),JSON.stringify({source:repair?'R12_TYPED_VISIT_AND_CTO_REPAIR':'POST_R10_SOURCE_BOUND_TEMPORAL_INTENT',...(repair?{candidateKind:'r12',baselineProtocol:phase==='DEV'?'r12':'r10',policyVersion:'nuknuk.training-quality@2',modelSelection:'checkpoint174 a priori'}:{}),phase,mode:'FREE_GENERATION',holdoutStatus:phase==='TEST'?'UNVERIFIED':'DEV',casesHash:contentHash(cases),testCases:phase==='TEST'?144:0,devCases:phase==='DEV'?(repair?128:96):0,knownControls:controls.length,controlPurpose:'paired canonical/semantic regression checks; not an independent new quality score',modelSelection:repair?'checkpoint174 a priori':'checkpoint128 a priori',maxCandidatePauseSeconds:repair?3600:2400,productionActivation:false},null,2)+'\n',{flag:'wx'});
+ await writeFile(resolve(out,'freeze.json'),JSON.stringify({source:repair?'R12_TYPED_VISIT_AND_CTO_REPAIR':'POST_R10_SOURCE_BOUND_TEMPORAL_INTENT',...(repair?{candidateKind:candidate,candidateProtocol:'r12',baselineProtocol:phase==='DEV'?'r12':'r10',policyVersion:'nuknuk.training-quality@2'}:{}),phase,mode:'FREE_GENERATION',holdoutStatus:phase==='TEST'?'UNVERIFIED':'DEV',casesHash:contentHash(cases),testCases:phase==='TEST'?144:0,devCases:phase==='DEV'?(repair?128:96):0,knownControls:controls.length,controlPurpose:'paired canonical/semantic regression checks; not an independent new quality score',modelSelection:repair?(options.modelSelection??'checkpoint174 a priori'):'checkpoint128 a priori',maxCandidatePauseSeconds:repair?(candidate==='r13'?3900:3600):2400,productionActivation:false},null,2)+'\n',{flag:'wx'});
  return {cases:cases.length,phase,heldOut:phase==='TEST'?144:0,controls:controls.length};
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href){
@@ -130,10 +133,10 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).hr
  else if(mode==='freeze-dev')console.log(JSON.stringify(await freezeEvaluation(resolve(a),null,resolve(b),'DEV')));
  else if(mode==='score'){
   const rows=JSON.parse(await readFile(resolve(a,'cases.json'),'utf8')),records=(await readFile(b,'utf8')).trim().split('\n').map(JSON.parse),map=new Map(records.map(r=>[r.id,r]));
-  const kind=c;if(!['r10','r11','r12'].includes(kind))throw Error('evaluation_profile_required');
+  const kind=c;if(!['r10','r11','r12','r13'].includes(kind))throw Error('evaluation_profile_required');
   const ids=new Set(rows.map(r=>r.id));if(records.length!==map.size||records.some(r=>!ids.has(r.id)))throw Error('duplicate_or_unknown_response');
   const freeze=JSON.parse(await readFile(resolve(a,'freeze.json'),'utf8'));
-  const protocol=kind==='r10'?(freeze.baselineProtocol??kind):kind;
+  const protocol=kind==='r10'?(freeze.baselineProtocol??kind):(freeze.candidateProtocol??kind);
   const scores=rows.filter(r=>map.has(r.id)).map(r=>evaluateTemporalAnswer(r,map.get(r.id),{kind:protocol,model:`nuknuk-9b-${kind}`}));
   console.log(JSON.stringify({kind,completed:scores.length,expected:rows.length,timeCorrect:scores.filter(s=>s.stage==='SEMANTIC'&&s.ok).length,timeTotal:rows.filter(r=>!r.control&&map.has(r.id)).length,controlsCanonicalAccepted:scores.filter(s=>s.stage==='CONTROL_CANONICAL'&&s.ok).length,scores},null,2));
  }else throw Error('Usage: freeze package controls-payload out | freeze-dev package out | score evaluation-dir records.jsonl r10|r11');

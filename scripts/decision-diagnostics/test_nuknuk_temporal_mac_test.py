@@ -99,6 +99,21 @@ class RestorationTests(unittest.TestCase):
         with patch.object(mac,'sha',return_value='changed'):
             with self.assertRaisesRegex(ValueError,'frozen_input_changed'):mac.validate_pause_budget(plan)
 
+    def test_r13_needs_a_new_window_instead_of_reusing_r12_approval(self):
+        with TemporaryDirectory() as folder:
+            base=Path(folder);authority=base/'authorization.json';common={'maximumSecondsEach':3900,'maximumRequestsEach':292}
+            mac.write(authority,{'macTestWindows':{**common,'count':2}})
+            with patch.object(mac,'health')as health:
+                with self.assertRaisesRegex(ValueError,'fresh_repair_window'):mac.prepare_repair(base/'new',base,base,'r13',authority)
+                health.assert_not_called()
+            mac.write(authority,{'macTestWindows':{**common,'count':1,'allowedKinds':['r13']}})
+            with patch.object(mac,'health',return_value=None):
+                with self.assertRaisesRegex(ValueError,'original_r10_not_ready'):mac.prepare_repair(base/'new',base,base,'r13',authority)
+        plan={'kind':'R12_AUTHORIZED_MATCHED_MAC_TEST','testKind':'r13','maxOutageSeconds':3900,'evaluationBudgetSeconds':3600,'independentRestoreAtSeconds':3660,'blocks':[{'count':128},{'count':164}],'boundFiles':{'frozen':'same'}}
+        with patch.object(mac,'sha',return_value='same'):
+            mac.validate_pause_budget(plan)
+            with self.assertRaisesRegex(ValueError,'unapproved_mac_outage_budget'):mac.validate_pause_budget({**plan,'maxOutageSeconds':3901})
+
     def test_changed_original_plist_prevents_silent_bootstrap(self):
         with TemporaryDirectory() as folder:
             root = Path(folder)

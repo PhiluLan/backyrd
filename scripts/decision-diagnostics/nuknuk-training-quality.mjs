@@ -11,7 +11,8 @@ export const QUALITY_POLICY = Object.freeze({
 });
 
 export const REPAIR_QUALITY_POLICY = Object.freeze({...QUALITY_POLICY,version:'nuknuk.training-quality@2',families:Object.freeze([...QUALITY_POLICY.families,'booking-polarity','guidance-polarity','area-grounding','sequence-same-place','location-intent','group-age','context-no-extra-demand'])});
-function policyFor(version){if(!version||version===QUALITY_POLICY.version)return QUALITY_POLICY;if(version===REPAIR_QUALITY_POLICY.version)return REPAIR_QUALITY_POLICY;throw Error('unknown_quality_policy');}
+export const CONTINUATION_QUALITY_POLICY=Object.freeze({...REPAIR_QUALITY_POLICY,version:'nuknuk.training-quality@3',parentDevRetention:true,requiredControls:Object.freeze(['cto-05-booking-preference','cto-06-exhibition-negation','cto-07-warm-water','cto-10-sequence-same-place'])});
+function policyFor(version){if(!version||version===QUALITY_POLICY.version)return QUALITY_POLICY;if(version===REPAIR_QUALITY_POLICY.version)return REPAIR_QUALITY_POLICY;if(version===CONTINUATION_QUALITY_POLICY.version)return CONTINUATION_QUALITY_POLICY;throw Error('unknown_quality_policy');}
 
 // Exact one-sided paired sign test on discordant cases. Neither token loss nor
 // the number of correct JSON documents is evidence of semantic improvement.
@@ -83,6 +84,17 @@ function assessPhase(phase, name, reasons, policy=QUALITY_POLICY) {
   return { total: cases.size, baselineCorrect, candidateCorrect, improved, regressed, scenarioImproved, scenarioRegressed, pairedScenarioTailProbability: p, groups };
 }
 
+function assessParentRetention(input,policy,reasons){
+ if(!policy.parentDevRetention)return null;
+ const parent=input.parentDev,dev=input.dev;
+ if(!parent||parent.mode!=='FREE_GENERATION'||parent.transportErrors?.candidate!==0){reasons.push('DEV_PARENT_REFERENCE_REQUIRED');return null;}
+ if(JSON.stringify(parent.cases)!==JSON.stringify(dev?.cases))throw Error('dev_parent_case_inventory_changed');
+ const before=index(parent.candidate,'parent_dev_candidate','ok',[true,false]),after=index(dev.candidate,'dev_candidate','ok',[true,false]);
+ if(before.size!==dev.cases.length||dev.cases.some(row=>!before.has(row.id)))throw Error('dev_parent_scores_incomplete');
+ const groups={};for(const family of policy.families){const ids=dev.cases.filter(row=>row.family===family).map(row=>row.id);const previous=ids.filter(id=>before.get(id)).length,current=ids.filter(id=>after.get(id)).length;groups[family]={parent:previous,candidate:current};if(current<previous)reasons.push(`DEV_PARENT_FAMILY_REGRESSION:${family}`);}
+ return {groups};
+}
+
 export function assessTrainingQuality(input) {
   const reasons = [];
   const report = { policy: QUALITY_POLICY, eligibleForPromotion: false, automaticActivation: false, reasons };
@@ -91,6 +103,7 @@ export function assessTrainingQuality(input) {
     const policy=policyFor(input.policyVersion);report.policy=policy;
     report.dev = assessPhase(input.dev, 'DEV', reasons,policy);
     report.test = assessPhase(input.test, 'TEST', reasons,policy);
+    report.parentRetention=assessParentRetention(input,policy,reasons);
     if (input.dev && input.test) {
       const ids = new Set(input.dev.cases?.map(row => row.id));
       const queries = new Set(input.dev.cases?.map(row => row.query?.normalize('NFKC').trim().toLocaleLowerCase('de-CH')));
@@ -103,6 +116,7 @@ export function assessTrainingQuality(input) {
       if (status === 'REVIEW') reasons.push(`CONTROL_REVIEW_REQUIRED:${id}`);
       if (before.get(id) === 'PASS' && status !== 'PASS') reasons.push(`CONTROL_REGRESSION:${id}`);
     }
+    for(const id of policy.requiredControls??[])if(after.get(id)!=='PASS')reasons.push(`REQUIRED_CONTROL_NOT_FIXED:${id}`);
     for (const metric of ['meanSeconds', 'p95Seconds']) {
       const b = input.latency?.baseline?.[metric], c = input.latency?.candidate?.[metric];
       if (![b, c].every(n => typeof n === 'number' && Number.isFinite(n) && n > 0)) throw Error(`latency_invalid:${metric}`);
@@ -117,10 +131,10 @@ export function assessTrainingQuality(input) {
 
 // DEV may veto TEST, but never establish release eligibility on its own.
 export function assessDevReadiness(input){
- const reasons=[];let dev=null;
- try{dev=assessPhase(input.dev,'DEV',reasons,policyFor(input.policyVersion));}
+ const reasons=[];let dev=null,parentRetention=null;
+ try{const policy=policyFor(input.policyVersion);dev=assessPhase(input.dev,'DEV',reasons,policy);parentRetention=assessParentRetention(input,policy,reasons);}
  catch(error){reasons.push(`INVALID_EVIDENCE:${error.message}`);}
- return {testAllowed:reasons.length===0,eligibleForPromotion:false,automaticActivation:false,reasons,dev};
+ return {testAllowed:reasons.length===0,eligibleForPromotion:false,automaticActivation:false,reasons,dev,parentRetention};
 }
 
 // Build evidence from completed native responses, not from caller-entered pass counts.
@@ -130,13 +144,13 @@ export async function buildTrainingEvidence(devRoot, testRoot) {
   const json = async path => JSON.parse(await readFile(path, 'utf8'));
   const digest = bytes => createHash('sha256').update(bytes).digest('hex');
   const bindings = {};let policyVersion=QUALITY_POLICY.version;
-  async function loadPhase(root, name) {
+  async function loadPhase(root, name, bindingPrefix=name) {
     if (!root) return null;
     const cases = await json(resolve(root, 'cases.json'));
     const freeze = await json(resolve(root, 'freeze.json'));
     if (freeze.casesHash !== contentHash(cases)) throw Error('frozen_cases_changed');
     if(freeze.policyVersion)policyVersion=policyFor(freeze.policyVersion).version;
-    const candidate=freeze.candidateKind??'r11';if(!['r11','r12'].includes(candidate))throw Error('candidate_profile_invalid');
+    const candidate=freeze.candidateKind??'r11';if(!['r11','r12','r13'].includes(candidate))throw Error('candidate_profile_invalid');
     const data = { mode: 'FREE_GENERATION', holdoutStatus: name === 'TEST' ? freeze.holdoutStatus ?? 'UNVERIFIED' : 'DEV', cases: cases.filter(row => !row.control), transportErrors: {} };
     for (const kind of ['r10', candidate]) {
       const receipt = await json(resolve(root, kind + '-receipt.json'));
@@ -152,9 +166,9 @@ export async function buildTrainingEvidence(devRoot, testRoot) {
         if (!Number.isFinite(record.seconds) || record.seconds <= 0) throw Error('native_latency_invalid');
       }
       const key = kind === 'r10' ? 'baseline' : 'candidate';
-      data[key] = data.cases.map(row => ({ id: row.id, ok: evaluateTemporalAnswer(row, byId.get(row.id), { kind:kind==='r10'?(freeze.baselineProtocol??kind):kind, model: `nuknuk-9b-${kind}` }).ok }));
+      data[key] = data.cases.map(row => ({ id: row.id, ok: evaluateTemporalAnswer(row, byId.get(row.id), { kind:kind==='r10'?(freeze.baselineProtocol??kind):(freeze.candidateProtocol??kind), model: `nuknuk-9b-${kind}` }).ok }));
       data.transportErrors[key] = records.filter(row => row.status !== 200).length;
-      bindings[name + '-' + kind] = { adapterSha256: receipt.adapterSha256, requestsSha256: digest(requestRaw), responsesSha256: digest(responseRaw), casesHash: freeze.casesHash };
+      bindings[bindingPrefix + '-' + kind] = { adapterSha256: receipt.adapterSha256, requestsSha256: digest(requestRaw), responsesSha256: digest(responseRaw), casesHash: freeze.casesHash };
       if (name === 'TEST') {
         const values = records.map(row => row.seconds).sort((a,b) => a-b);
         data[key + 'Latency'] = { meanSeconds: values.reduce((a,b) => a+b, 0) / values.length, p95Seconds: values[Math.ceil(.95 * values.length) - 1] };
@@ -163,7 +177,10 @@ export async function buildTrainingEvidence(devRoot, testRoot) {
     return data;
   }
   const dev = await loadPhase(devRoot, 'DEV'), test = await loadPhase(testRoot, 'TEST');
-  if(!testRoot)return {policyVersion,dev,bindings};
+  const selectedPolicy=policyVersion;let parentDev=null;
+  if(devRoot){const freeze=await json(resolve(devRoot,'freeze.json'));if(freeze.parentDevRoot){if(resolve(freeze.parentDevRoot)===resolve(devRoot))throw Error('parent_dev_root_is_current_candidate');const parentFreeze=await json(resolve(freeze.parentDevRoot,'freeze.json'));if(parentFreeze.candidateKind!==freeze.parentDevKind||digest(await readFile(resolve(freeze.parentDevRoot,freeze.parentDevKind+'-receipt.json')))!==freeze.parentDevReceiptSha256)throw Error('parent_dev_receipt_changed');parentDev=await loadPhase(resolve(freeze.parentDevRoot),'DEV','PARENT_DEV');if(bindings['PARENT_DEV-'+freeze.parentDevKind].adapterSha256!==freeze.parentDevAdapterSha256)throw Error('parent_dev_adapter_changed');}}
+  policyVersion=selectedPolicy;
+  if(!testRoot)return {policyVersion,dev,parentDev,bindings};
   const controls = {};
   const candidate=(await json(resolve(testRoot,'freeze.json'))).candidateKind??'r11';
   const allCases = await json(resolve(testRoot, 'cases.json'));
@@ -179,7 +196,7 @@ export async function buildTrainingEvidence(devRoot, testRoot) {
   const latency = { baseline: test.baselineLatency, candidate: test.candidateLatency };
   delete test.baselineLatency; delete test.candidateLatency;
   bindings.evaluatorSha256 = digest(await readFile(new URL('./nuknuk-temporal-evaluate.mjs', import.meta.url)));
-  return { policyVersion, dev, test, controls, latency, bindings, testUse: 'first sealed inference only; exposed tests cannot be reused to select another candidate' };
+  return { policyVersion, dev, parentDev, test, controls, latency, bindings, testUse: 'first sealed inference only; exposed tests cannot be reused to select another candidate' };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {

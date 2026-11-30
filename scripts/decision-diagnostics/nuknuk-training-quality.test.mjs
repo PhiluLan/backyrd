@@ -106,3 +106,34 @@ test('R12 requires all fifteen DEV groups and cannot use DEV alone as release ev
  input.dev.candidate[2].ok=false;assert.equal(assessDevReadiness(input).testAllowed,false);
  assert.equal(assessTrainingQuality(input).eligibleForPromotion,false);
 });
+
+test('continuation keeps parent gains and must fix all four CTO controls',async()=>{
+ const {CONTINUATION_QUALITY_POLICY,assessDevReadiness}=await import('./nuknuk-training-quality.mjs');
+ const e=evidence();e.policyVersion=CONTINUATION_QUALITY_POLICY.version;
+ for(const phase of [e.dev,e.test])for(const family of CONTINUATION_QUALITY_POLICY.families.slice(8))for(let i=0;i<2;i++){
+  const split=phase===e.dev?'DEV':'TEST',row={id:`${split}-${family}-${i}`,family,split,scenarioGroup:`${split}-${family}`,query:`${split} ${family} ${i}`,locale:i?'de-CH':'de'};phase.cases.push(row);phase.baseline.push({id:row.id,ok:false});phase.candidate.push({id:row.id,ok:true});
+ }
+ e.parentDev=structuredClone(e.dev);
+ for(const id of CONTINUATION_QUALITY_POLICY.requiredControls){e.controls.baseline.push({id,status:'FAIL'});e.controls.candidate.push({id,status:'PASS'});}
+ assert.equal(assessTrainingQuality(e).eligibleForPromotion,true);assert.equal(assessDevReadiness(e).testAllowed,true);
+ const missing=structuredClone(e);delete missing.parentDev;assert.equal(assessDevReadiness(missing).testAllowed,false);
+ const regression=structuredClone(e);regression.dev.candidate[1].ok=false;assert.ok(assessDevReadiness(regression).reasons.includes('DEV_PARENT_FAMILY_REGRESSION:now'));
+ const unfixed=structuredClone(e);unfixed.controls.candidate.at(-1).status='FAIL';assert.ok(assessTrainingQuality(unfixed).reasons.includes('REQUIRED_CONTROL_NOT_FIXED:cto-10-sequence-same-place'));
+});
+
+test('R13 evidence reads its unchanged interface and pins the real parent receipt',async()=>{
+ const {mkdtemp,mkdir,writeFile,readFile,rm}=await import('node:fs/promises'),{tmpdir}=await import('node:os'),{join}=await import('node:path'),{createHash}=await import('node:crypto');
+ const {repairCases}=await import('./nuknuk-r12-cases.mjs'),{contentHash}=await import('../../packages/decision-vnext-core/dist/canonical.js'),{buildTrainingEvidence}=await import('./nuknuk-training-quality.mjs');
+ const base=await mkdtemp(join(tmpdir(),'nuknuk-fixture-evidence-')),parent=join(base,'parent'),current=join(base,'current'),row=repairCases().find(r=>r.split==='DEV'&&r.family==='plus-90'),cases=[row],hash=v=>createHash('sha256').update(v).digest('hex');
+ async function native(root,kind,adapter){
+  const body={model:'nuknuk-9b-'+kind},requests=JSON.stringify([{id:row.id,body}])+'\n',records=JSON.stringify({id:row.id,requestSha256:hash(JSON.stringify(body)),seconds:1,status:200,response:{model:body.model,choices:[{finish_reason:'stop',message:{content:JSON.stringify(row.target)}}]}})+'\n';
+  await writeFile(join(root,kind+'-requests.json'),requests);await writeFile(join(root,kind+'-responses.jsonl'),records);await writeFile(join(root,kind+'-receipt.json'),JSON.stringify({fixture:true,completed:1,adapterSha256:adapter,requestsSha256:hash(requests),responsesSha256:hash(records)}));
+ }
+ try{
+  for(const root of [parent,current]){await mkdir(root);await writeFile(join(root,'cases.json'),JSON.stringify(cases));}
+  await writeFile(join(parent,'freeze.json'),JSON.stringify({casesHash:contentHash(cases),candidateKind:'r12',baselineProtocol:'r12',policyVersion:'nuknuk.training-quality@2'}));await native(parent,'r10','baseline-adapter');await native(parent,'r12','parent-adapter');
+  await writeFile(join(current,'freeze.json'),JSON.stringify({casesHash:contentHash(cases),candidateKind:'r13',candidateProtocol:'r12',baselineProtocol:'r12',policyVersion:'nuknuk.training-quality@3',parentDevRoot:parent,parentDevKind:'r12',parentDevReceiptSha256:hash(await readFile(join(parent,'r12-receipt.json'))),parentDevAdapterSha256:'parent-adapter'}));await native(current,'r10','baseline-adapter');await native(current,'r13','child-adapter');
+  const evidence=await buildTrainingEvidence(current,null);assert.equal(evidence.policyVersion,'nuknuk.training-quality@3');assert.equal(evidence.dev.candidate[0].ok,true);assert.equal(evidence.parentDev.candidate[0].ok,true);assert.equal(evidence.bindings['PARENT_DEV-r12'].adapterSha256,'parent-adapter');
+  const receipt=JSON.parse(await readFile(join(parent,'r12-receipt.json'),'utf8'));await writeFile(join(parent,'r12-receipt.json'),JSON.stringify({...receipt,changed:true}));await assert.rejects(buildTrainingEvidence(current,null),/parent_dev_receipt_changed/);
+ }finally{await rm(base,{recursive:true,force:true});}
+});
