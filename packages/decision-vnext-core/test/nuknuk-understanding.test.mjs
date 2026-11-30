@@ -10,6 +10,48 @@ import { binding, offer, profile, prop, worldFact } from './librarian-matching-f
 import { buildNuknukAssessmentRequest, validateNuknukAssessment, assessWithNuknuk } from '../dist/nuknuk-grounded-assessment.js';
 import { buildPilotCohort, pilotReviewMarkdown, PILOT_PLAN_HASH } from '../../../scripts/decision-diagnostics/nuknuk-pilot-cohort.mjs';
 
+test('explicit step-free offer access bridges the executable family without changing meaning or provenance', async()=>{
+ const reference={now:'2026-10-14T10:00:00+02:00',timezone:'Europe/Zurich'};
+ const query='Mein Vater kommt mit Rollator; das Museum in Willisau muss stufenlos sein.';
+ const raw={meaning:{entities:[{id:'a1',kind:'ACTIVITY',label:'a1'},{id:'p0',kind:'PERSON',label:'p0'},{id:'p1',kind:'PERSON',label:'p1'}],facts:[
+  {id:'f1',key:'offer.kind',modality:'REQUIRED',basis:'EXPLICIT',subjectIds:['a1'],value:{text:'MUSEUM'}},
+  {id:'f2',key:'location.destination',modality:'REQUIRED',basis:'EXPLICIT',subjectIds:['a1'],value:{text:'Willisau'}},
+  {id:'f3',key:'people.role',modality:'CONTEXT',basis:'EXPLICIT',subjectIds:['p0'],value:{text:'self'}},
+  {id:'f4',key:'people.relationship',modality:'CONTEXT',basis:'EXPLICIT',subjectIds:['p1'],value:{text:'father'}},
+  {id:'f5',key:'people.mobility_aid',modality:'CONTEXT',basis:'EXPLICIT',subjectIds:['p1'],value:{text:'rollator'}},
+  {id:'f6',key:'offer.access',modality:'REQUIRED',basis:'EXPLICIT',subjectIds:['a1'],value:{text:'step_free'}},
+ ]}};
+ const saved=structuredClone(raw);
+ const canonical=structuredClone(raw);canonical.meaning.facts[5].key='participation.accessibility';
+ for(const modality of ['REQUIRED','PREFERRED','EXCLUDED','NOT_REQUIRED']){
+  const variant=structuredClone(raw);variant.meaning.facts[5].modality=modality;
+  const result=validateNuknukCompactSearch(variant,{query,reference});
+  assert.equal(result.requestState,'EXECUTABLE');
+  assert.deepEqual(result.searchMeaning.facts.find(f=>f.id==='f6'),{...variant.meaning.facts[5],key:'participation.accessibility'});
+  assert.equal(result.output.facts.find(f=>f.id==='f6').key,'offer.access');
+ }
+ assert.deepEqual(raw,saved);
+ const bridged=validateNuknukCompactSearch(raw,{query,reference});
+ assert.deepEqual(bridged.plan,validateNuknukCompactSearch(canonical,{query,reference}).plan);
+ const {search}=await import('./librarian-matching-fixtures.mjs');
+ const museum=profile([offer('exhibition','PERMANENT_EXHIBITION',['inside'],[],[])],undefined,'MUSEUM');
+ const candidate=(id,value)=>{
+  const b=binding(id,museum,value===null?[]:[worldFact('accessibility.step_free_entrance',value,{resolution:value?'KNOWN_TRUE':'KNOWN_FALSE',authorizedUseCases:['HARD_CONSTRAINTS','ACCESSIBILITY']})]);
+  b.decisionProjection.facts.find(f=>f.key==='location.locality').value='Willisau';return b;
+ };
+ const catalog=[candidate(1,true),candidate(2,false),candidate(3,null)];
+ const actual=search(bridged.plan,catalog,{authority:{city:'Willisau',now:reference.now}});
+ const expected=search(validateNuknukCompactSearch(canonical,{query,reference}).plan,catalog,{authority:{city:'Willisau',now:reference.now}});
+ assert.deepEqual(actual,expected);
+ assert.equal(actual.ranked.length,1);
+ assert.equal(actual.ranked[0].spotId,catalog[0].decisionProjection.spotId);
+ // Unknown access rules stay unsupported; unrelated families are not repaired.
+ const unknown=structuredClone(raw);unknown.meaning.facts[5].value.text='nur über einen privaten Hintereingang';
+ assert.equal(validateNuknukCompactSearch(unknown,{query,reference}).requestState,'UNSUPPORTED_CAPABILITY');
+ const unrelated=structuredClone(raw);unrelated.meaning.facts[5].key='food.drink';
+ assert.throws(()=>validateNuknukCompactSearch(unrelated,{query,reference}),/nuknuk_meaning_contract_failed/);
+});
+
 test('a source money bound rejects reversed polarity or changed preference without rewriting it',()=>{
  const reference={now:'2026-11-23T09:00:00Z',timezone:'Europe/Zurich'};
  const evaluate=(query,operator,modality='REQUIRED',amount=30)=>validateNuknukCompactSearch({meaning:{facts:[
