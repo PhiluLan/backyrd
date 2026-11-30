@@ -1,0 +1,120 @@
+{
+  "release": "nuknuk-gedankenblitz-2026-11-30",
+  "status": "TESTFLIGHT_INTERNAL_AVAILABLE",
+  "sourceMainSha": "d4efabd05396385d5198d445c2aa8138038c4e39",
+  "implementationPullRequests": [
+    828,
+    829
+  ],
+  "mainRiskGateRunId": 46502203378,
+  "certification": {
+    "runId": 46502345605,
+    "deliveryTarget": "IOS_OTA",
+    "manifestHash": "7cca7df9234ff1b18d78082617da68e11945b4d304147c207e832acc9fabaf77",
+    "artifactId": 15419612556,
+    "artifactDigest": "sha256:e4646526f5ca15431ae2ef7f26a2782b54cb58d3a410756eb3951aa739979f4d",
+    "identityVerified": true,
+    "otaHermesSha256": "162b094beba709862b1e42bae3d60168e0e50cd33214cd5912c8aabad8a42d82"
+  },
+  "nativeCiArtifact": {
+    "sourceSha": "d4efabd05396385d5198d445c2aa8138038c4e39",
+    "buildId": "52b7ef59-32d2-4707-ba2b-29b8695148b9",
+    "appVersion": "1.1.2",
+    "buildNumber": "64",
+    "bundleIdentifier": "com.philipplanger.backyrd",
+    "runtimeVersion": "1.1.2",
+    "ipaSha256": "30c1cb3008110aad9234594b4e6f3a825ebd1b5933d2480959321ee39317be73",
+    "nativeCodeSignature": "VALID",
+    "riveFrameworkPresent": true,
+    "riveAssetSha256": "c3151bae4f8e54c3d95e326f2aa581f71b450fcf413c4e77dc0347ef9c318dcf",
+    "riveAssetPaths": [
+      "assets/assets/characters/nuknuk/runtime/nuknuk.riv"
+    ],
+    "launchAssetSha256": "7fc03176018e599591fd180fcb59c88666bc71c6573763cbe365271435670a8d",
+    "physicalIphoneRenderingVerified": false,
+    "buildUrl": "https://expo.dev/accounts/philipplanger/projects/backyrd/builds/52b7ef59-32d2-4707-ba2b-29b8695148b9",
+    "productionReleaseGuard": "PASS_TYPECHECK_LINT_CONTRACTS_RELEASE_VALIDATION",
+    "ciLogSha256": "8ca1f5107332262617ac6a42858ecab3a413b29bd1fd525d23f9bceeed89e7b2",
+    "rebuiltAtSubmission": false,
+    "artifactBoundary": "The native EAS CI IPA is source-bound to the certified Main, downloaded and hash-verified, then submitted unchanged to Apple. Its embedded Hermes bundle is a distinct native-build artifact, not the IOS_OTA Hermes bytes. No OTA was published.",
+    "submissionUsesVerifiedDownloadedIpaSha256": true
+  },
+  "submission": {
+    "id": "74398660-124a-4476-b7a4-3a835faa2367",
+    "appStoreConnectAppId": "6804831366",
+    "existingInternalGroup": "Team (Expo)",
+    "groupId": "df0044ad-23fe-4189-a81e-ce9e0803128f",
+    "externalInvitationsSent": false,
+    "publicAppStoreRelease": false,
+    "transport": "APPLE_ALTOOL",
+    "expoQueueStatus": "CANCELED_BEFORE_UPLOAD",
+    "reasonForDirectTransport": "Expo submission remained queued; Apple direct archive validation succeeded before switching.",
+    "appleArchiveValidation": "PASS_ZERO_ERRORS",
+    "appleValidationWarning": {
+      "code": 90725,
+      "meaning": "iOS 27 SDK required starting April 2027; current iOS 26 SDK archive accepted."
+    },
+    "appleDeliveryUuid": "f7161ddc-a809-43d7-b9bb-1727e1ec74e7",
+    "appleUploadResult": "SUCCESS_ZERO_ERRORS",
+    "appleUploadToolVersion": "26.40.1",
+    "uploadedAt": "2026-11-30T20:35:41Z",
+    "appleBuildId": "f7161ddc-a809-43d7-b9bb-1727e1ec74e7",
+    "processingState": "VALID",
+    "internalBuildState": "IN_BETA_TESTING",
+    "autoNotifyEnabled": true,
+    "existingGroupHasAccessToAllBuilds": true,
+    "temporaryAuthenticationFilesRemoved": true
+  },
+  "validation": {
+    "riveVerify": "ZERO_ERRORS_ZERO_WARNINGS",
+    "riveInspect": "ZERO_PROBLEMS",
+    "reduceMotion": "STATIC_RENDER_VERIFIED",
+    "actualExpoMobileViewportJourney": "PASS_SYNTHETIC_TRANSPORT",
+    "viewports": [
+      {
+        "width": 320,
+        "height": 568
+      },
+      {
+        "width": 390,
+        "height": 844
+      },
+      {
+        "width": 430,
+        "height": 932
+      }
+    ],
+    "nativeSimulatorCompileAndLink": "PASS_ARM64_X86_64_UNSIGNED_DEBUG",
+    "appearanceSwitchRegression": "PASS_30_FLIPS_4X_CPU",
+    "physicalIphoneRenderingVerified": false
+  },
+  "commercial": {
+    "riveSplashIncluded": true,
+    "riveSplashExplicitlyAcceptedByUser": true,
+    "subscriptionPurchased": false,
+    "easPlan": "Free",
+    "billingPeriodBuildCount": 5,
+    "easBuildCostUsd": 0,
+    "overageChargesUsd": 0
+  },
+  "unchanged": {
+    "database": true,
+    "backend": true,
+    "auth": true,
+    "nuknukModelOrAdapter": true
+  },
+  "recovery": {
+    "previousTestFlightBuild": "62",
+    "previousNativeRuntime": "1.1.1",
+    "obsoleteCandidate63Submitted": false,
+    "automaticOlderRuntimeOtaPublished": false
+  },
+  "productScope": [
+    "Canonical Nuknuk Controller Thinking state in the active Wohin pending card, with connected subtle breath, irregular blinking, hair follow-through and three thought symbols.",
+    "Reduced-motion static pose; pause on background or obscured screen; loading failures show existing static artwork.",
+    "Immediate unmount on success, empty, error or cancellation; no invented progress stages or delayed results.",
+    "Native runtime 1.1.2 includes Rive SDK; older runtime OTA overrides rejected.",
+    "Web theme subscription fixes reproducible missed appearance events without changing native appearance behavior."
+  ],
+  "verifiedAt": "2026-11-30T20:38:50.693600+00:00"
+}
