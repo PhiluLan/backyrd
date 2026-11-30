@@ -1,0 +1,77 @@
+{
+  "release": "librarian-purpose-and-combinations-2026-11-30",
+  "status": "LIVE_AND_AUDIT_VERIFIED",
+  "verifiedAt": "2026-11-30T16:22:07.496113+00:00",
+  "sourceMainSha": "6acf172ae0f526ede00ad451ee44e88bf0b6c58d",
+  "implementationPullRequest": 824,
+  "mainRiskGateRunId": 46459019462,
+  "certificationRunId": 46459105242,
+  "manifestHash": "7a77d48ccaa5d3248609653e02021968b54a59fa7285fa1a9aa4998fcd9eebbc",
+  "certifiedArtifactId": 15399296109,
+  "certifiedArtifactDigest": "sha256:2aa499769f457c7acc640424e53dae2ea3ea7d70841daacd1487ca64c6804396",
+  "deploymentRunId": 46460575491,
+  "planHash": "6c17d93afd9ccb3ca3aac478bdecd3e4b174a098ab3ea683e84053f7cffe7526",
+  "auditHash": "618ab91cc8c187fc99464e9a143a39adb9d7a9cfa17361d3d222a052a983237e",
+  "auditArtifactId": 15398472252,
+  "auditArtifactDigest": "sha256:2e5b62787c7c78ca5b3568530bdfaa18e7654c19c937ff517af5210bc8cfa0ed",
+  "functions": [
+    {
+      "slug": "decision-admin-diagnostic",
+      "version": 92,
+      "verifyJwt": true,
+      "bundleHash": "85b9055633ea133cd2254a45887c6efc2cc7ffc1941ddef3b878a86e03f76a94",
+      "sourceSetHash": "8b46d1cf0d1e3490ee49e3b4a88ba1a818683182bd4ff93d92c3ee70f4cd4980",
+      "deferredCandidateSourceSetHash": null
+    },
+    {
+      "slug": "decision-v13",
+      "version": 296,
+      "verifyJwt": true,
+      "bundleHash": "7957e6c600b47e7798203b31a91c40f2f28d3760ef339ca7f0639cd706b8121a",
+      "sourceSetHash": "6396cdded8f6db6dc115b9e5003a017d7132e9430a0704be76e62afd9d5e7964",
+      "deferredCandidateSourceSetHash": null
+    }
+  ],
+  "verification": {
+    "artifactIdentityVerified": true,
+    "auditArtifactDigestVerified": true,
+    "auditHashRecomputed": true,
+    "independentLiveFunctionMetadataMatched": true,
+    "onlyBoundFunctionsChanged": true,
+    "bothFunctionsActive": true,
+    "anonymousDecisionHttpStatus": 401,
+    "anonymousDiagnosticHttpStatus": 401,
+    "appliedMigrationCount": 0,
+    "authChanged": false,
+    "modelAdapterOrPromptChanged": false,
+    "otaPublished": false,
+    "authenticatedConsumerEdgeTest": false,
+    "physicalDeviceTest": false
+  },
+  "validation": {
+    "fullDecisionTestsPassed": 808,
+    "implementationRiskGateRunId": 46455659602,
+    "mainRiskGatePassed": true,
+    "exactMainProductCertificationPassed": true,
+    "deploymentAuditResult": "PASS"
+  },
+  "productScope": [
+    "Prefer dedicated cafes for standalone coffee visits without excluding restaurant alternatives.",
+    "Prefer documented child-specific offers for explicitly young-child open discovery without assuming suitability from all-ages admission.",
+    "Evaluate bounded whole-dish exclusions against the selected offer and activity; retain ingredient, allergen and unknown-dish evidence requirements.",
+    "Confirm undated flexible sequences at one spot only with scoped offers and verified overlapping recurring hours; no dated availability or booking claim."
+  ],
+  "limitations": [
+    "Saved handoffs and the original approved catalog were replayed locally before publication; this is not new live model inference.",
+    "No authenticated consumer request or physical iPhone acceptance is claimed by the publication verification.",
+    "Understanding errors and missing price, booking or schedule evidence remain separate and are not weakened."
+  ],
+  "recovery": {
+    "previousSourceMainSha": "4d1c6704c3c23ddbb91ee088cde99d2ea3ead628",
+    "previousCertificationRunId": 46445279696,
+    "previousDeploymentRunId": 46447043664,
+    "previousManifestHash": "0c9ebc7ab62e7895ebce2602be8f3aaac15a000b7eaf1fb73b4ee2d0d1121d05",
+    "previousCertifiedArtifactAvailable": true,
+    "databaseRollbackRequired": false
+  }
+}
