@@ -10,7 +10,7 @@ import { NOV14_ADMIN_MIGRATIONS, NOV16_EAT_MIGRATIONS } from "./preapplied-admin
 import { spotKnowledgeAppliedReceipt, adminFeedbackInboxAppliedReceipt, DECISION_FEEDBACK_IDENTITY_SCOPE, DECISION_FEEDBACK_IDENTITY_MIGRATION, decisionFeedbackIdentityAppliedReceipt, nuknukActivityAppliedReceipt, scopeNuknukActivityMigrations, analyticsPageviewsAppliedReceipt, scopeAnalyticsPageviewsMigrations, ANALYTICS_PAGEVIEWS_MIGRATION, spotSearchFreshnessAppliedReceipt, baselPlaceSourcesAppliedReceipt, baselOvertureAppliedReceipt, worldResearchBatchesAppliedReceipt, baselPlaceImportCreateAppliedReceipt, spotCategoryApprovalAppliedReceipt, spotCrawlerAppliedReceipt, crawlerApprovalAppliedReceipt, crawlerBasicsAppliedReceipt, crawlerShortlistAppliedReceipt, crawlerVisitAppliedReceipt, decisionContextTimeoutAppliedReceipt, decisionProductFeedbackAppliedReceipt } from "./isolated-research-migration.mjs";
 import { betaSocialAppliedReceipt, scopeBetaSocialMigrations, BETA_SOCIAL_FUNCTIONS, ANALYTICS_PRIVACY_REPAIR_MIGRATION, analyticsPrivacyAppliedReceipt, betaSecurityAppliedReceipt, scopeBetaSecurityMigrations, seasonalEventAppliedReceipt, scopeSeasonalEventMigrations, regionalDecisionAppliedReceipt, scopeRegionalDecisionMigrations, AREA_RESERVATION_MIGRATION, areaReservationAppliedReceipt, ADMIN_CATEGORY_MIGRATION, adminCategoryAppliedReceipt, researchAppliedReceipt, scopeResearchMigrations, scopeVoltaMigrations, voltaAppliedReceipt, RESEARCH_SAFETY_MIGRATION, RESEARCH_RHASSOUL_MIGRATION, researchRhassoulAppliedReceipt, RESEARCH_SAFETY_DEFERRED_FUNCTION_CHANGES } from "./isolated-research-migration.mjs";
 
-import { scopeBetaFeedbackMigrations } from './nuknuk-beta-feedback-release.mjs';
+import { scopeBetaFeedbackMigrations, betaFeedbackAppliedReceipt } from './nuknuk-beta-feedback-release.mjs';
 
 const sha256 = (value) => createHash("sha256").update(value).digest("hex");
 const HASH = /^[0-9a-f]{64}$/;
@@ -625,6 +625,10 @@ export const buildProductionPlan = ({ repo, baseSha, headSha }) => {
     try { git(repo, ["merge-base", "--is-ancestor", source, headSha]); return true; } catch { return false; }
   });
   if (appliedSpotKnowledge) preappliedPaths.add(appliedSpotKnowledge.migration.path);
+  const appliedBetaFeedback = betaFeedbackAppliedReceipt(state, head.read, source => {
+    try { git(repo, ["merge-base", "--is-ancestor", source, headSha]); return true; } catch { return false; }
+  });
+  for (const migration of appliedBetaFeedback?.migrations ?? []) preappliedPaths.add(migration.path);
   const allPending = migrations.filter((entry) => !preappliedPaths.has(entry.path));
   const authority = head.files.has("delivery/product-authority-v1.json") ? JSON.parse(head.text("delivery/product-authority-v1.json")) : null;
   const codeOnlyScope = authority?.codeOnlyDeliveryScope ?? null;
@@ -814,7 +818,7 @@ export const buildProductionPlan = ({ repo, baseSha, headSha }) => {
     appliedCrawlerApproval,
     appliedCrawlerBasics,
     appliedCrawlerShortlist,
-    appliedCrawlerVisit, appliedDecisionContextTimeout, appliedDecisionProductFeedback, appliedDecisionFeedbackIdentity, appliedAdminFeedbackInbox, appliedSpotKnowledge,
+    appliedCrawlerVisit, appliedDecisionContextTimeout, appliedDecisionProductFeedback, appliedDecisionFeedbackIdentity, appliedAdminFeedbackInbox, appliedSpotKnowledge, appliedBetaFeedback,
     appliedSeasonalEvent,
     appliedAreaReservation,
     isolatedResearchScope: isolatedResearchScope ?? null,
