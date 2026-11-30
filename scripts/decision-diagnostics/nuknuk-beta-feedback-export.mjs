@@ -35,11 +35,11 @@ export function betaFeedbackReceipt(rows) {
 }
 export function verifyBetaFeedbackBundle(rows, dataset, manifest, files) {
   if (manifest.version !== 'backyrd.beta-feedback-export@1'
-    || manifest.bundle?.instructionProfile !== 'COMPACT_SEARCH_V7'
+    || manifest.bundle?.instructionProfile !== 'COMPACT_SEARCH_V7_R10'
     || contentHash(betaFeedbackReceipt(rows)) !== contentHash(manifest.sources)) throw Error('feedback_export_stale');
   const expected = betaFeedbackDataset(rows, dataset.splitPlan);
   if (contentHash(expected) !== manifest.datasetHash || contentHash(dataset) !== manifest.datasetHash) throw Error('feedback_dataset_changed');
-  const bundle = exportCompactSearchUnderstandingDataset(expected, understandingSplitHash(expected.splitPlan));
+  const bundle = exportCompactSearchUnderstandingDataset(expected, understandingSplitHash(expected.splitPlan), 'R10');
   if (contentHash(files) !== bundle.manifest.filesHash || contentHash(bundle.manifest) !== contentHash(manifest.bundle)) throw Error('feedback_training_files_changed');
   return true;
 }
@@ -77,7 +77,7 @@ async function main() {
     || ids.some(id => typeof id !== 'string' || !/^[a-f0-9-]{36}$/i.test(id))) throw Error('feedback_ids_invalid');
   const rows = await fetchEligible(ids);
   const dataset = betaFeedbackDataset(rows, JSON.parse(await readFile(resolve(planPath), 'utf8')));
-  const bundle = exportCompactSearchUnderstandingDataset(dataset, understandingSplitHash(dataset.splitPlan));
+  const bundle = exportCompactSearchUnderstandingDataset(dataset, understandingSplitHash(dataset.splitPlan), 'R10');
   const directory = resolve(outPath); await mkdir(directory, { recursive: true, mode: 0o700 });
   const manifest = { version: 'backyrd.beta-feedback-export@1', exportedAt: new Date().toISOString(),
     sources: betaFeedbackReceipt(rows), datasetHash: contentHash(dataset), bundle: bundle.manifest,

@@ -77,6 +77,9 @@ def bounded_wired(model, streams=None):
 class Runtime:
     def __init__(self, config):
         from collections import Counter
+        import numpy as np
+        import mlx.core as mx
+        from mlx.utils import tree_flatten
         from mlx_vlm import load
         from mlx_vlm.apc import APCManager, self_check_model_apc
         from mlx_vlm.apc_coordinator import APCCoordinator
@@ -86,6 +89,14 @@ class Runtime:
             if hashlib.sha256((Path(config['adapter']) / filename).read_bytes()).hexdigest() != expected:
                 raise ValueError('adapter_identity_invalid')
         self.model, self.processor = load(config['model'], adapter_path=config['adapter'])
+        loaded = {k: v for k, v in tree_flatten(self.model.parameters()) if k.endswith(('.lora_a', '.lora_b'))}
+        stored = mx.load(str(Path(config['adapter']) / 'adapters.safetensors'))
+        if len(loaded) != 64 or set(loaded) != set(stored) or any(
+            hashlib.sha256(np.asarray(loaded[k]).tobytes()).digest() != hashlib.sha256(np.asarray(stored[k]).tobytes()).digest() for k in loaded):
+            raise ValueError('effective_adapter_factors_invalid')
+        modules = [v for _, v in self.model.named_modules() if hasattr(v, 'lora_a') and hasattr(v, 'lora_b')]
+        if len(modules) != 32 or any(int(v.lora_a.shape[-1]) != 16 or float(v.scale) != 2.0 or float(1-v.dropout._p_1) != 0 for v in modules):
+            raise ValueError('effective_adapter_scale_invalid')
         self.model.eval()
         self.tokenizer = getattr(self.processor, 'tokenizer', self.processor)
         check = self_check_model_apc(self.model, log=False)

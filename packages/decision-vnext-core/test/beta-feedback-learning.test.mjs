@@ -28,8 +28,8 @@ test('authenticated review provenance is required; source revisions remain trace
   assert.equal(dataset.cases[0].content.provenance.kind, 'DEIDENTIFIED_COMMISSIONED_EXAMPLE');
   assert.equal(dataset.cases[0].reviews[0].reviewerKind, 'HUMAN');
   assert.equal(dataset.cases[0].reviews.length, 2);
-  const bundle = exportCompactSearchUnderstandingDataset(dataset, understandingSplitHash(dataset.splitPlan));
-  assert.equal(bundle.manifest.instructionProfile, 'COMPACT_SEARCH_V7');
+  const bundle = exportCompactSearchUnderstandingDataset(dataset, understandingSplitHash(dataset.splitPlan), 'R10');
+  assert.equal(bundle.manifest.instructionProfile, 'COMPACT_SEARCH_V7_R10');
   assert.deepEqual(Object.keys(JSON.parse(bundle.files.train[0].messages[2].content)), ['meaning']);
   assert.match(bundle.files.train[0].messages[0].content, /COMPACT_SEARCH_V7/);
   const manifest = { version: 'backyrd.beta-feedback-export@1', sources: betaFeedbackReceipt(rows), datasetHash: contentHash(dataset), bundle: bundle.manifest };

@@ -121,14 +121,15 @@ jobs:
           node scripts/ci/verify-edge-deploy-closure.mjs --bundle "$RUNNER_TEMP/product-release/bundle"
           node scripts/ci/verify-edge-deploy-closure.mjs --bundle "$RUNNER_TEMP/product-release/bundle" --slug decision-admin-diagnostic
           node scripts/ci/verify-edge-deploy-closure.mjs --bundle "$RUNNER_TEMP/product-release/bundle" --slug decision-engine-worker
-          node scripts/ci/prepare-edge-bundle-harness.mjs --output "$RUNNER_TEMP/edge-bundle-harness"
+          node scripts/ci/prepare-edge-bundle-harness.mjs --bundle "$RUNNER_TEMP/product-release/bundle" --output "$RUNNER_TEMP/edge-bundle-harness"
+          trap 'supabase --workdir "$RUNNER_TEMP/edge-bundle-harness" stop --no-backup' EXIT
           supabase --workdir "$RUNNER_TEMP/edge-bundle-harness" start -x gotrue,realtime,storage-api,imgproxy,mailpit,postgrest,postgres-meta,studio,logflare,vector,supavisor
-          node scripts/ci/verify-edge-runtime-bundle.mjs --bundle "$RUNNER_TEMP/product-release/bundle"
-          node scripts/ci/verify-edge-runtime-bundle.mjs --bundle "$RUNNER_TEMP/product-release/bundle" --slug decision-admin-diagnostic
+          node scripts/ci/verify-edge-runtime-bundle.mjs --bundle "$RUNNER_TEMP/edge-bundle-harness"
+          node scripts/ci/verify-edge-runtime-bundle.mjs --bundle "$RUNNER_TEMP/edge-bundle-harness" --slug decision-admin-diagnostic
           if test -f "$RUNNER_TEMP/product-release/bundle/supabase/functions/weather-context/index.ts"; then
-            node scripts/ci/verify-edge-runtime-bundle.mjs --bundle "$RUNNER_TEMP/product-release/bundle" --slug weather-context
+            node scripts/ci/verify-edge-runtime-bundle.mjs --bundle "$RUNNER_TEMP/edge-bundle-harness" --slug weather-context
           fi
-          node scripts/ci/verify-edge-runtime-bundle.mjs --bundle "$RUNNER_TEMP/product-release/bundle" --slug decision-engine-worker
+          node scripts/ci/verify-edge-runtime-bundle.mjs --bundle "$RUNNER_TEMP/edge-bundle-harness" --slug decision-engine-worker
       - name: Publish immutable manifest identity
         run: |
           manifest_hash="$(jq -r '.manifestHash' "$RUNNER_TEMP/product-release/release-manifest.json")"

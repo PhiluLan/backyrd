@@ -905,7 +905,7 @@
     },
     "source": "Founder authorized publishing the tested Decision feedback identity fix on 2026-11-22. Exact migration only; no Auth, Edge Function, booking or ranking changes."
   },
-  "completedSpotKnowledgeDeliveryScope": {
+  "supersededSpotKnowledgeDeliveryScope": {
     "contractVersion": "backyrd.spot-knowledge-delivery-scope@1.0",
     "executionAuthorized": false,
     "baseSha": "018fd76c3c6b76c7e558fa5e6f84c89d421f05f9",

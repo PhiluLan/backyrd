@@ -126,7 +126,7 @@ there is no automatic timer that buys GPU time or publishes weights.
    if any selected case is no longer eligible. Output uses restrictive permissions,
    refuses overwrite, and contains deidentified reviewed cases, frozen hashes and
    standard train/valid/test JSONL from the existing exporter. It does not start a
-   training job. The native serialization profile is `COMPACT_SEARCH_V7`, matching the R10
+   training job. The native serialization profile is `COMPACT_SEARCH_V7_R10`, matching the R10
    meaning-only compact search task. The exporter uses the existing compact
    request/schema/validator and ordered JSON serializer; it removes only empty
    optional meaning fields and never emits `moment` into this wire task. A
@@ -191,3 +191,56 @@ migration permits DELETE only inside its due, uncancelled `content_erasure`
 transaction for the matching subject under the existing Privacy Admin authority.
 Ordinary deletes and all updates remain blocked. Tests exercise normal mutation,
 early/cancelled/ordinary-user erasure denial, and the real successful Admin flow.
+
+## Founder publication request, 2026-11-30
+
+The Founder separately approved the bounded erasure/retention scope and requested
+publication including R10 9B. The exact approved SQL hash is recorded in the trust
+anchor; classifier tests reject changed bytes, scope or paths. The release planner
+selects the already authorized pending Spot Knowledge migration and the two Beta
+feedback migrations, plus `decision-admin-diagnostic`, `decision-v13` and
+`generate-data-export`. Booking, Auth changes and function retirements stay excluded.
+
+`nuknuk-http.py` provides a dedicated localhost R10 OpenAI transport under the
+existing resource supervisor (`--persistent-serving backyrd.nuknuk-http`). It pins
+the accepted adapter/config hashes, bounds generation and context, validates the
+current full/route/dialogue schemas, and retains only a verified 1,952-token system
+prefix in RAM. Reference/user tails and disk caches are excluded. The separate
+gateway authenticates before forwarding and verifies the `nuknuk-9b-r10` identity.
+Model loading includes one synthetic warmup before readiness. Configuration binds
+the model-compatible prompt-prefix hash, current schemas, local base model and adapter paths;
+the gateway key remains outside source and artifacts.
+
+R10 is explicitly bound to its tested compatibility prompt/vocabulary through
+`BACKYRD_NUKNUK_PERSONAL_SEARCH_PROFILE=r10`; the alias is `nuknuk-9b-r10`.
+The Beta export uses the same `COMPACT_SEARCH_V7_R10` profile and records its
+vocabulary identity. The default canonical profile remains available separately.
+
+The current canonical vocabulary/prompt differs from the historical isolated R10
+speed measurement. Verify actual HTTP outputs with the current backend validator
+and measure completed HTTP responses before activation; do not transfer the old
+9.6-second figure or infer a new understanding score. Test maintenance must have
+an independent timed restoration of the original LaunchAgent. Keep its exact
+configuration and remote model/profile settings available for rollback. Change
+model identity and profile together, retaining the existing rollout audience.
+
+A fresh existing encrypted Production Backup was requested before release; its
+start requires the separately requested explicit data-export approval after an
+automatic approval review rejection. No pending request is approval. Publication
+still uses green required PR checks, exact-Main certification, verified restore
+evidence, the bounded production plan and post-deploy checks.
+
+R10 is selected only for new searches within the existing NukNuk audience.
+`selectProductNuknuk` routes recognized dialogue updates to the existing canonical
+Luna provider before invocation; this is a capability selection, not a retry or
+legacy Decision route. Snapshots identify the provider actually used. Direct
+R10 provider calls reject dialogue inputs, since transport-level schema validity
+does not establish semantic support for the newer atomic-update task.
+
+The current-profile compatibility test found place-role regressions and was
+rejected. The R10-compatible HTTP run completed 20/20 requests, with 19 accepted
+by the current backend and one refused mobility/accessibility contract. The
+known-request HTTP mean was 9.84 seconds (native warmup/model loading, public
+network and candidate search excluded); this is not a new understanding score.
+The original 35B service was restored and health-verified after testing. Detailed
+synthetic receipts stay in the ignored local release directory.
