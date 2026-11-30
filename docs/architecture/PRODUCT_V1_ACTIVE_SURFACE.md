@@ -243,6 +243,33 @@ unsupported unless independently implemented, and step-free entrance evidence
 does not prove general wheelchair suitability. Existing eligibility and
 accessibility evidence requirements remain authoritative.
 
+Bibliothekar matching revision 70 (evaluators 27/28) refines selected offers
+without changing NukNuk output, prompts or model weights:
+
+- A standalone coffee visit, including coffee with cake or baked goods,
+  prefers a verified primary café or selected `CAFE` offering over incidental
+  coffee in a restaurant. This affects ordering only. Mixed exhibition/coffee
+  requests retain their non-food purpose and all admission requirements.
+- Open discovery with a stated child aged six or younger gives an explicitly
+  selected `MOVEMENT_PLAY` or `CHILDREN_COURSE` offering contextual priority.
+  Generic all-ages admission is not a dedicated children's experience; actual
+  minimum/maximum age and accompaniment rules remain eligibility conditions.
+- Whole-dish exclusions for the bounded Pizza/Burger/Sushi identities apply
+  to the positively selected dish in the same activity, not every dish at the
+  venue. A hybrid/unclear selected offer stays unconfirmed. Ingredients,
+  allergens, dietary exclusions, other scopes and unrecognized dishes retain
+  the existing evidence requirements. Alternatives remain separate branches.
+- An undated sequence of flexible offers at one spot can be confirmed from
+  its selected offerings and common recurring hours. Verified venue hours may
+  be inherited where the existing flexible-offer policy allows this. Explicit
+  conflicting hours, missing/unverified venue hours, dated validity, mandatory
+  booking, fixed programmes, cyclic orders and timed visits stay unresolved or
+  fail as appropriate. Offers from different spots cannot be joined. No
+  `SAME_PLACE` binding is added: actual same-spot evidence can satisfy the
+  requested sequence without rewriting or adding a user requirement. This
+  establishes a discovery combination, not a dated visit or booking; public
+  reasons retain that distinction.
+
 NukNuk compact search v7 retains open undertakings as the existing
 `open_discovery` activity, separately from companions, ages and other criteria.
 Its bounded source guard covers explicit open-action wording without choosing

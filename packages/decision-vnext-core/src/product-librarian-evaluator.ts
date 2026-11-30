@@ -276,6 +276,12 @@ function assessment(candidate: LibrarianCandidate, world: ProductWorldView, cont
     reasons.push({ reasonCode: "librarian-inherited-spot-hours", domain: "LIMITATION", sourceHash: contentHash({candidateHash:candidate.candidateHash,offerIds:inheritedOffers}), statementDe: "Für dieses Angebot gelten die allgemeinen Öffnungszeiten des Ortes, da keine eigenen Zeiten hinterlegt sind. Freie Plätze oder eine Teilnahme sind damit nicht garantiert.", confirmed: false });
   if (candidate.facts.some(f => f.reason === "SCOPED_GROUP_CAPACITY_CONFIRMED_NOT_A_BOOKING"))
     reasons.push({ reasonCode: "librarian-capacity-not-booking", domain: "LIMITATION", sourceHash: candidate.candidateHash, statementDe: "Die Gruppengrösse passt zum Angebot. Freie Plätze für einen konkreten Termin sind damit nicht bestätigt.", confirmed: false });
+  if (candidate.facts.some(f=>f.reason === "SAME_SPOT_FLEXIBLE_SEQUENCE_CONFIRMED" && f.state === "MET")) {
+    reasons.push({reasonCode:"librarian-same-spot-sequence",domain:"WORLD",sourceHash:candidate.candidateHash,
+      statementDe:"Beide gewünschten Angebote sind am selben Ort mit gemeinsamen regulären Zeitfenstern belegt.",confirmed:true});
+    reasons.push({reasonCode:"librarian-sequence-visit-unconfirmed",domain:"LIMITATION",sourceHash:candidate.candidateHash,
+      statementDe:"Ein konkreter Besuchstermin oder eine Buchung ist damit nicht bestätigt. Öffnungs- und Angebotszeiten vor dem Besuch prüfen.",confirmed:false});
+  }
   const event = world.eventOccurrence;
   if (event) {
     if (!["PUBLISHED","SCHEDULED"].includes(event.eventStatus) || event.occurrenceStatus !== "SCHEDULED" || event.ticketStatus === "SOLD_OUT") failed.push("EVENT_NOT_SCHEDULED");
@@ -293,8 +299,30 @@ function assessment(candidate: LibrarianCandidate, world: ProductWorldView, cont
     && (f.value.kind !== "TEXT" || !foodConcepts.has(librarianConcept(f.value.text) ?? "")))
     || activeDuties.some(f => ["offer.feature","offer.facility"].includes(f.key) && f.value.kind === "TEXT" && librarianConcept(f.value.text) === "playground");
   const primaryGastronomy = !event && foodCore && !otherCore && ["EAT","DRINKS","COFFEE_DAYTIME"].includes(world.spot.classification.primaryCategory ?? "");
-  if (primaryGastronomy) reasons.push({reasonCode:"primary-purpose-gastronomy",domain:"WORLD",sourceHash:world.snapshotHash,
+  const consumption = activeDuties.filter(f => ["experience.activity","offer.kind","food.meal","food.drink","food.dish"].includes(f.key));
+  const coffeeVisit = !otherCore && consumption.some(f=>f.value.kind === "TEXT" && librarianConcept(f.value.text) === "coffee")
+    && consumption.every(f => f.value.kind === "TEXT" && (librarianConcept(f.value.text) === "coffee"
+      || f.key === "food.dish" && ["world-value:CAKE","world-value:BAKED_GOODS"].includes(librarianConcept(f.value.text) ?? "")));
+  // A consumable coffee is sufficient for eligibility, but a dedicated cafe
+  // is better evidence for a standalone coffee visit than incidental catering.
+  // Mixed museum/coffee visits keep their own main purpose and offer proofs.
+  const dedicatedCoffee = !event && coffeeVisit && (world.spot.classification.primaryCategory === "COFFEE_DAYTIME"
+    || explanatoryProfile?.offers.some(o => candidate.offerIds.includes(o.id) && o.kind === "CAFE") === true);
+  const primaryPurpose = coffeeVisit ? dedicatedCoffee : primaryGastronomy;
+  if (dedicatedCoffee) reasons.push({reasonCode:"primary-purpose-coffee",domain:"WORLD",
+    sourceHash:contentHash({world:world.snapshotHash,offers:candidate.offerIds,policy:"DEDICATED_COFFEE_VISIT"}),
+    statementDe:"Ein eigenständiges Café- oder Kaffeeangebot passt zum Hauptanlass deines Besuchs.",confirmed:true});
+  if (primaryGastronomy && !coffeeVisit) reasons.push({reasonCode:"primary-purpose-gastronomy",domain:"WORLD",sourceHash:world.snapshotHash,
     statementDe:"Der Ort ist als Gastronomie eingeordnet und passt damit zum gewünschten Essens- oder Getränkebesuch.",confirmed:true});
+  const youngChildDiscovery = activeDuties.some(f=>f.key==="experience.activity" && f.value.kind==="TEXT" && librarianConcept(f.value.text)==="open_discovery")
+    && librarianCompanionContext(meaning,meaning.facts).familyCompanionship
+    && meaning.facts.some(f=>f.key==="people.age" && f.modality==="CONTEXT" && f.value.kind==="AGE"
+        && f.value.operator==="EQ" && f.value.amount<=6 && f.value.amount<18);
+  const dedicatedChildOffer = youngChildDiscovery && explanatoryProfile?.offers.some(o=>candidate.offerIds.includes(o.id)
+    && ["MOVEMENT_PLAY","CHILDREN_COURSE"].includes(o.kind)) === true;
+  if (dedicatedChildOffer) reasons.push({reasonCode:"visit-purpose-young-child",domain:"WORLD",
+    sourceHash:contentHash({world:world.snapshotHash,offers:candidate.offerIds,policy:"DEDICATED_CHILD_OFFER"}),
+    statementDe:"Ein eigenständiges Kinderangebot passt zur gemeinsamen Unternehmung mit deinem jungen Kind. Konkrete Altersregeln gelten weiterhin.",confirmed:true});
   // An indoor room is not proof of indoor swimming when its scope is a restaurant.
   const hasUnresolvedMandatoryScope = hard.some(f => f.family === "binding"
     && f.reason === "REQUIRED_FACTS_HAVE_NO_COMMON_SCOPED_WITNESS");
@@ -333,9 +361,9 @@ function assessment(candidate: LibrarianCandidate, world: ProductWorldView, cont
     tier: rejected || failed.length ? "INELIGIBLE" : candidate.status === "CONFIRMED" && hasVisitEvidence && obligationsProven && coverage === "CONFIRMED" ? "ELIGIBLE_CONFIRMED" : "UNCONFIRMED_FALLBACK",
     coreIntentCoverage: core, secondaryIntentCoverage: { ...core, state: "NOT_APPLICABLE" },
     worldClassification: { primaryVisitPurpose: null, primaryCategory: world.spot.classification.primaryCategory, placeTypes: world.spot.classification.placeTypes, evidenceSourceHash: world.snapshotHash },
-    primaryVisitPurpose: contextual(primaryGastronomy ? "CONFIRMED" : "NOT_APPLICABLE"), specificCoreClassification: { ...contextual("NOT_APPLICABLE"), state: coverage },
+    primaryVisitPurpose: contextual(primaryPurpose ? "CONFIRMED" : "NOT_APPLICABLE"), specificCoreClassification: { ...contextual("NOT_APPLICABLE"), state: coverage },
     onsiteOfferings: { ...contextual("NOT_APPLICABLE"), availableKinds: [], matchedKinds: [], relationships: [], confirmsCoreIntent: false },
-    visitSituation: contextual("NOT_APPLICABLE"), atmosphere: contextual(candidate.facts.some(f => f.family.startsWith("atmosphere.") && f.state === "MET") ? "CONFIRMED" : "NOT_APPLICABLE"),
+    visitSituation: contextual(dedicatedChildOffer ? "CONFIRMED" : "NOT_APPLICABLE"), atmosphere: contextual(candidate.facts.some(f => f.family.startsWith("atmosphere.") && f.state === "MET") ? "CONFIRMED" : "NOT_APPLICABLE"),
     typicalDaypart: contextual("NOT_APPLICABLE"), actualAvailability: { status: availability, evidenceSourceHash: candidate.candidateHash },
     confirmedHardConstraints: codes(confirmed), unknownHardConstraints: codes(unknown), failedHardConstraints: codes(failed),
     matchedSoftPreferences: codes([...new Set(candidate.matchedPreferences.map(id => `LBR_PREF:${semanticKey(id).slice(0, 24)}`))]), userTasteMatches: tastes,

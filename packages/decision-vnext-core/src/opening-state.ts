@@ -56,6 +56,20 @@ function authorized(entry: OpeningEntry | undefined, policy: OpeningSourcePolicy
 }
 
 const rows = <T>(entry: OpeningEntry | undefined): readonly T[] => Array.isArray(entry?.value) ? entry.value as readonly T[] : [];
+
+/** Recurring evidence only, never an opening claim for a chosen date. Flexible
+ * offers may inherit the venue week under the existing Product policy. */
+export function regularOpeningWeek(snapshot: ProductWorldView, policy: OpeningSourcePolicy): {
+  readonly rows: readonly WeeklyRow[]; readonly basisEntryHashes: readonly string[];
+} {
+  const regular = snapshot.operationalRules.find(entry => entry.key === "hours.regular");
+  if (!policy.configured || !authorized(regular,policy) || !regular?.authorizedUseCases?.includes("OPENING_HOURS_ELIGIBILITY")
+    || !snapshot.spot.location.timezone || snapshot.conflicts.some(conflict => conflict.severity === "BLOCKING"
+      && conflict.attributeKeys.some(key => key === "hours.regular" || key === "hours.special"))) {
+    return {rows:[],basisEntryHashes:[]};
+  }
+  return {rows:rows<WeeklyRow>(regular),basisEntryHashes:[regular.entryHash]};
+}
 const containsSameDay = (intervals: readonly Interval[], minute: number) => intervals.some((interval) => {
   const start = minutes(interval.start); const end = minutes(interval.end);
   return start < end ? start <= minute && minute < end : start > end && start <= minute;
