@@ -9,6 +9,8 @@ import { buildProductionPlan, parseSupabaseFunctionConfig } from "../deployment/
 import { SPOT_KNOWLEDGE_SCOPE, SPOT_KNOWLEDGE_MIGRATION, ADMIN_FEEDBACK_INBOX_SCOPE, ADMIN_FEEDBACK_INBOX_MIGRATION, DECISION_FEEDBACK_IDENTITY_SCOPE, DECISION_FEEDBACK_IDENTITY_MIGRATION, decisionFeedbackIdentityAppliedReceipt, BETA_SOCIAL_MIGRATION, BETA_SECURITY_MIGRATIONS, NUKNUK_ACTIVITY_MIGRATION, ANALYTICS_PAGEVIEWS_SCOPE, ANALYTICS_PAGEVIEWS_MIGRATION, SPOT_SEARCH_FRESHNESS_SCOPE, SPOT_SEARCH_FRESHNESS_MIGRATION, BASEL_PLACE_SOURCES_SCOPE, BASEL_PLACE_SOURCES_MIGRATION, BASEL_OVERTURE_SCOPE, BASEL_OVERTURE_MIGRATION, WORLD_RESEARCH_BATCHES_SCOPE, WORLD_RESEARCH_BATCHES_MIGRATION, BASEL_PLACE_IMPORT_CREATE_SCOPE, BASEL_PLACE_IMPORT_CREATE_MIGRATION, SPOT_CATEGORY_APPROVAL_SCOPE, SPOT_CATEGORY_APPROVAL_MIGRATION, SPOT_CRAWLER_SCOPE, SPOT_CRAWLER_MIGRATION, CRAWLER_APPROVAL_SCOPE, CRAWLER_APPROVAL_MIGRATION, CRAWLER_BASICS_SCOPE, CRAWLER_BASICS_MIGRATION, CRAWLER_SHORTLIST_SCOPE, CRAWLER_SHORTLIST_MIGRATION, CRAWLER_VISIT_SCOPE, CRAWLER_VISIT_MIGRATION, DECISION_CONTEXT_TIMEOUT_SCOPE, DECISION_CONTEXT_TIMEOUT_MIGRATION, DECISION_PRODUCT_FEEDBACK_SCOPE, DECISION_PRODUCT_FEEDBACK_MIGRATION, hasNuknukActivityRestoreIdentity } from "../deployment/isolated-research-migration.mjs";
 import { isExactProductAdditiveSet, isExactPreappliedPriorityReceipt } from "./product-additive-migration-scope.mjs";
 
+import { verifiedBetaFeedbackRecovery } from '../deployment/nuknuk-beta-feedback-release.mjs';
+
 const sha256 = (value) => createHash("sha256").update(value).digest("hex");
 const SHA = /^[0-9a-f]{40}$/;
 const HASH = /^[0-9a-f]{64}$/;
@@ -195,6 +197,7 @@ function verifiedBetaSocialRecovery(plan, additive, migrations) {
 }
 
 export function verifiedArchiveRecovery(plan, additive, migrations) {
+  if (verifiedBetaFeedbackRecovery(plan, additive, migrations)) return true;
   const scope = plan.isolatedResearchScope;
   const analytics = scope?.contractVersion === ANALYTICS_PAGEVIEWS_SCOPE;
   const spotSearch = scope?.contractVersion === SPOT_SEARCH_FRESHNESS_SCOPE;
