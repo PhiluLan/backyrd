@@ -274,7 +274,7 @@
       "deferredMigrationCount": 4,
       "authChanged": false,
       "adminDiagnosticQuotaApplied": false,
-      "note": "Audited code-only release of Decision v218 and Admin diagnostic v13. Global shipped SQL baseline stays unchanged because four Booking migrations remain deferred. Real authenticated diagnostic confirms Volta Br\u00e4u and Alchemist with no unknown or failed mandatory facts. No learning or Spot writes. Admin test quota and calendar expiry removed; JWT/Admin/runtime controls remain. Presentation follow-up: selected-offer reason labels Volta offer as F\u00fchrung, which is not a suitable bar recommendation explanation."
+      "note": "Audited code-only release of Decision v218 and Admin diagnostic v13. Global shipped SQL baseline stays unchanged because four Booking migrations remain deferred. Real authenticated diagnostic confirms Volta Bräu and Alchemist with no unknown or failed mandatory facts. No learning or Spot writes. Admin test quota and calendar expiry removed; JWT/Admin/runtime controls remain. Presentation follow-up: selected-offer reason labels Volta offer as Führung, which is not a suitable bar recommendation explanation."
     },
     "regionalDecisionRelease": {
       "status": "APPLIED_AND_VERIFIED",
@@ -937,6 +937,26 @@
       "artifactId": 15264267507,
       "artifactDigest": "sha256:5b3598e766b467b3d423a75a4d17d79dfc59b1627c95494b398e1a5a1745a9da",
       "note": "Backfilled from the existing successful exact-Main production run, its integrity-verified audit and read-only migration-ledger/platform verification on 2026-11-30. No production write or reapplication performed."
+    },
+    "nuknukBetaFeedbackRelease": {
+      "status": "APPLIED_AND_VERIFIED",
+      "sourceSha": "d60f92ecb94fa78e7b27ee39d173170004040d73",
+      "deploymentRunId": 46416922376,
+      "certificationRunId": 46415141333,
+      "manifestHash": "1f30e1a70cd673287c0d93d40b9128aa77b8d86037dc458fe5d744773ea6df5e",
+      "auditHash": "a0efe1f91f5e61eec9b3593522d3a3d6d38bb77677996de72f70cc1719ec54b1",
+      "migrations": [
+        {
+          "path": "supabase/migrations/20261130092504_nuknuk_beta_feedback.sql",
+          "sha256": "ad3d8007f35023ca4aeef5b9df1c0d2856e157266e9b4c36592c297ca9bf6bf7"
+        },
+        {
+          "path": "supabase/migrations/20261130104523_allow_verified_consent_event_erasure.sql",
+          "sha256": "9310bd8a8c626d8e56eabcbb80fc17830cf7b412abc61d24ce92c36af03087e8"
+        }
+      ],
+      "artifactId": 15377961249,
+      "artifactDigest": "sha256:7a713be45680a9992e798e233f4f079e66e8aa541bc91e4a8561b37043de684f"
     }
   },
   "mobile": {
