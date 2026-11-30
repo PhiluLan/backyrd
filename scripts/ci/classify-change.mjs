@@ -140,12 +140,17 @@ const isApprovedNuknukActivityRetention = entry =>
   && entry.sha256 === NUKNUK_ACTIVITY_MIGRATION.sha256
   && entry.scope === "NUKNUK_ACTIVITY_OLDER_THAN_SEVEN_DAYS_ONLY";
 
+const isApprovedBetaFeedbackRetention = entry =>
+  entry?.path === "supabase/migrations/20261130092504_nuknuk_beta_feedback.sql"
+  && entry.sha256 === "ad3d8007f35023ca4aeef5b9df1c0d2856e157266e9b4c36592c297ca9bf6bf7"
+  && entry.scope === "BETA_FEEDBACK_CONSENT_ERASURE_AND_30_DAY_RETENTION_ONLY";
+
 export function isAuthorizedBoundedMigration(path, text, trustAnchor) {
   const entries = trustAnchor.authorizedBoundedMigrations;
   if (!Array.isArray(entries)) return false;
   const match = entries.find((entry) => entry?.path === path);
   const acceptedScope = (match?.scope === "FEEDBACK_RPC_IDENTITY_REPLACEMENT_ONLY"
-    && path === DECISION_FEEDBACK_IDENTITY_MIGRATION.path && match.sha256 === DECISION_FEEDBACK_IDENTITY_MIGRATION.sha256) || isApprovedNuknukActivityRetention(match) || isApprovedSpotEventEntry(match)
+    && path === DECISION_FEEDBACK_IDENTITY_MIGRATION.path && match.sha256 === DECISION_FEEDBACK_IDENTITY_MIGRATION.sha256) || isApprovedNuknukActivityRetention(match) || isApprovedBetaFeedbackRetention(match) || isApprovedSpotEventEntry(match)
     || isApprovedDiscoveryCounterEntry(match)
     || match?.scope === "CONSENT_ERASURE_AND_EXPIRED_PRIVATE_IDEMPOTENCY_ONLY"
     || (match?.scope === "EXPIRED_PRIVATE_AI_INTENT_CACHE_ONLY"
@@ -201,6 +206,7 @@ export function classifyChange({ root, context, policy }) {
   trustAnchor.authorizedBoundedMigrations = [
     ...(trustAnchor.authorizedBoundedMigrations ?? []), ...approvedSpotEvents,
     ...(candidateAnchor.authorizedBoundedMigrations ?? []).filter(isApprovedNuknukActivityRetention),
+    ...(candidateAnchor.authorizedBoundedMigrations ?? []).filter(isApprovedBetaFeedbackRetention),
   ];
   const protectedDecisionPaths = new Set(trustAnchor.protectedSemanticSourceSet?.paths ?? []);
   const newMigrations = changes.filter(({ status, path }) => status === "A" && path.startsWith("supabase/migrations/"));
