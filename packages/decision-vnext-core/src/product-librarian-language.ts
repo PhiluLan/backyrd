@@ -1,13 +1,49 @@
 import { contentHash, deepFreeze } from "./canonical.js";
 import { LUNA_LIBRARIAN_FACT_KEYS } from "./product-luna-librarian-assets.js";
 import type { LibrarianFact, LunaFactKey } from "./product-luna-librarian.js";
-export const LIBRARIAN_MATCHING_VERSION = "backyrd.decision-vnext.librarian-matching@70" as const;
+export const LIBRARIAN_MATCHING_VERSION = "backyrd.decision-vnext.librarian-matching@71" as const;
 import { EXPERIENCE_LANGUAGE_CONCEPTS, EXPERIENCE_LANGUAGE_DATA, EXPERIENCE_QUESTIONS, BOOLEAN_CONCEPTS, librarianConcept, librarianTerm, type ExperienceProperty } from "@backyrd/world-knowledge-core";
 export { librarianTerm, librarianConcept, sameLibrarianText, OFFER_CONCEPTS, AREA_CONCEPTS, BOOLEAN_CONCEPTS } from "@backyrd/world-knowledge-core";
 /** Suitability is explicit product knowledge, not a venue-type heuristic. */
 export const librarianAllAgesSuitability = (property: ExperienceProperty): boolean =>
     property.key === "participation.age_suitability" && property.state === "KNOWN" && typeof property.value === "string"
     && ["alle altersgruppen", "all ages", "tous ages", "tous âges"].includes(librarianTerm(property.value));
+/** Known celebration goals share activity evidence without changing the model's
+ * family, polarity or scope. A birthday mentioned only as context stays context;
+ * arbitrary outcomes, themes and free prose never enter this bridge. */
+const celebrationFamilies = ["experience.activity", "offer.kind", "experience.outcome"] as const;
+export function librarianCelebrationConcept(fact: {readonly key: string; readonly value: unknown}): string | null {
+    if (!(celebrationFamilies as readonly string[]).includes(fact.key)
+        || !fact.value || typeof fact.value !== "object" || !("text" in fact.value)
+        || typeof fact.value.text !== "string") return null;
+    const concept = librarianConcept(fact.value.text);
+    return ["party", "birthday_party", "children_birthday"].includes(concept ?? "") ? concept : null;
+}
+export function librarianFactStrategy(fact: {readonly key: LunaFactKey; readonly value: unknown}): LibrarianFamilyStrategy {
+    return librarianCelebrationConcept(fact) ? "STRUCTURED" : LIBRARIAN_FAMILY_STRATEGIES[fact.key];
+}
+/** One visit-purpose policy for choosing an offer and ranking a venue. Uses
+ * active typed duties, not the source sentence or unselected alternatives. */
+export function librarianVisitPurpose(facts: readonly LibrarianFact[]): "COFFEE" | "DRINKS" | "GASTRONOMY" | null {
+    const duties = facts.filter(f => f.modality === "REQUIRED");
+    const foodConcepts = new Set(["pizzeria", "meal", "lunch", "dinner", "breakfast", "brunch", "snacks", "aperitif", "drinks", "coffee"]);
+    const foodKeys = ["experience.activity", "offer.kind", "food.meal", "food.drink", "food.dish"];
+    const consumption = duties.filter(f => foodKeys.includes(f.key));
+    const otherCore = duties.some(f => ["experience.activity", "offer.kind", "condition.children"].includes(f.key)
+        && (f.value.kind !== "TEXT" || !foodConcepts.has(librarianConcept(f.value.text) ?? "")))
+        || duties.some(f => ["offer.feature", "offer.facility"].includes(f.key) && f.value.kind === "TEXT" && librarianConcept(f.value.text) === "playground")
+        || duties.some(f => f.key === "experience.outcome" && librarianCelebrationConcept(f));
+    if (!consumption.length || otherCore) return null;
+    const coffee = consumption.some(f => f.value.kind === "TEXT" && librarianConcept(f.value.text) === "coffee")
+        && consumption.every(f => f.value.kind === "TEXT" && (librarianConcept(f.value.text) === "coffee"
+            || f.key === "food.dish" && ["world-value:CAKE", "world-value:BAKED_GOODS"].includes(librarianConcept(f.value.text) ?? "")));
+    if (coffee) return "COFFEE";
+    const barDrinks = new Set(["world-value:BEER", "world-value:CRAFT_BEER", "world-value:WINE", "world-value:NATURAL_WINE", "world-value:COCKTAILS", "world-value:SPIRITS"]);
+    const drinks = consumption.some(f => f.value.kind === "TEXT" && (f.key === "food.drink" && barDrinks.has(librarianConcept(f.value.text) ?? "")
+            || ["drinks", "aperitif"].includes(librarianConcept(f.value.text) ?? "")))
+        && consumption.every(f => f.value.kind === "TEXT" && (f.key === "food.drink" || ["drinks", "aperitif"].includes(librarianConcept(f.value.text) ?? "")));
+    return drinks ? "DRINKS" : "GASTRONOMY";
+}
 /** Additional compatible evidence fields, never replacements for the original
  * field. Value meaning, scope, conditions and authority are checked separately. */
 export const LIBRARIAN_PROPERTY_SOURCE_ALIASES: Readonly<Partial<Record<LunaFactKey, readonly string[]>>> = deepFreeze({
@@ -57,6 +93,7 @@ export function librarianMealExtentConcept(fact: LibrarianFact): string | null {
 export function librarianFactPropertySourceKeys(fact: LibrarianFact, acceptedSemanticKeys: readonly string[] = []): readonly string[] {
     const facility = librarianFacilityConcept(fact);
     return [...new Set([...librarianPropertySourceKeys(fact.key, acceptedSemanticKeys),
+        ...(librarianCelebrationConcept(fact) ? ["experience.activity"] : []),
         ...(fact.key === "participation.permission" && fact.value.kind === "TEXT"
             && ["dogs_allowed", "dogs_not_allowed"].includes(librarianConcept(fact.value.text) ?? "") ? ["rule.pet_access"] : []),
         ...(librarianMealExtentConcept(fact) ? ["food.meal_extent"] : []),
@@ -100,12 +137,12 @@ export function librarianMandatoryEvidenceSatisfied(facts: readonly {
 }
 
 export const LIBRARIAN_LANGUAGE = deepFreeze({ version: LIBRARIAN_MATCHING_VERSION, concepts: EXPERIENCE_LANGUAGE_CONCEPTS,
-    hash: contentHash({version: LIBRARIAN_MATCHING_VERSION, experienceLanguage: EXPERIENCE_LANGUAGE_DATA, propertySourceAliases: LIBRARIAN_PROPERTY_SOURCE_ALIASES, facilityRequestFamilies: LIBRARIAN_FACILITY_REQUEST_FAMILIES, mealExtentRequestFamilies: LIBRARIAN_MEAL_EXTENT_REQUEST_FAMILIES, strategies: LIBRARIAN_FAMILY_STRATEGIES}) });
+    hash: contentHash({version: LIBRARIAN_MATCHING_VERSION, experienceLanguage: EXPERIENCE_LANGUAGE_DATA, propertySourceAliases: LIBRARIAN_PROPERTY_SOURCE_ALIASES, facilityRequestFamilies: LIBRARIAN_FACILITY_REQUEST_FAMILIES, mealExtentRequestFamilies: LIBRARIAN_MEAL_EXTENT_REQUEST_FAMILIES, celebrationFamilies, strategies: LIBRARIAN_FAMILY_STRATEGIES}) });
 
 // Ranking and evaluation use one version authority. New evaluator versions must
 // never silently fall back to the unrelated legacy situation-only filter.
-export const PRODUCT_LIBRARIAN_EVALUATOR_VERSION = "decision-vnext-librarian-evaluator@27" as const;
-export const PRODUCT_EVENT_LIBRARIAN_EVALUATOR_VERSION = "decision-vnext-librarian-evaluator@28" as const;
+export const PRODUCT_LIBRARIAN_EVALUATOR_VERSION = "decision-vnext-librarian-evaluator@29" as const;
+export const PRODUCT_EVENT_LIBRARIAN_EVALUATOR_VERSION = "decision-vnext-librarian-evaluator@30" as const;
 export const LIBRARIAN_EVALUATOR_VERSIONS: readonly string[] = Object.freeze([
     ...[1, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14].map(version => `decision-vnext-librarian-evaluator@${version}`),
     "decision-vnext-librarian-evaluator@15", "decision-vnext-librarian-evaluator@16",
@@ -114,5 +151,6 @@ export const LIBRARIAN_EVALUATOR_VERSIONS: readonly string[] = Object.freeze([
     "decision-vnext-librarian-evaluator@21", "decision-vnext-librarian-evaluator@22",
     "decision-vnext-librarian-evaluator@23", "decision-vnext-librarian-evaluator@24",
     "decision-vnext-librarian-evaluator@25", "decision-vnext-librarian-evaluator@26",
+    "decision-vnext-librarian-evaluator@27", "decision-vnext-librarian-evaluator@28",
     PRODUCT_LIBRARIAN_EVALUATOR_VERSION, PRODUCT_EVENT_LIBRARIAN_EVALUATOR_VERSION,
 ]);

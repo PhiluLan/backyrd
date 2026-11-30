@@ -1,5 +1,5 @@
 import { contentHash, deepFreeze } from "./canonical.js";
-import { LIBRARIAN_FAMILY_STRATEGIES, librarianFactPropertySourceKeys, librarianExternalConsumptionKind, librarianFacilityConcept, librarianConcept } from "./product-librarian-language.js";
+import { LIBRARIAN_FAMILY_STRATEGIES, librarianFactPropertySourceKeys, librarianExternalConsumptionKind, librarianFacilityConcept, librarianConcept, librarianFactStrategy, librarianCelebrationConcept } from "./product-librarian-language.js";
 import { LIBRARIAN_KNOWLEDGE_POLICY, QUALITATIVE_PRICE_POLICY, qualitativePricePolicyFor } from "./product-librarian-knowledge.js";
 import type { LibrarianSemanticIndex } from "./product-librarian-semantics.js";
 import type { LibrarianFact, LibrarianRequest } from "./product-luna-librarian.js";
@@ -40,7 +40,7 @@ export function librarianProofDimension(request: LibrarianRequest, fact: Librari
     if (["CONTEXT", "NOT_REQUIRED"].includes(fact.modality)) return "CONTEXT";
     if (LIBRARIAN_FAMILY_STRATEGIES[fact.key] === "TEMPORAL") return "AVAILABILITY";
     if (fact.modality === "EXCLUDED") return "REQUIREMENT";
-    if (["experience.activity", "offer.kind", "food.meal", "location.view"].includes(fact.key) || librarianFacilityIsVisit(request, fact, active)
+    if (["experience.activity", "offer.kind", "food.meal", "location.view"].includes(fact.key) || librarianCelebrationConcept(fact) || librarianFacilityIsVisit(request, fact, active)
         || fact.value.kind === "TEXT" && ["offer.feature", "atmosphere.music"].includes(fact.key)
             && ["live_jazz", "live_music", "music_event", "jazz"].includes(librarianConcept(fact.value.text) ?? "")
         || fact.value.kind === "TEXT" && ["condition.children", "food.option", "food.drink"].includes(fact.key)
@@ -129,7 +129,7 @@ export function compileLibrarianPlan(request: LibrarianRequest, semantics: Libra
     const requirements = [...request.facts, ...request.extensions].map(fact => {
         const semanticKeys = "key" in fact ? semantics?.sourceKeys(fact) ?? [] : [];
         const family = "key" in fact ? fact.key : null;
-        const nativeOperator = family ? LIBRARIAN_FAMILY_STRATEGIES[family] : "UNSUPPORTED";
+        const nativeOperator = "key" in fact ? librarianFactStrategy(fact) : "UNSUPPORTED";
         const operator = nativeOperator === "UNSUPPORTED" && semanticKeys.length ? "SCOPED_PROPERTY" : nativeOperator;
         const consumption = "key" in fact ? librarianExternalConsumptionKind(fact) : null;
         const sources = consumption ? [consumption === "FOOD" ? "rule.external_food" : "rule.external_drink", "participation.permission"]

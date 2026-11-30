@@ -3,7 +3,7 @@ import type { ProductWorldView } from "./product-world-resolver-binding.js";
 import { hasOfferModule, librarianConcept, librarianTerm, type ExperienceProfile, type ExperienceOffer } from "@backyrd/world-knowledge-core";
 import { librarianConditions, visitWeekday, type MatchTruth, type VisitWindow } from "./product-librarian-time.js";
 import { contentHash } from "./canonical.js";
-import { librarianAllAgesSuitability } from "./product-librarian-language.js";
+import { librarianAllAgesSuitability, librarianCelebrationConcept } from "./product-librarian-language.js";
 export type LibrarianEligibility = {
     readonly state: MatchTruth;
     readonly reason: string;
@@ -33,7 +33,7 @@ function occasionsIn(text: string): readonly OfferOccasion[] {
         [...normalized.matchAll(new RegExp(occasionTerms[key].source, "giu"))].some(match =>
             !/\b(?:auch(?: für)?|beispielsweise|optional(?: für)?|kein(?:e|en|er)?|ohne|nicht(?: für)?|not|without)\s*(?:(?:einen?|a|the)\s*)?$/iu.test(normalized.slice(0, match.index))));
 }
-function offerOccasions(offer: ExperienceOffer): readonly OfferOccasion[] {
+export function librarianOfferOccasions(offer: ExperienceOffer): readonly OfferOccasion[] {
     // A wedding exhibition or a play titled "Birthday" is a programme theme,
     // not a request to organise that occasion. Restrict service/package offers.
     if (!["instructed", "movement", "sport", "food", "work"].some(module => hasOfferModule(offer.kind, module))
@@ -75,7 +75,8 @@ export function librarianCompanionContext(request: Pick<LibrarianRequest, "entit
     const activeGroups = request.entities.filter(e => e.kind === "GROUP" && active.some(f => f.subjectIds.includes(e.id)));
     const explicitAdult = ages.some(f => (range(f)?.[0] ?? 0) >= 18) && (activeGroups.length === 1 || familyCompanionship);
     const adultAccompaniment = !unaccompanied && (explicitAdult || familyCompanionship && !selfKnownMinor);
-    return { familyCompanionship, hasMinorChild, familyWithMinor: familyCompanionship && hasMinorChild,
+    const hasYoungChild = ages.some(f => !selfIds.includes(f.subjectIds[0]!) && (range(f)?.[1] ?? 130) <= 6);
+    return { familyCompanionship, hasMinorChild, hasYoungChild, familyWithMinor: familyCompanionship && hasMinorChild,
         adultAccompaniment, unaccompanied, selfIds, companionFacts: relationships, childParticipantContext: familyCompanionship || childRelation };
 }
 export function librarianGlobalEligibility(input: {
@@ -128,10 +129,10 @@ export function librarianGlobalEligibility(input: {
     const profileRow = world.facts.find(r => r.key === "experience.profile" && r.trust === "VERIFIED"
         && r.freshness === "CURRENT" && r.authorizedUseCases?.includes("HARD_CONSTRAINTS"));
     if (input.profile && profileRow) for (const offer of input.profile.offers.filter(o => input.offerIds.includes(o.id))) {
-        const occasions = offerOccasions(offer);
+        const occasions = librarianOfferOccasions(offer);
         if (occasions.length) {
             const subjects = input.offerSubjects[offer.id] ?? [];
-            const relevant = facts.filter(f => ["experience.occasion", "experience.activity", "offer.kind"].includes(f.key) && f.value.kind === "TEXT"
+            const relevant = facts.filter(f => (["experience.occasion", "experience.activity", "offer.kind"].includes(f.key) || librarianCelebrationConcept(f)) && f.value.kind === "TEXT"
                 && (!f.subjectIds.some(id => request.entities.some(e => e.id === id && ["ACTIVITY", "OFFER", "AREA"].includes(e.kind)))
                     || f.subjectIds.some(id => subjects.includes(id))));
             const sameOccasion = (f: LibrarianFact, occasion: OfferOccasion) => f.value.kind === "TEXT" && (occasionsIn(f.value.text).includes(occasion)
