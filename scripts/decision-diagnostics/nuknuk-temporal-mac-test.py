@@ -6,7 +6,8 @@ LIVE=Path('/Users/philippjohanna/dev/backyrd/.local/operations/nuknuk-live/bac6f
 PYTHON=Path('/Users/philippjohanna/dev/backyrd/.worktrees/nuknuk-local/.local/nuknuk/venv/bin/python')
 R10='8ce019ee73a672fb138b147601fbf4cc481132963cc18527a449978e4fd9a53f'
 DOMAIN=f'gui/{os.getuid()}';LABEL=DOMAIN+'/com.backyrd.nuknuk-personal'
-sha=lambda p:hashlib.sha256(Path(p).read_bytes()).hexdigest()
+def sha(path):
+ with Path(path).open('rb')as stream:return hashlib.file_digest(stream,'sha256').hexdigest()
 read=lambda p:json.loads(Path(p).read_text())
 def write(p,value):
  p=Path(p);temp=p.with_suffix(p.suffix+f'.tmp.{os.getpid()}');temp.write_text(json.dumps(value,indent=2)+'\n');temp.replace(p)
