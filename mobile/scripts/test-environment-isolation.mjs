@@ -17,3 +17,23 @@ for (const name of ["development", "development-sim", "preview", "map-validation
 assert.match(appConfig, /Development and preview builds must not use the Production Supabase project/);
 assert.match(appConfig, /Production releases must use the bound Production Supabase project/);
 console.log("Mobile EAS environment isolation contract passed.");
+
+// Execute the actual config: a new native SDK must never be sent to old clients.
+const { transpileModule, ModuleKind } = await import("typescript");
+const { runInNewContext } = await import("node:vm");
+const compiled = transpileModule(appConfig, { compilerOptions: { module: ModuleKind.CommonJS } }).outputText;
+function evaluateConfig(env) {
+  const exports = {};
+  runInNewContext(compiled, { exports, require: name => {
+    assert.equal(name, "dotenv/config");
+    return {};
+  }, process: { env } });
+  return exports.default({ config: {} });
+}
+const nativeConfig = evaluateConfig({ APP_VARIANT: "prod" });
+assert.equal(nativeConfig.version, "1.1.2");
+assert.equal(nativeConfig.runtimeVersion.policy, "appVersion");
+for (const runtime of ["1.1.0", "1.1.1"]) {
+  assert.throws(() => evaluateConfig({ APP_VARIANT: "prod", BACKYRD_IOS_OTA_RUNTIME: runtime }), /requires the new native 1\.1\.2 runtime/);
+}
+console.log("Native Rive runtime compatibility and old-client OTA rejection passed.");

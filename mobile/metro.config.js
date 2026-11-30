@@ -2,6 +2,7 @@ const path = require("path");
 const { getDefaultConfig } = require("expo/metro-config");
 
 const config = getDefaultConfig(__dirname);
+config.resolver.assetExts = [...new Set([...config.resolver.assetExts, "riv", "wasm"])];
 const originalResolveRequest = config.resolver.resolveRequest;
 
 // Mobile consumes the canonical, runtime Event presentation helpers from the

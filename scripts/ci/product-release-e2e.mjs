@@ -347,14 +347,25 @@ try {
   const releaseFirstDecision = holdDecisionResponse(firstWish);
   try {
     await page.getByRole("button", { name:"Orte finden", exact: true }).click();
-    await page.getByRole("progressbar", { name: "NukNuk sucht" }).waitFor();
-    assert.equal(await page.getByTestId("nuknuk-motion-figure").count(), 0, "Beta pending state has no character animation");
+    await page.getByRole("progressbar", { name: "NukNuk denkt über passende Orte nach." }).waitFor();
+    assert.equal(await page.getByTestId("nuknuk-motion-figure").count(), 1, "one connected character is shown only during the search");
+    const thinkingCanvas = page.getByTestId("nuknuk-rive-canvas");
+    await page.waitForFunction(() => document.querySelector('[data-testid="nuknuk-rive-canvas"]')?.getAttribute('data-ready') === 'true');
+    await page.waitForTimeout(12_100);
+    await page.getByText("Noch einen Moment …", { exact: true }).waitFor();
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.waitForTimeout(500);
+    const stillThinking = await thinkingCanvas.screenshot();
+    await page.waitForTimeout(1_000);
+    assert.deepEqual(await thinkingCanvas.screenshot(), stillThinking, "Reduce Motion settles into a genuinely static thinking pose");
+    await page.emulateMedia({ reducedMotion: "no-preference" });
     assert.equal(await page.getByText(firstWish, { exact: true }).count(), 1, "the loading view shows the wish once");
     if (process.env.BACKYRD_PRODUCT_SCREENSHOT_DIR) await page.screenshot({path:`${process.env.BACKYRD_PRODUCT_SCREENSHOT_DIR}/wohin-search-progress-390.png`});
   } finally {
     releaseFirstDecision();
   }
   await page.getByTestId("wohin-result-card").filter({hasText:"Café Vorher"}).first().waitFor();
+  assert.equal(await page.getByTestId("nuknuk-motion-figure").count(), 0, "results immediately unmount the loader");
   const cards = page.getByTestId("wohin-result-card");
   const dock = page.getByTestId("wohin-composer-dock");
   await dock.waitFor();
@@ -908,7 +919,22 @@ try {
   assert.equal(await guestPage.getByText("Wohin", { exact: true }).count(), 0, "personalized Decision tab is unavailable to guests");
   await guestContext.close();
 
-  process.stdout.write(`${JSON.stringify({ suite: "product-wohin-web-bundle", status: "PASS", realExistingApp: true, localSyntheticTransport: true, passwordLogin: true, authenticatedSession: true, guestDiscovery: true, cameraFirstDraft: true, manualPlaceWithoutLocation: true, moodsPreservedOnPlaceChoice: true, noAutomaticMomentPublishing: true, explicitMomentConfirmation: true, connectedMomentDiscovery: true, groundedPlaceContext: true, directPlaceHasNoPersonalClaim: true, homeSafetyVisibility: true, protectedDraftDiscard: true, favoriteWriteRecovery: true, placeSafetyFailClosed: true, unavailablePlaceRetry: true, forwardedPlaceSearch: true, passwordVisibility: true, safetyLockPreserved: true, passwordRecoverySmallLarge: true, cancelledEventActions: true, chatLoadRecovery: true, chatDraftFailureRecovery: true, chatRetryIdempotency: true, chatPendingEditPreserved: true, decisionRequests: state.decisions.length, fiveServerRankedCandidates: true, verticalSpotList: true, persistentConversation: true, requestHistory: true, requestReuseRequiresSend: true, requestDeletionPersists: true, composerGrowsAndShrinks: true, compactViewport: true, offscreenImpressionsSuppressed: true, noGuidedIntentLeak: true, consentTransition: true, reload: true, worldReaderVisibilityFixture: true, unavailableShowsCatalogWithoutDecisionMatch: true, utilityAppearanceSmallLarge: true, wholeUtilityTitleWords: true, stableMomentHeader: true, profileFeedback: true, feedbackRetryPreservesCorrection: true, explicitTrainingPermission: true, feedbackWithdrawal: true, historyOptIn: true, historyWithdrawal: true, productionActions: 0 })}\n`);
+  // Aborting a slow search removes playback immediately; its late answer cannot return.
+  await page.goto(`${appUrl}/wohin`, { waitUntil: "domcontentloaded" });
+  const cancelledWish = "Nur für den lokalen Abbruchtest Kaffee trinken";
+  await page.getByRole("textbox", { name: "Dein Suchwunsch", exact: true }).fill(cancelledWish);
+  const releaseCancelled = holdDecisionResponse(cancelledWish);
+  try {
+    await page.getByRole("button", { name: "Orte finden", exact: true }).click();
+    await page.getByRole("progressbar", { name: "NukNuk denkt über passende Orte nach." }).waitFor();
+    await page.getByRole("button", { name: "Wunsch anpassen", exact: true }).click();
+    assert.equal(await page.getByTestId("nuknuk-motion-figure").count(), 0);
+  } finally { releaseCancelled(); }
+  await page.waitForTimeout(500);
+  assert.equal(await page.getByRole("textbox", { name: "Dein Suchwunsch", exact: true }).inputValue(), cancelledWish);
+  assert.equal(await page.getByTestId("wohin-result-card").count(), 0, "a cancelled response never replaces the edited wish");
+
+  process.stdout.write(`${JSON.stringify({ suite: "product-wohin-web-bundle", canonicalRiveLoading: true, staticReduceMotion: true, animationAbortCleanup: true, status: "PASS", realExistingApp: true, localSyntheticTransport: true, passwordLogin: true, authenticatedSession: true, guestDiscovery: true, cameraFirstDraft: true, manualPlaceWithoutLocation: true, moodsPreservedOnPlaceChoice: true, noAutomaticMomentPublishing: true, explicitMomentConfirmation: true, connectedMomentDiscovery: true, groundedPlaceContext: true, directPlaceHasNoPersonalClaim: true, homeSafetyVisibility: true, protectedDraftDiscard: true, favoriteWriteRecovery: true, placeSafetyFailClosed: true, unavailablePlaceRetry: true, forwardedPlaceSearch: true, passwordVisibility: true, safetyLockPreserved: true, passwordRecoverySmallLarge: true, cancelledEventActions: true, chatLoadRecovery: true, chatDraftFailureRecovery: true, chatRetryIdempotency: true, chatPendingEditPreserved: true, decisionRequests: state.decisions.length, fiveServerRankedCandidates: true, verticalSpotList: true, persistentConversation: true, requestHistory: true, requestReuseRequiresSend: true, requestDeletionPersists: true, composerGrowsAndShrinks: true, compactViewport: true, offscreenImpressionsSuppressed: true, noGuidedIntentLeak: true, consentTransition: true, reload: true, worldReaderVisibilityFixture: true, unavailableShowsCatalogWithoutDecisionMatch: true, utilityAppearanceSmallLarge: true, wholeUtilityTitleWords: true, stableMomentHeader: true, profileFeedback: true, feedbackRetryPreservesCorrection: true, explicitTrainingPermission: true, feedbackWithdrawal: true, historyOptIn: true, historyWithdrawal: true, productionActions: 0 })}\n`);
 } catch (error) {
   if (process.env.BACKYRD_PRODUCT_SCREENSHOT_DIR) {
     for (const ctx of browser.contexts()) for (const [index, tab] of ctx.pages().entries()) await tab.screenshot({path:`${process.env.BACKYRD_PRODUCT_SCREENSHOT_DIR}/failure-${index}.png`}).catch(()=>undefined);

@@ -1,0 +1,14 @@
+{
+  "format": "backyrd.nuknuk-rive-export@1",
+  "riveCliVersion": "1.9.2",
+  "minimumNativeAppVersion": "1.1.2",
+  "controller": "Nuknuk Controller",
+  "thinkingMotion": 1,
+  "hasRiveSplash": true,
+  "sha256": {
+    "rive-source/scene.rml": "3734ca522c9f86539aa706ad39fd1af6a9b3f6a6b3bf7874201b57a6e19cbf39",
+    "rive-source/nuknuk-thinking-v1.webp": "03f58fed623e3c52d8fc251a1879ca9837b50ead05592b4648e6dc95ffa6ad45",
+    "runtime/nuknuk.riv": "c3151bae4f8e54c3d95e326f2aa581f71b450fcf413c4e77dc0347ef9c318dcf"
+  },
+  "exportKind": "RIVE_CLI_LOCAL_EXPORT"
+}
