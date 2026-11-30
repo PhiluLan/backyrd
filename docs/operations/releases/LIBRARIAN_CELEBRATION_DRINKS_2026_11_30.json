@@ -1,0 +1,75 @@
+{
+  "release": "librarian-celebration-drinks-2026-11-30",
+  "status": "LIVE_AND_AUDIT_VERIFIED",
+  "verifiedAt": "2026-11-30T18:22:57.731312+00:00",
+  "sourceMainSha": "932b064171f7552b0862a80fcd2f7374f9f47210",
+  "implementationPullRequest": 826,
+  "mainRiskGateRunId": 46481263196,
+  "certificationRunId": 46481340750,
+  "manifestHash": "40e78a2d5c2e302d7d4b427feea3aa23de410a47066e965b7ba15ababac49e70",
+  "certifiedArtifactId": 15409235766,
+  "certifiedArtifactDigest": "sha256:ad19ecbfd0d21aa7786dfeb5c349380f20dcdf634544b71b309b5c6328693f3b",
+  "deploymentRunId": 46483185540,
+  "planHash": "17a4639dc5fa554c4839d3365fb7199ba96ee4fc517570bff9d0cefb79c0d590",
+  "auditHash": "0a7e5f113990fa73fd0dd7623391f17d456090046b08725ba729500dce5f503b",
+  "auditArtifactId": 15408473226,
+  "auditArtifactDigest": "sha256:df3f72845c1db4bdd54ad0e413b59eb375b20ee7316ab1050254d238c7dc8fb9",
+  "functions": [
+    {
+      "slug": "decision-admin-diagnostic",
+      "version": 93,
+      "verifyJwt": true,
+      "bundleHash": "185c70d5f00fe3b938778bbc138c27235f0928de9c33904a54674420b4d6b796",
+      "sourceSetHash": "4755a59e386c56abafbc4826d2c1e928560591d3517ca8d8600ea71212320f9c",
+      "deferredCandidateSourceSetHash": null
+    },
+    {
+      "slug": "decision-v13",
+      "version": 297,
+      "verifyJwt": true,
+      "bundleHash": "a4cfae5f2c2a62e186d7a3a87207c093361c689d885cc363b712d00d35ebd1e3",
+      "sourceSetHash": "8c0557a71432fdc5bfba98db20107eda59bbe18c2c6a6a28b0c40ec26f1e4c82",
+      "deferredCandidateSourceSetHash": null
+    }
+  ],
+  "verification": {
+    "artifactIdentityVerified": true,
+    "auditArtifactDigestVerified": true,
+    "auditHashRecomputed": true,
+    "independentLiveFunctionMetadataMatched": true,
+    "onlyBoundFunctionsChanged": true,
+    "bothFunctionsActive": true,
+    "anonymousDecisionHttpStatus": 401,
+    "anonymousDiagnosticHttpStatus": 401,
+    "appliedMigrationCount": 0,
+    "authChanged": false,
+    "modelAdapterOrPromptChangedByThisRelease": false,
+    "otaPublished": false,
+    "authenticatedConsumerEdgeTest": false,
+    "physicalDeviceTest": false
+  },
+  "validation": {
+    "fullDecisionTestsPassed": 814,
+    "fullWorldTestsPassed": 376,
+    "boundaryAndGatewayTestsPassed": 97,
+    "implementationRiskGateRunId": 46479293263,
+    "mainRiskGatePassed": true,
+    "exactMainProductCertificationPassed": true,
+    "deploymentAuditResult": "PASS"
+  },
+  "productScope": [
+    "Bounded birthday/party goals can use scoped activity evidence while preserving original facts and context-only occasion roles.",
+    "Eligible offers match the visit purpose and audience instead of unrequested child trails, meal service or instructed formats.",
+    "Standalone beer/bar-drinks visits prioritize positively classified drinks venues; actual drinks/apero offers receive priority within the venue.",
+    "Generic mixed indoor/outdoor visits remain unconfirmed when only a subsection proves the requested setting."
+  ],
+  "diagnosticScope": "Ten saved R10 outputs plus one real inference for Bier trinken gehen replayed locally on 439 approved spot profiles and 25 events before release. Not authenticated consumer Edge or iPhone acceptance.",
+  "recovery": {
+    "previousSourceMainSha": "6acf172ae0f526ede00ad451ee44e88bf0b6c58d",
+    "previousCertificationRunId": 46459105242,
+    "previousDeploymentRunId": 46460575491,
+    "previousManifestHash": "7a77d48ccaa5d3248609653e02021968b54a59fa7285fa1a9aa4998fcd9eebbc",
+    "previousCertifiedArtifactAvailable": true,
+    "databaseRollbackRequired": false
+  }
+}
