@@ -155,6 +155,10 @@ function offerDuty(fact: LibrarianFact): boolean {
         || fact.key === "condition.children" && concept === "children_activity"
         || librarianFacilityConcept(fact) === "playground";
 }
+function fullMealDuty(fact: LibrarianFact): boolean {
+    return offerDuty(fact) && fact.value.kind === "TEXT"
+        && ["meal", "breakfast", "brunch", "lunch", "dinner"].includes(librarianConcept(fact.value.text) ?? "");
+}
 const openDiscoveryOffers: readonly string[] = OFFER_CATALOG.filter(offer =>
     ["CULTURE_ARTS", "OUTDOOR_NATURE", "ATTRACTIONS_LANDMARKS", "SPORT_MOVEMENT", "ACTIVITIES_PLAY"].includes(offer.group))
     .map(offer => offer.kind);
@@ -511,7 +515,7 @@ function atom(request: LibrarianRequest, fact: LibrarianFact, world: ProductWorl
         if (truth === "UNKNOWN") return;
         // A broad catering category is not proof of a substantial meal.
         // Recorded snack-only scope also overrides a more generous offer kind.
-        if (truth === "MET" && offer && librarianMealExtentConcept(fact) === "meal") {
+        if (truth === "MET" && offer && fullMealDuty(fact)) {
             const extents = offer.properties.filter(p => p.key === "food.meal_extent" && p.state === "KNOWN"
                 && typeof p.value === "string" && librarianConditions(p.conditions, visit) === "MET")
                 .flatMap(p => declaredExperienceConcepts(p.value as string, "ITEM_LIST"));
@@ -1294,7 +1298,7 @@ function assessScenario(request: LibrarianRequest, world: ProductWorldView, prep
             // This is a confirmation policy, not an invented user constraint.
             // A brief overlap cannot confirm a relaxed, flexible meal visit.
             ...(!window.exact && !selected.some(f => f.key === "time.duration" && f.modality === "REQUIRED")
-                && selected.some(f => f.modality === "REQUIRED" && librarianMealExtentConcept(f) === "meal")
+                && selected.some(f => f.modality === "REQUIRED" && fullMealDuty(f))
                 && ((OFFER_CONCEPTS[offer.kind] ?? []).includes("meal") || offer.properties.some(p => p.key === "food.meal_extent"
                     && p.state === "KNOWN" && typeof p.value === "string" && librarianConcept(p.value) === "meal"))
                 ? {minimumContinuousMinutes: Math.min(60, window.end - window.start)} : {}),

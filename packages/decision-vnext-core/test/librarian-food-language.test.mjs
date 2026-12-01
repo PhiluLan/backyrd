@@ -659,3 +659,10 @@ test('an explicitly snack-only extent wins over a generic eating activity',()=>{
  const p=offer('food','GASTRONOMY',['inside'],[prop('food.meal_extent','Snacks'),prop('experience.activity','essen gehen')]);
  assert.equal(search(request([fact('meal','food.meal','meal')]),[binding(91,profile([p]))]).ranked.length,0);
 });
+
+test('explicit dinner requests use the same meal and useful-time rules as generic eating',()=>{
+ const q=request([date(),fact('dinner','food.meal','dinner'),fact('from','time.clock_start',{time:'18:00',operator:'GTE',timezone:'Europe/Zurich'},'REQUIRED',[])]);
+ assert.equal(search(q,diningCatalog(offer('food','DINNER'),'18:30')).ranked.length,0);
+ assert.equal(search(q,diningCatalog(offer('food','DINNER'),'19:00')).ranked[0]?.status,'CONFIRMED');
+ assert.equal(search(q,diningCatalog(offer('food','DINNER',['inside'],[prop('food.meal_extent','Snacks')]))).ranked.length,0);
+});
