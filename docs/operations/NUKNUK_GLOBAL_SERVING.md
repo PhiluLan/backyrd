@@ -89,8 +89,20 @@ profile to r12. All authenticated consumer accounts then use the same NukNuk pat
 keys and cohorts are not sent to the model. No SQL migration, training allocation
 or model-weight change is required. Client copy updates require a separately
 certified OTA for the installed runtime; backend routing is independent of OTA.
-Rollback restores the previous certified backend/native operation and records
-any temporary scope change honestly; no silent fallback to another model.
+For a native failure, restore the previous pinned R14 operation if necessary;
+an unsupported newer dialogue must remain explicitly unavailable. For a critical
+backend failure use the existing AI-understanding emergency-OFF and retain the
+NukNuk-only routes while preparing a certified repair. Do not restore an older
+Luna-capable backend as an automatic fallback. The Founder explicitly requested
+NukNuk for every consumer, including dialogue.
+
+Verified delivery and remaining beta limits are recorded in
+[the 2026-12-01 release receipt](releases/NUKNUK_GLOBAL_SERVING_2026_12_01.json).
+The bounded queue is not a sustained-load SLA. Earlier intermittent Linux
+first-impression test failures remain a separate observability investigation;
+their cause is not claimed fixed by this serving release. Initial R14 semantic
+mistakes are likewise distinct from transport/protocol acceptance. No physical
+iPhone or authenticated Production consumer search was used for this verification.
 
 The 17 Founder-approved old, closed temporary Git packs were removed using the
 frozen file/inode/size plan. Git references were unchanged; disk reserve rose

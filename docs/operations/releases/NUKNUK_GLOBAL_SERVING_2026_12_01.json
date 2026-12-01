@@ -1,0 +1,157 @@
+{
+  "release": "nuknuk-global-serving-2026-12-01",
+  "status": "PUBLISHED_VERIFIED_DELIVERY",
+  "sourceMainSha": "b9d44f7a76f452aa38decf2311aa1060e8d45f2c",
+  "implementationPullRequests": [
+    847,
+    848
+  ],
+  "verifiedAt": "2026-12-01T19:59:46.125469+00:00",
+  "routing": {
+    "currentConsumerProvider": "nuknuk",
+    "audience": "ALL_AUTHENTICATED_ELIGIBLE_USERS",
+    "dialogueProvider": "nuknuk",
+    "adminDiagnosticProvider": "nuknuk",
+    "lunaFallback": false,
+    "personalDiagnosticTraceAuthorizationUnchanged": true
+  },
+  "model": {
+    "alias": "nuknuk-9b-r14",
+    "adapterSha256": "b585b6cf18d6b6fdad63838ded18336d0c9dcacb52ab89e689b153c163db9edb",
+    "prefixSha256": "d7da7fbb80de6e9d91fe0a0b6268196a1d68ef9f4682a273a072f8cbb6ceaa82",
+    "weightsChanged": false,
+    "trainingPaused": true,
+    "newCloudAllocation": false
+  },
+  "mainRiskGate": {
+    "runId": 46729409787,
+    "status": "SUCCESS"
+  },
+  "certification": {
+    "runId": 46729465693,
+    "mode": "POST_MERGE_MAIN",
+    "deliveryTarget": "PRODUCT",
+    "manifestHash": "723707d44b623799c515c92b6d19c04fdc595b1201559e533df352a9de9dc675",
+    "allSealedFilesVerified": true
+  },
+  "backend": {
+    "deploymentRunId": 46731106313,
+    "auditHash": "14acc021cf034603c7993a46f77407d375dd0b4d235c2e3b081c87c77e21bc73",
+    "independentAuditMatches": true,
+    "planHash": "359266951138d510a7423d7c6b009f256c4b4d699870e1708a5621c68042a60f",
+    "functions": [
+      {
+        "slug": "decision-v13",
+        "version": 306,
+        "status": "ACTIVE",
+        "verifyJwt": true
+      },
+      {
+        "slug": "decision-admin-diagnostic",
+        "version": 102,
+        "status": "ACTIVE",
+        "verifyJwt": true
+      }
+    ],
+    "liveSourceModules": [
+      {
+        "surface": "consumer",
+        "modules": 73,
+        "byteEqualToCertifiedArtifact": true
+      },
+      {
+        "surface": "admin",
+        "modules": 68,
+        "byteEqualToCertifiedArtifact": true
+      }
+    ],
+    "migrationsApplied": [],
+    "authConfigurationChanged": false,
+    "configuration": {
+      "changedSettingNames": [
+        "BACKYRD_DECISION_UNDERSTANDING_PROVIDER"
+      ],
+      "secretCount": 46,
+      "allOtherDigestsUnchanged": true,
+      "providerGlobalNuknuk": true,
+      "profileR12": true
+    },
+    "environmentRefresh": {
+      "versionOnlyUpdates": 31,
+      "allBundleHashesUnchanged": true,
+      "jwtAndStatusUnchanged": true,
+      "note": "Supabase advanced 31 Function versions after the explicit global provider-setting update. Relative to the deployment audit, version was the only changed metadata field; all ezbr hashes were identical."
+    }
+  },
+  "native": {
+    "operationSourceSha": "b9d44f7a76f452aa38decf2311aa1060e8d45f2c",
+    "state": "ACCEPTED",
+    "activeGenerations": 1,
+    "queuedRequests": 1,
+    "queueWaitLimitMs": 12000,
+    "gatewayBudgetMs": 25000,
+    "overlapSeconds": [
+      7.762933499999999,
+      14.737231875
+    ],
+    "excessRequestStatus": 429,
+    "waitingCancellationVerified": true,
+    "activeCancellationAndRecoveryVerified": true,
+    "dialogueRouteAndAtomicTransportVerified": true,
+    "diskFreeGiBAtFinalCheck": 51.18,
+    "safetyBoundsUnchanged": true,
+    "independentRollbackWasExercised": true,
+    "contextRepair": {
+      "tokensBefore": 4983,
+      "tokensAfter": 3324,
+      "limit": 4800,
+      "prefixMatches": true
+    }
+  },
+  "iosOta": {
+    "status": "PASS",
+    "verifiedAt": "2026-12-01T19:55:02.896Z",
+    "sourceSha": "b9d44f7a76f452aa38decf2311aa1060e8d45f2c",
+    "runtimeVersion": "1.1.2",
+    "channel": "production",
+    "otaGroupId": "0ecd9e37-ff2d-40c3-826f-900f914bbd42",
+    "iosUpdateId": "01a2332b-b41f-773c-96c9-80c66113e92e",
+    "certifiedBundleSha256": "bb9b3c8c39c827499ba88091385c6101bcb8c14405461c81354420c5388e2bec",
+    "servedBundleMatchesCertifiedArtifact": true,
+    "productionPublicConfigurationVerified": true,
+    "physicalIphoneVerified": false
+  },
+  "verificationBoundaries": {
+    "authenticatedConsumerSearchExecuted": false,
+    "productionDecisionWrites": false,
+    "physicalIphoneVerified": false
+  },
+  "knownLimits": [
+    {
+      "id": "SINGLE_GENERATION",
+      "detail": "One generation remains active at a time. A bounded FIFO absorbs short overlap; no true parallel inference, user-count capacity or sustained-load SLA is claimed."
+    },
+    {
+      "id": "R14_INITIAL_EVENING",
+      "detail": "In the synthetic complex budget request, initial R14 meaning represented today evening as NOW without a day-phase. The repaired atomic update retained all unrelated base facts, but no semantic pass is claimed for that initial meaning. No training label was automatically approved."
+    },
+    {
+      "id": "CI_FIRST_IMPRESSION",
+      "detail": "Earlier Linux CI runs intermittently recorded no first-candidate impression despite a visible first card. Root cause remains unconfirmed. Target-specific waiting and failure-only fixture diagnostics were added without weakening the assertion. The final PR, Main and manual-certified App E2E all passed."
+    },
+    {
+      "id": "SHARED_HOST",
+      "detail": "Mac, tunnel, shared development disk and historical model/venv paths remain single-host operational dependencies. The approved old Git-pack cleanup reclaimed about 19 GiB; active packs/processes were excluded."
+    },
+    {
+      "id": "LEGACY_COPY_SURFACE",
+      "detail": "The still-registered decision-copy endpoint generates historical OpenAI presentation copy, not the current NukNuk interpretation. Current Mobile, Web and Admin contain no callsite. Historical external use is unverified; this endpoint was read-only inspected and not deleted or deployed."
+    }
+  ],
+  "rollback": {
+    "native": "Restore previous pinned R14 native operation if necessary; unsupported newer dialogue remains explicitly unavailable. Never substitute Luna.",
+    "backend": "Use the existing AI-understanding emergency-OFF on a critical failure; retain NukNuk-only Consumer/Admin routing while preparing a certified repair. Do not restore an older Luna-capable backend as an automatic fallback.",
+    "databaseChanged": false,
+    "iosPreviousRecordedVerifiedGroupId": "aa0c40aa-e190-4138-b450-59b6215e3a5a"
+  }
+}
