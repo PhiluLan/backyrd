@@ -297,7 +297,7 @@ test('ordinary mood retains an honest notice without suppressing proven coffee a
 });
 
 test('pure dining gives primary gastronomy priority without excluding secondary dining or changing mixed family visits',async()=>{
- const food=offer('food','GASTRONOMY');food.name='Restaurant';
+ const food=offer('food','GASTRONOMY',['inside'],[prop('food.meal_extent','Essen')]);food.name='Restaurant';
  const cafe=originalBinding(1110,profile([food],[area()],'RESTAURANT'),[worldFact('classification.primary_category','EAT')]);
  const auxiliary=originalBinding(1111,profile([food],[area()],'MUSEUM'),[worldFact('classification.primary_category','CULTURE_ARTS')]);
  const dining=await exercise({text:'Essen gehen',meaning:request([meal()]),catalog:[auxiliary,cafe]});

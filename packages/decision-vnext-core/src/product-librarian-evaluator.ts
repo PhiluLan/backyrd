@@ -269,6 +269,7 @@ function assessment(candidate: LibrarianCandidate, world: ProductWorldView, cont
     && f.reason !== "UNDATED_DAYPART_NO_OPENING_CLAIM" && f.reason !== "RETAINED_AS_REQUEST_CONTEXT");
   const availability = temporal.length ? temporal.some(f => f.state === "FAILED") ? "closed" : temporal.every(f => f.state === "MET") ? "open" : "unknown" : "not_requested";
   if (temporal.some(f => f.reason === "VISIT_TIME_UNCONFIRMED")) reasons.push({reasonCode:"librarian-visit-time-unconfirmed",domain:"LIMITATION",sourceHash:candidate.candidateHash,statementDe:"Der Spot passt zu deinem Wunsch. Öffnungs- und Angebotszeiten für den gewünschten Besuch sind noch nicht bestätigt.",confirmed:false});
+  if (temporal.some(f => f.reason === "MEAL_VISIT_WINDOW_TOO_SHORT_TO_CONFIRM")) reasons.push({reasonCode:"librarian-meal-window-too-short",domain:"LIMITATION",sourceHash:candidate.candidateHash,statementDe:"Die bestätigten Öffnungs- und Angebotszeiten lassen nur einen kurzen Zeitraum für dein Essen. Ein ausreichend langer Besuch ist noch nicht bestätigt.",confirmed:false});
   // Inherited hours are an explicit product rule, not a separately researched
   // timetable or confirmation of a free slot / course admission.
   const inheritedOffers = explanatoryProfile?.offers.filter(o => candidate.offerIds.includes(o.id) && o.schedule.length === 0).map(o => o.id) ?? [];

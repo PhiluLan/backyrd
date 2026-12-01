@@ -16,6 +16,8 @@ export type VisitWindow = {
     readonly timezone: string | null;
     readonly excludedMinutes: readonly number[];
     readonly expired?: boolean;
+    /** Below this usable overlap, confirmation is withheld; not a closure claim. */
+    readonly minimumContinuousMinutes?: number;
 };
 const DAYPART_RANGES: Readonly<Record<string, readonly [number, number]>> = { MORNING: [360, 720], MIDDAY: [660, 900], AFTERNOON: [720, 1080], EVENING: [1020, 1440], NIGHT: [0, 360] };
 // Semantic service periods constrain inherited venue hours. They are not
@@ -239,6 +241,21 @@ export function librarianOfferAvailability(offer: ExperienceOffer, world: Produc
     const activities = offer.properties.filter(p => p.key === "experience.activity" && p.state === "KNOWN");
     if (activities.length && activities.every(p => librarianConditions({...p.conditions, event: null}, visit) === "FAILED"))
         return {state: "FAILED", hashes: [contentHash(activities)], reason: "OFFER_ACTIVITY_OUTSIDE_CONDITIONS"};
+    // Restrict missing calendars using an explicit authored service cue, but
+    // never invent opening intervals from a title. Programme titles elsewhere
+    // keep their existing, more conservative treatment.
+    const weekdayCue = /\bam\s+(?:montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag)(?:\s*(?:und|oder|[,/&–-])\s*(?:am\s+)?(?:montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag))*\b/iu.exec(offer.name);
+    if (!offer.schedule.length && weekdayCue && (OFFER_CONCEPTS[offer.kind] ?? []).includes("meal")) {
+        const names = ["montag", "dienstag", "mittwoch", "donnerstag", "freitag", "samstag", "sonntag"];
+        const weekdays = [...weekdayCue[0].matchAll(/\b(montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag)\b/giu)]
+            .map(match => names.indexOf(match[1]!.toLowerCase()) + 1);
+        // Ranges and negation need an explicit calendar: do not guess a set.
+        const ambiguous = /\b(?:nicht|außer|ausser|außerhalb)\s*$/iu.test(offer.name.slice(0, weekdayCue.index))
+            || /[–-]/u.test(weekdayCue[0]) || /\bbis\b/iu.test(offer.name.slice(weekdayCue.index + weekdayCue[0].length));
+        return {state: !ambiguous && visit.complete && day && !weekdays.includes(visitWeekday(day)) ? "FAILED" : "UNKNOWN",
+            hashes: [contentHash({policy:"backyrd.authored-service-weekday@1",offerId:offer.id,name:offer.name})],
+            reason: !ambiguous && visit.complete && day && !weekdays.includes(visitWeekday(day)) ? "OFFER_OUTSIDE_AUTHORED_WEEKDAYS" : "AUTHORED_SERVICE_SCHEDULE_UNCONFIRMED"};
+    }
     const inherited = offer.schedule.length === 0;
     const today = day ? offer.schedule.filter(s => s.weekday === visitWeekday(day)) : [];
     // Evaluate documented contradictions before returning an unrelated missing
@@ -288,6 +305,13 @@ export function librarianOfferAvailability(offer: ExperienceOffer, world: Produc
             return from <= visit.start && visit.end <= to && !visit.excludedMinutes.includes(visit.start);
         return from < to && to - from > visit.excludedMinutes.filter(n => from <= n && n < to).length;
     })));
+    const minimum = visit.minimumContinuousMinutes;
+    if (compatible && minimum && !intervals.some(o => venueIntervals.some(v => serviceIntervals.some(service => {
+        const from = Math.max(o[0], v[0], service[0], visit.start), to = Math.min(o[1], v[1], service[1], visit.end);
+        return to - from - visit.excludedMinutes.filter(n => from <= n && n < to).length >= minimum;
+    })))) return {state:"UNKNOWN", hashes:[...venue.hashes,...kitchenHashes,
+        contentHash({policy:"backyrd.flexible-meal-confirmation@1",minimumContinuousMinutes:minimum,offerId:offer.id,
+            intervals,serviceIntervals,venueIntervals})],reason:"MEAL_VISIT_WINDOW_TOO_SHORT_TO_CONFIRM"};
     return { state: compatible ? "MET" : "FAILED", hashes: [...new Set([...venue.hashes, ...kitchenHashes, ...(servicePolicyHash ? [servicePolicyHash] : []), ...(inherited ? [contentHash({policy: "backyrd.librarian-hours-inheritance@1", offerId: offer.id, source: "SPOT_HOURS", basis: venue.hashes})] : [])])], reason: compatible ? inherited ? "OFFER_HOURS_INHERITED_FROM_VENUE" : "OFFER_AND_VENUE_OPEN" : "OFFER_NOT_AVAILABLE_AT_REQUESTED_TIME" };
 }
 
