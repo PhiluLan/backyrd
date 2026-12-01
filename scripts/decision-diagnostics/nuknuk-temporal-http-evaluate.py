@@ -2,14 +2,17 @@
 from pathlib import Path
 import argparse,hashlib,json,time,urllib.request,urllib.error
 
-def evaluate(root,kind,limit=None):
+def evaluate(root,kind,limit=None,model_alias=None,expected_adapter=None):
     requests=json.loads((root/(kind+'-requests.json')).read_text())
     if limit:requests=requests[:limit]
     output=root/(kind+'-responses.jsonl')
     if output.exists():raise ValueError('native_evaluation_output_already_exists')
     with urllib.request.urlopen('http://127.0.0.1:8088/health',timeout=5)as r:health=json.load(r)
-    if health.get('model')!='nuknuk-9b-'+kind:raise ValueError('native_evaluation_wrong_model')
+    expected_alias=model_alias or 'nuknuk-9b-'+kind
+    if health.get('model')!=expected_alias:raise ValueError('native_evaluation_wrong_model')
+    if any(row['body'].get('model')!=expected_alias for row in requests):raise ValueError('native_evaluation_request_alias_changed')
     adapter=health['adapterSha256']
+    if expected_adapter is not None and adapter!=expected_adapter:raise ValueError('native_evaluation_wrong_adapter')
     failed_contracts=0
     with output.open('x')as log:
         for i,row in enumerate(requests):
@@ -31,6 +34,6 @@ def evaluate(root,kind,limit=None):
             if failed_contracts>=3:raise ValueError('native_evaluation_repeated_contract_failure')
             if result['status']==0:raise ValueError('native_evaluation_transport_lost')
             time.sleep(.5)
-    (root/(kind+'-receipt.json')).write_text(json.dumps({'kind':kind,'completed':len(requests),'adapterSha256':adapter,'requestsSha256':hashlib.sha256((root/(kind+'-requests.json')).read_bytes()).hexdigest(),'responsesSha256':hashlib.sha256(output.read_bytes()).hexdigest(),'productionDataUsed':False},indent=2)+'\n')
+    (root/(kind+'-receipt.json')).write_text(json.dumps({'kind':kind,'modelAlias':expected_alias,'completed':len(requests),'adapterSha256':adapter,'requestsSha256':hashlib.sha256((root/(kind+'-requests.json')).read_bytes()).hexdigest(),'responsesSha256':hashlib.sha256(output.read_bytes()).hexdigest(),'productionDataUsed':False},indent=2)+'\n')
 if __name__=='__main__':
-    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--root',type=Path,required=True);p.add_argument('--kind',choices=['r10','r11','r12','r13'],required=True);p.add_argument('--limit',type=int);a=p.parse_args();evaluate(a.root,a.kind,a.limit)
+    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--root',type=Path,required=True);p.add_argument('--kind',choices=['r10','r11','r12','r13'],required=True);p.add_argument('--limit',type=int);p.add_argument('--model-alias');p.add_argument('--adapter-sha256');a=p.parse_args();evaluate(a.root,a.kind,a.limit,a.model_alias,a.adapter_sha256)

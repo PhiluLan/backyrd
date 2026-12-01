@@ -185,7 +185,9 @@ jobs:
       - run: npm run decision-vnext:typecheck
       - run: npm run decision-vnext:test
       - name: Check NukNuk training quality policy
-        run: node --test scripts/decision-diagnostics/nuknuk-training-quality.test.mjs scripts/decision-diagnostics/nuknuk-temporal-evaluate.test.mjs scripts/decision-diagnostics/nuknuk-r12-evaluate.test.mjs
+        run: |
+          node --test scripts/decision-diagnostics/nuknuk-training-quality.test.mjs scripts/decision-diagnostics/nuknuk-temporal-evaluate.test.mjs scripts/decision-diagnostics/nuknuk-r12-evaluate.test.mjs scripts/decision-diagnostics/nuknuk-fresh-comparison.test.mjs
+          python3 -B -m unittest discover -s scripts/decision-diagnostics -p test_nuknuk_temporal_mac_test.py
       - run: npm run decision-vnext:single-route
 
   database:
