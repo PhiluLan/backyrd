@@ -85,7 +85,8 @@ test('simple meals use local calendar arithmetic at midnight, year boundaries an
 });
 
 test('uncovered words, contexts and overrides never enter the deterministic meal grammar',async()=>{
- const understand=await simpleProvider();
+ let calls=0;const transport={fetchImpl:async()=>{calls++;throw Error('SYNTHETIC_NETWORK_UNAVAILABLE');}};
+ const understand=await simpleProvider(transport);
  for(const query of [
   'Lecker essen gehen heute Abend in Basel ohne Fleisch',
   'Nicht essen gehen heute Abend in Basel',
@@ -98,16 +99,16 @@ test('uncovered words, contexts and overrides never enter the deterministic meal
   'Essen gehen heute Abend in Basel, falls es nicht regnet',
   'Essen gehen morgen Abend in Basel um 19 Uhr',
   'Essen gehen heute Abend in Basel maximal 20 CHF',
- ]) await assert.rejects(understand(simpleRequest(query),{},new AbortController().signal),/UNEXPECTED_MODEL_CALL/,query);
+ ]) { const before=calls;await assert.rejects(understand(simpleRequest(query),{},new AbortController().signal),e=>e.code==='DECISION_UNAVAILABLE',query);assert.equal(calls,before+1); }
  const query='Lecker essen gehen heute Abend in Basel';
  for(const change of [
   {explicit:{targetCity:'Basel',targetCityRole:'SEARCH_CONTEXT',moods:[],budget:{amount:20}}},
   {explicit:{targetCity:'Basel',targetCityRole:'SEARCH_CONTEXT',moods:['cozy']}},
   {explicit:{targetCity:'Riehen',targetCityRole:'EXPLICIT',moods:[]}},
   {alternativeRequested:true}, {previouslyPresentedCandidateIds:['prior']}, {rejectedCandidateIds:['prior']},
- ]) await assert.rejects(understand({...simpleRequest(query),...change},{},new AbortController().signal),/UNEXPECTED_MODEL_CALL/);
- const disabled=await simpleProvider({fastSimpleSearch:false});
- await assert.rejects(disabled(simpleRequest(query),{},new AbortController().signal),/UNEXPECTED_MODEL_CALL/);
+ ]) { const before=calls;await assert.rejects(understand({...simpleRequest(query),...change},{},new AbortController().signal),e=>e.code==='DECISION_UNAVAILABLE');assert.equal(calls,before+1); }
+ const disabled=await simpleProvider({fastSimpleSearch:false,...transport});
+ const before=calls;await assert.rejects(disabled(simpleRequest(query),{},new AbortController().signal),e=>e.code==='DECISION_UNAVAILABLE');assert.equal(calls,before+1);
 });
 
 test('simple dinner HTTP chain retrieves a real evening meal, excluding lunch-only and drinks-only fixtures',async()=>{

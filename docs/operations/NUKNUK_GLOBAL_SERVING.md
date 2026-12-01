@@ -19,6 +19,9 @@ or expired admission returns HTTP 429, fixed code MODEL_BUSY and Retry-After: 2.
 Consumer transport preserves this as DECISION_NUKNUK_BUSY; updated clients show
 an availability message rather than asking users to reformulate their wish.
 Older clients retain their generic unavailable recovery path. No hidden retries.
+Routing also stops on availability errors. Network/HTTP failures or invalid
+provider envelopes during an atomic update remain unavailable responses; they
+are never relabeled as an unclear user request.
 
 Disconnected waiting clients are removed; upstream work receives an abort signal.
 The native generator checks client disconnect and its remaining time budget at
@@ -52,6 +55,14 @@ its full-request and dialogue-route schemas before publishing the global handler
 All schemas remain strict; IDs in atomic updates are bound to the prior facts.
 Reference-clock arithmetic stays in the backend.
 
+Atomic prompts retain the exact frozen prefix and reference, plus visit-time and
+atomic-update rules. They omit redundant first-search examples: the first real
+budget-dialogue acceptance request otherwise reached 4,983 tokens and was
+correctly rejected by the 4,800-token input bound. The shortened request has
+3,324 tokens with the same 1,952-token prefix hash. Neither the context limit nor
+the model/cache budget was raised. Initial-request understanding remains a
+separate R14 quality limitation and must not be inferred from protocol acceptance.
+
 Native generation and gateway queue timing are carried separately. model_ms is
 zero for a no-model request and null if generation timing is unavailable; it no
 longer includes the concurrently awaited context prefetch. Stage timers continue
@@ -67,6 +78,11 @@ Recheck at least 45 GiB disk reserve, model identity, native readiness, authenti
 public requests, overlapping requests, cancellation and dialogue retention. Use
 an independent rollback watcher while switching the managed service. Never remove
 the model lock to manufacture apparent parallelism.
+
+Launchd removal is asynchronous. After bootout, wait for the old registration
+and all three owned listener ports (4040, 8088, 8092) to disappear before bootstrap.
+Bound both waits; rollback must also confirm registration and the old operation's
+ready identity. A transient old health response alone is not proof of restoration.
 
 After successful acceptance, align the provider setting to nuknuk and search
 profile to r12. All authenticated consumer accounts then use the same NukNuk path;
