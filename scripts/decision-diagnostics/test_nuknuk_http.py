@@ -14,6 +14,21 @@ spec.loader.exec_module(runtime)
 
 
 class HTTPContract(unittest.TestCase):
+    def test_r14_identity_is_pinned_and_unreleased_r15_is_rejected(self):
+        import os
+        def selected(model):
+            with patch.dict(os.environ, {'BACKYRD_NUKNUK_MODEL': model}):
+                candidate = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(candidate)
+                return candidate
+        selected_r14 = selected('nuknuk-9b-r14')
+        self.assertEqual(selected_r14.ADAPTER_HASH, 'b585b6cf18d6b6fdad63838ded18336d0c9dcacb52ab89e689b153c163db9edb')
+        request = self.request(); request['model'] = 'nuknuk-9b-r14'
+        self.assertEqual(selected_r14.validate_request(request, {'type': 'object'}), request['messages'])
+        request['model'] = 'nuknuk-9b-r13'
+        with self.assertRaises(ValueError): selected_r14.validate_request(request, {'type': 'object'})
+        with self.assertRaisesRegex(ValueError, 'model_identity_invalid'): selected('nuknuk-9b-r15')
+
     def request(self):
         return {'model': runtime.ALIAS, 'stream': False, 'temperature': 0, 'max_tokens': 2048,
                 'chat_template_kwargs': {'enable_thinking': False},
