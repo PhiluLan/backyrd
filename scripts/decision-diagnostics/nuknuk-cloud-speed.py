@@ -28,9 +28,10 @@ FIELD_BALANCE_KIND='CLOUD_9B_TRAINING_CURRENT_PREPAID_R8_FIELDS_V1'
 CALENDAR_BALANCE_KIND='CLOUD_9B_TRAINING_CURRENT_PREPAID_R9_CALENDAR_V1'
 TIME_BALANCE_KIND='CLOUD_9B_TRAINING_CURRENT_PREPAID_R10_TIME_V1'
 SYMBOLIC_BALANCE_KIND='CLOUD_9B_TRAINING_CURRENT_PREPAID_R11_SYMBOLIC_TIME_V1'
+R14_BALANCE_KIND='CLOUD_9B_TRAINING_CURRENT_PREPAID_R14_SWISS_CONTEXT_V1'
 R13_BALANCE_KIND='CLOUD_9B_TRAINING_CURRENT_PREPAID_R13_DEV_CORRECTION_V1'
 R12_BALANCE_KIND='CLOUD_9B_TRAINING_CURRENT_PREPAID_R12_TYPED_REPAIR_V1'
-BALANCE_KINDS=(R13_BALANCE_KIND,R12_BALANCE_KIND,SYMBOLIC_BALANCE_KIND,TIME_BALANCE_KIND,CALENDAR_BALANCE_KIND,BALANCE_KIND,BALANCE_RESUME_KIND,TARGETED_BALANCE_KIND,FIELD_BALANCE_KIND)
+BALANCE_KINDS=(R14_BALANCE_KIND,R13_BALANCE_KIND,R12_BALANCE_KIND,SYMBOLIC_BALANCE_KIND,TIME_BALANCE_KIND,CALENDAR_BALANCE_KIND,BALANCE_KIND,BALANCE_RESUME_KIND,TARGETED_BALANCE_KIND,FIELD_BALANCE_KIND)
 BALANCE_POLICY='CURRENT_PREPAID_TRAINING_V1'
 IMAGE='vllm/vllm-openai@sha256:20fdb089454afbb324efa4110a2c025ff7b27cc1a086e07aa580b18df8ad1ce1'
 REMOTE='/workspace/backyrd-cloud-speed'
@@ -145,11 +146,11 @@ t.close()
 def training_budget(started,rate,plan,prior=0):
     ceiling, reserve = plan['attemptDebitLimitUsd'], plan['reserveUsd']
     if plan.get('kind')in BALANCE_KINDS:
-        debit=6 if plan['kind']in(R12_BALANCE_KIND,R13_BALANCE_KIND) else 5 if plan['kind']in(CALENDAR_BALANCE_KIND,TIME_BALANCE_KIND,SYMBOLIC_BALANCE_KIND) else 10 if plan['kind']==FIELD_BALANCE_KIND else 4 if plan['kind']==BALANCE_RESUME_KIND else 6
+        debit=6 if plan['kind']in(R12_BALANCE_KIND,R13_BALANCE_KIND,R14_BALANCE_KIND) else 5 if plan['kind']in(CALENDAR_BALANCE_KIND,TIME_BALANCE_KIND,SYMBOLIC_BALANCE_KIND) else 10 if plan['kind']==FIELD_BALANCE_KIND else 4 if plan['kind']==BALANCE_RESUME_KIND else 6
         values=(started,rate,ceiling,reserve,prior,plan.get('accountBalanceAtPreparationUsd',0))
         if (any(isinstance(v,bool)or not isinstance(v,(int,float))or not math.isfinite(v)for v in values)
-                or started<0 or not 0<rate<=4.5 or not 0<=prior<debit-.25 or ceiling!=debit+(2 if plan['kind']in(CALENDAR_BALANCE_KIND,TIME_BALANCE_KIND,SYMBOLIC_BALANCE_KIND,R12_BALANCE_KIND,R13_BALANCE_KIND) else 5) or reserve!=(2 if plan['kind']in(CALENDAR_BALANCE_KIND,TIME_BALANCE_KIND,SYMBOLIC_BALANCE_KIND,R12_BALANCE_KIND,R13_BALANCE_KIND) else 5)
-                or plan.get('totalCeilingUsd')!=debit+(2 if plan['kind']in(CALENDAR_BALANCE_KIND,TIME_BALANCE_KIND,SYMBOLIC_BALANCE_KIND,R12_BALANCE_KIND,R13_BALANCE_KIND) else 5) or plan.get('runDebitCapUsd')!=debit
+                or started<0 or not 0<rate<=4.5 or not 0<=prior<debit-.25 or ceiling!=debit+(2 if plan['kind']in(CALENDAR_BALANCE_KIND,TIME_BALANCE_KIND,SYMBOLIC_BALANCE_KIND,R12_BALANCE_KIND,R13_BALANCE_KIND,R14_BALANCE_KIND) else 5) or reserve!=(2 if plan['kind']in(CALENDAR_BALANCE_KIND,TIME_BALANCE_KIND,SYMBOLIC_BALANCE_KIND,R12_BALANCE_KIND,R13_BALANCE_KIND,R14_BALANCE_KIND) else 5)
+                or plan.get('totalCeilingUsd')!=debit+(2 if plan['kind']in(CALENDAR_BALANCE_KIND,TIME_BALANCE_KIND,SYMBOLIC_BALANCE_KIND,R12_BALANCE_KIND,R13_BALANCE_KIND,R14_BALANCE_KIND) else 5) or plan.get('runDebitCapUsd')!=debit
                 or plan.get('runCleanupAllowanceUsd')!=.25
                 or plan.get('budgetMode')!='CURRENT_PREPAID_BALANCE_V1'
                 or plan.get('cumulativeCampaignCeilingEnforced')is not False
@@ -167,7 +168,7 @@ def training_budget(started,rate,plan,prior=0):
 
 def training_prior_cost(plan):
     if plan.get('kind')in BALANCE_KINDS:
-        debit=6 if plan['kind']in(R12_BALANCE_KIND,R13_BALANCE_KIND) else 5 if plan['kind']in(CALENDAR_BALANCE_KIND,TIME_BALANCE_KIND,SYMBOLIC_BALANCE_KIND) else 10 if plan['kind']==FIELD_BALANCE_KIND else 4 if plan['kind']==BALANCE_RESUME_KIND else 6
+        debit=6 if plan['kind']in(R12_BALANCE_KIND,R13_BALANCE_KIND,R14_BALANCE_KIND) else 5 if plan['kind']in(CALENDAR_BALANCE_KIND,TIME_BALANCE_KIND,SYMBOLIC_BALANCE_KIND) else 10 if plan['kind']==FIELD_BALANCE_KIND else 4 if plan['kind']==BALANCE_RESUME_KIND else 6
         cost=0;seen=set()
         for binding in plan.get('priorAttempts',[]):
             if not isinstance(binding,dict)or not {'stateFile','stateSha256'}<=set(binding):
@@ -226,7 +227,7 @@ def prepaid_balance_valid(billing, reserve=5):
 
 def verify_training(path,beta):
     plan=json.loads(path.read_text())
-    if ((plan.get('kind'),plan.get('totalCeilingUsd')) not in [('CLOUD_9B_TRAINING_50_USD_V1',50),('CLOUD_9B_TRAINING_60_USD_SWISS_V1',60),('CLOUD_9B_TRAINING_60_USD_SWISS_POLISH_V1',60),(BALANCE_KIND,11),(BALANCE_RESUME_KIND,9),(TARGETED_BALANCE_KIND,11),(FIELD_BALANCE_KIND,15),(CALENDAR_BALANCE_KIND,7),(TIME_BALANCE_KIND,7),(SYMBOLIC_BALANCE_KIND,7),(R12_BALANCE_KIND,8),(R13_BALANCE_KIND,8)]
+    if ((plan.get('kind'),plan.get('totalCeilingUsd')) not in [('CLOUD_9B_TRAINING_50_USD_V1',50),('CLOUD_9B_TRAINING_60_USD_SWISS_V1',60),('CLOUD_9B_TRAINING_60_USD_SWISS_POLISH_V1',60),(BALANCE_KIND,11),(BALANCE_RESUME_KIND,9),(TARGETED_BALANCE_KIND,11),(FIELD_BALANCE_KIND,15),(CALENDAR_BALANCE_KIND,7),(TIME_BALANCE_KIND,7),(SYMBOLIC_BALANCE_KIND,7),(R12_BALANCE_KIND,8),(R13_BALANCE_KIND,8),(R14_BALANCE_KIND,8)]
             or plan.get('executionAuthorized') is not True or plan.get('optimizerAllowed') is not True
             or plan.get('productionActivation') is not False or plan.get('autoPay') is not False
             or plan.get('image')!=IMAGE or plan.get('gpu')!='NVIDIA H100 80GB HBM3'
@@ -240,7 +241,7 @@ def verify_training(path,beta):
     manifest=worker.verify(Path(plan['inputs']).parent)
     if beta.digest(Path(plan['inputs']).read_bytes())!=plan['manifestSha256']:
         raise ValueError('dense9b_training_manifest_changed')
-    required_kind={'CLOUD_9B_TRAINING_60_USD_SWISS_V1':worker.SWISS_KIND,'CLOUD_9B_TRAINING_60_USD_SWISS_POLISH_V1':worker.POLISH_KIND,BALANCE_KIND:worker.ALIGNMENT_KIND,BALANCE_RESUME_KIND:worker.ALIGNMENT_RESUME_KIND,TARGETED_BALANCE_KIND:worker.TARGETED_KIND,FIELD_BALANCE_KIND:worker.FIELD_KIND,CALENDAR_BALANCE_KIND:worker.CALENDAR_KIND,TIME_BALANCE_KIND:worker.TIME_KIND,SYMBOLIC_BALANCE_KIND:worker.SYMBOLIC_KIND,R12_BALANCE_KIND:worker.R12_KIND,R13_BALANCE_KIND:worker.R13_KIND}.get(plan['kind'])
+    required_kind={'CLOUD_9B_TRAINING_60_USD_SWISS_V1':worker.SWISS_KIND,'CLOUD_9B_TRAINING_60_USD_SWISS_POLISH_V1':worker.POLISH_KIND,BALANCE_KIND:worker.ALIGNMENT_KIND,BALANCE_RESUME_KIND:worker.ALIGNMENT_RESUME_KIND,TARGETED_BALANCE_KIND:worker.TARGETED_KIND,FIELD_BALANCE_KIND:worker.FIELD_KIND,CALENDAR_BALANCE_KIND:worker.CALENDAR_KIND,TIME_BALANCE_KIND:worker.TIME_KIND,SYMBOLIC_BALANCE_KIND:worker.SYMBOLIC_KIND,R12_BALANCE_KIND:worker.R12_KIND,R13_BALANCE_KIND:worker.R13_KIND,R14_BALANCE_KIND:worker.R14_KIND}.get(plan['kind'])
     if required_kind is not None and manifest['kind']!=required_kind:
         raise ValueError('dense9b_expanded_budget_requires_explicit_swiss_manifest')
     return plan,worker

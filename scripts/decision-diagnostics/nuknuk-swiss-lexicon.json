@@ -1,0 +1,163 @@
+{
+  "version": "nuknuk.swiss-context-lexicon@1",
+  "purpose": "Training authoring aid; never a blind query replacement or live prompt patch",
+  "review": "Synthetic authoring; not certified by native speakers for every dialect",
+  "entries": [
+    {
+      "forms": [
+        "Mäntig",
+        "Määntig"
+      ],
+      "meaning": "MONDAY",
+      "scope": "desired weekday"
+    },
+    {
+      "forms": [
+        "Zischtig",
+        "Ziistig",
+        "Ziischtig"
+      ],
+      "meaning": "TUESDAY",
+      "contrast": "Dunschtig is THURSDAY"
+    },
+    {
+      "forms": [
+        "Mittwuch",
+        "Mittwuuche"
+      ],
+      "meaning": "WEDNESDAY"
+    },
+    {
+      "forms": [
+        "Dunschtig",
+        "Donnstig",
+        "Donnschtig"
+      ],
+      "meaning": "THURSDAY",
+      "contrast": "Zischtig is TUESDAY"
+    },
+    {
+      "forms": [
+        "Friitig",
+        "Fritig"
+      ],
+      "meaning": "FRIDAY"
+    },
+    {
+      "forms": [
+        "Samschtig",
+        "Samstig"
+      ],
+      "meaning": "SATURDAY"
+    },
+    {
+      "forms": [
+        "Sunntig",
+        "Sunndig"
+      ],
+      "meaning": "SUNDAY"
+    },
+    {
+      "forms": [
+        "hüt",
+        "hütt"
+      ],
+      "meaning": "today",
+      "contrast": "not automatically NOW"
+    },
+    {
+      "forms": [
+        "morn",
+        "morge"
+      ],
+      "meaning": "tomorrow",
+      "contrast": "am Morge can mean morning; context decides"
+    },
+    {
+      "forms": [
+        "übermorn",
+        "übermorge"
+      ],
+      "meaning": "day after tomorrow",
+      "contrast": "not tomorrow"
+    },
+    {
+      "forms": [
+        "grad jetz",
+        "jetz grad",
+        "jetzt grad"
+      ],
+      "meaning": "NOW",
+      "contrast": "current location alone does not fix visit time"
+    },
+    {
+      "forms": [
+        "i anderthalb Stund",
+        "in eineinhalb Stund"
+      ],
+      "meaning": "start after 90 minutes",
+      "contrast": "anderthalb Stund Ziit ha is total available duration"
+    },
+    {
+      "forms": [
+        "i zwei Stund"
+      ],
+      "meaning": "start after 120 minutes"
+    },
+    {
+      "forms": [
+        "drü Stund Ziit",
+        "drei Stund Ziit"
+      ],
+      "meaning": "180 minutes available duration",
+      "contrast": "no invented money budget or visit start"
+    },
+    {
+      "forms": [
+        "Rieche"
+      ],
+      "meaning": "Riehen",
+      "scope": "destination when a visit is explicitly requested there"
+    },
+    {
+      "forms": [
+        "z Zug",
+        "in Zug"
+      ],
+      "meaning": "Zug municipality",
+      "contrast": "mit em Zug is transport; never Zürich"
+    },
+    {
+      "forms": [
+        "chüel",
+        "chüele"
+      ],
+      "meaning": "cool",
+      "contrast": "not warm water"
+    },
+    {
+      "forms": [
+        "ohni reserviere",
+        "ohni Reservation"
+      ],
+      "meaning": "walk-in required",
+      "contrast": "reservation not required alone does not guarantee walk-in"
+    },
+    {
+      "forms": [
+        "ohni Füehrig",
+        "kei Füehrig"
+      ],
+      "meaning": "guided participation excluded",
+      "contrast": "guided must not be required"
+    },
+    {
+      "forms": [
+        "am gliiche Ort",
+        "det bliibe"
+      ],
+      "meaning": "same place",
+      "scope": "bind the stated activities"
+    }
+  ]
+}
