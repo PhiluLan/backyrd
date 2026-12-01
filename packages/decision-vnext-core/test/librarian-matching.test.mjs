@@ -366,7 +366,7 @@ test('child climbing explicitly recorded on movement play keeps that offer age r
 test('all universal offer kinds are understood through the shared catalogue',async()=>{
  const {OFFER_CATALOG}=await import('@backyrd/world-knowledge-core');
  for(const item of OFFER_CATALOG){
-  const p=profile([offer('chosen',item.kind,['inside'],[],[])],[area()]);const b=binding(1,p);b.decisionProjection.facts.find(f=>f.key==='classification.place_types').value=['RESTAURANT','BAR','MUSEUM','ZOO'];
+  const p=profile([offer('chosen',item.kind,['inside'],item.kind==='GASTRONOMY'?[prop('food.meal_extent','Essen')]:[],[])],[area()]);const b=binding(1,p);b.decisionProjection.facts.find(f=>f.key==='classification.place_types').value=['RESTAURANT','BAR','MUSEUM','ZOO'];
   const r=search(request([fact('activity','experience.activity',item.activities[0])]),[b]);
   assert.equal(r.ranked[0]?.status,'CONFIRMED',item.kind+':'+JSON.stringify(r));assert.deepEqual(r.ranked[0].offerIds,['chosen']);
  }

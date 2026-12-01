@@ -4,6 +4,7 @@ import { validateNuknukCompactSearch } from "../dist/nuknuk-understanding.js";
 import { reference, date, evening, fact, request, profile, offer, area, prop, price, binding, search, budget, worldFact } from './librarian-matching-fixtures.mjs';
 import {exercise} from './librarian-active-route-fixtures.mjs';
 import {readFileSync} from 'node:fs';
+import {prepareLibrarianRequest,LUNA_LIBRARIAN_CONTRACT_VERSION} from '../dist/product-luna-librarian.js';
 
 const foodAlternative = (both=false) => request([
   fact('family','condition.children','children_activity','REQUIRED',['a1']),
@@ -522,4 +523,146 @@ test('a birthday follow-up preserves small venue as an open preference on the di
  assert.equal(result.body.primaryCandidateId, venue.decisionProjection.spotId);
  assert.ok(result.body.candidates[0].reasons.some(reason => !reason.confirmed
    && /die Grösse des Lokals\./.test(reason.statement)), JSON.stringify(result.body.candidates[0].reasons));
+});
+
+// Replays the saved meal + date + start-time shape on the fixture calendar, without invoking NukNuk.
+// The venue names are synthetic: accepted offer evidence drives eligibility.
+const mealAtSix = (extra=[]) => request([
+ fact('meal','food.meal','meal','REQUIRED',[]),
+ date(), fact('from','time.clock_start',{time:'18:00',operator:'GTE',timezone:'Europe/Zurich'},'REQUIRED',[]), ...extra,
+]);
+const diningCatalog = (o, close='23:00') => {
+ const row=binding(71,profile([{...o,schedule:[]}]));
+ row.decisionProjection.facts=row.decisionProjection.facts.map(f=>f.key==='hours.regular'
+  ? worldFact('hours.regular',[{day:'THURSDAY',intervals:[{start:'11:00',end:close}]}]) : f);
+ return [row];
+};
+
+test('generic gastronomy and cake dishes do not prove a meal, but a recorded full meal does',()=>{
+ for(const name of ['Kuchen und Süsses','Eistorten auf Bestellung','Hausgemachte Glacé']) {
+  const p=offer('food','GASTRONOMY',['inside'],[prop('food.dish',name)]);
+  assert.equal(search(mealAtSix(),diningCatalog({...p,name})).ranked.length,0,name);
+ }
+ const p=offer('food','GASTRONOMY',['inside'],[prop('food.meal_extent','Essen')]);
+ assert.equal(search(mealAtSix(),diningCatalog(p)).ranked[0]?.status,'CONFIRMED');
+});
+test('a snack-only lunch does not become dinner through its category',()=>{
+ const p=offer('food','LUNCH',['inside'],[prop('food.meal_extent','Snacks')]);
+ assert.equal(search(request([fact('meal','food.meal','meal')]),[binding(71,profile([p]))]).ranked.length,0);
+ assert.equal(search(request([fact('snack','food.meal','snacks')]),[binding(71,profile([p]))]).ranked[0]?.status,'CONFIRMED');
+});
+test('a dedicated collection or catering offer does not establish a normal meal visit',()=>{
+ for(const name of ['Sushi und Sashimi zum Mitnehmen','Menü auf Bestellung','Firmen-Catering']) {
+  const p={...offer('food','FULL_MEAL'),name};
+  assert.equal(search(mealAtSix(),diningCatalog(p)).ranked.length,0,name);
+ }
+});
+test('a real bistro meal remains eligible regardless of cafe venue classification',()=>{
+ const p=profile([{...offer('bistro','CAFE',['inside'],[prop('food.meal_extent','Essen')]),schedule:[]}],[area()],'COFFEE_DAYTIME');
+ const row=binding(71,p);
+ row.decisionProjection.facts=row.decisionProjection.facts.map(f=>f.key==='classification.place_types'?worldFact(f.key,['CAFE','BISTRO']):f);
+ assert.equal(search(mealAtSix(),[row]).ranked[0]?.status,'CONFIRMED');
+});
+test('30 minutes before closing cannot confirm a flexible evening meal; 60 minutes can',()=>{
+ for(const kind of ['DINNER','GASTRONOMY','CAFE']) {
+  const p=offer('food',kind,['inside'],[prop('food.meal_extent','Essen')]);
+  const short=search(mealAtSix(),diningCatalog(p,'18:30'));
+  assert.equal(short.ranked.length,0,kind);
+  assert.equal(short.unresolved[0]?.facts.find(f=>f.factId==='from')?.reason,'MEAL_VISIT_WINDOW_TOO_SHORT_TO_CONFIRM');
+  assert.equal(search(mealAtSix(),diningCatalog(p,'19:00')).ranked[0]?.status,'CONFIRMED',kind);
+ }
+});
+test('an explicitly bounded short visit and an exact arrival keep their declared semantics',()=>{
+ const catalog=diningCatalog(offer('food','DINNER'),'18:30');
+ const bounded=mealAtSix([fact('to','time.clock_end',{time:'18:20',operator:'LTE',timezone:'Europe/Zurich'},'REQUIRED',[])]);
+ assert.equal(search(bounded,catalog).ranked[0]?.status,'CONFIRMED');
+ const exact=request([date(),fact('meal','food.meal','meal'),fact('at','time.clock',{time:'18:00',operator:'EQ',timezone:'Europe/Zurich'},'REQUIRED',[])]);
+ assert.equal(search(exact,catalog).ranked[0]?.status,'CONFIRMED');
+});
+test('coffee and snacks can still use a short opening overlap',()=>{
+ for(const [key,value,kind,props] of [['food.drink','coffee','CAFE',[prop('food.drink','Kaffee')]],['food.meal','snacks','GASTRONOMY',[prop('food.meal_extent','Snacks')]]]) {
+  const q=request([date(),fact('activity',key,value),fact('from','time.clock_start',{time:'18:00',operator:'GTE',timezone:'Europe/Zurich'},'REQUIRED',[])]);
+  assert.equal(search(q,diningCatalog(offer('food',kind,['inside'],props),'18:30')).ranked[0]?.status,'CONFIRMED');
+ }
+});
+test('a named Friday/Saturday meal cannot inherit Thursday opening as its own service',()=>{
+ const p={...offer('pasta','DINNER'),name:'Pasta-Abend am Freitag und Samstag'};
+ assert.equal(search(mealAtSix(),diningCatalog(p)).ranked.length,0);
+ const friday=request([fact('meal','food.meal','meal'),fact('date','time.date',{date:'2026-10-16',operator:'EQ',timezone:'Europe/Zurich'},'REQUIRED',[])]);
+ const catalog=diningCatalog(p);
+ catalog[0].decisionProjection.facts=catalog[0].decisionProjection.facts.map(f=>f.key==='hours.regular'?worldFact(f.key,[{day:'FRIDAY',intervals:[{start:'11:00',end:'23:00'}]}]):f);
+ assert.equal(search(friday,catalog).ranked.length,0,'the name alone must not fabricate Friday service hours');
+ const scheduled={...p,schedule:[{weekday:4,start:'18:00',end:'22:00'}]};
+ assert.equal(search(mealAtSix(),[binding(71,profile([scheduled]))]).ranked[0]?.status,'CONFIRMED','an explicit calendar is authoritative');
+});
+test('a closed venue remains ineligible even when a full meal is recorded',()=>{
+ assert.equal(search(mealAtSix(),diningCatalog(offer('dinner','DINNER'),'17:30')).ranked.length,0);
+});
+test('the installed HTTP chain only confirms an actual meal with enough usable opening time',async()=>{
+ const cake=diningCatalog({...offer('cake','GASTRONOMY',['inside'],[prop('food.dish','Kuchen')]),name:'Kuchen und Süsses'})[0];
+ const short=diningCatalog(offer('bistro','DINNER'),'18:30')[0];
+ const dinner=diningCatalog(offer('dinner','DINNER'),'22:00')[0];
+ [cake,short,dinner].forEach((row,i)=>{row.decisionProjection.spotId=`10000000-0000-4000-8000-${String(901+i).padStart(12,'0')}`;});
+ const result=await exercise({text:'Lecker essen gehen in Basel heute Abend',meaning:mealAtSix(),catalog:[cake,short,dinner]});
+ assert.equal(result.status,200);
+ assert.deepEqual(result.body.candidates.filter(c=>c.rank!==null).map(c=>c.spotId),[dinner.decisionProjection.spotId]);
+ assert.equal(result.body.candidates.find(c=>c.rank===1).actualAvailability,'open');
+});
+test('a specific cake request still finds the cake offer',()=>{
+ const p=offer('cake','GASTRONOMY',['inside'],[prop('food.dish','Kuchen')]);
+ assert.equal(search(request([fact('cake','food.dish','Kuchen')]),[binding(71,profile([p]))]).ranked[0]?.status,'CONFIRMED');
+});
+
+test('an optional collection service does not exclude an actual on-site meal',()=>{
+ for(const name of ['Pizza auch zum Mitnehmen','Sushi vor Ort und zum Mitnehmen','Abendessen ohne Catering']) {
+  assert.equal(search(mealAtSix(),diningCatalog({...offer('food','DINNER'),name})).ranked[0]?.status,'CONFIRMED',name);
+ }
+});
+test('the kitchen overlap limits the meal confirmation window independently of venue opening',()=>{
+ const catalog=diningCatalog(offer('dinner','DINNER'),'23:00');
+ catalog[0].decisionProjection.facts.push(worldFact('hours.kitchen',[{day:'THURSDAY',intervals:[{start:'11:00',end:'18:30'}]}]));
+ assert.equal(search(mealAtSix(),catalog).ranked.length,0);
+});
+
+test('the recorded Basel evening meaning rejects the reported bakery and short-hours bistro profiles',()=>{
+ const now='2026-12-01T14:59:10.301Z';
+ const q=prepareLibrarianRequest({contractVersion:LUNA_LIBRARIAN_CONTRACT_VERSION,
+  sourceText:'Lecker essen gehen in basel heute abend',reference:{now,timezone:'Europe/Zurich'},
+  output:{entities:[],facts:[fact('place','location.destination','Basel','REQUIRED',[]),
+   fact('goal','food.meal','meal','REQUIRED',[]),
+   fact('when','time.date',{date:'2026-12-01',operator:'EQ',timezone:'Europe/Zurich'},'REQUIRED',[]),
+   fact('goal_time','time.clock_start',{time:'18:00',operator:'GTE',timezone:'Europe/Zurich'},'REQUIRED',[])],
+   logic:null,bindings:[],extensions:[],uncertainties:[],weatherConditions:[]}});
+ const bakery=profile([
+  offer('bread','GASTRONOMY',['inside'],[prop('food.meal_extent','Snacks')]),
+  offer('lunch','LUNCH',['inside'],[prop('food.meal_extent','Snacks')]),
+  {...offer('cake','GASTRONOMY',['inside'],[prop('food.dish','Schoggikuchen Don Chocolato, Zitronentörtli und Basler Gold')]),name:'Kuchen und Süsses'},
+ ],[area()],'COFFEE_DAYTIME');
+ const bistro=profile([
+  offer('cafe','CAFE',['inside'],[prop('food.meal_extent','Essen')]),
+  {...offer('pasta','DINNER',['inside'],[prop('food.meal_extent','Essen')]),name:'Pasta-Abend am Freitag und Samstag'},
+  {...offer('cake','GASTRONOMY',['inside'],[prop('food.dish','Vacherin, Schwarzwälder, Tiramisù und weitere Eistorten')]),name:'Eistorten auf Bestellung'},
+ ],[area()],'COFFEE_DAYTIME');
+ const catalog=[bakery,bistro,profile([offer('dinner','DINNER')])].map((p,i)=>{
+  const row=binding(80+i,{...p,offers:p.offers.map(o=>({...o,schedule:[]}))});
+  row.decisionProjection.facts=row.decisionProjection.facts.map(f=>f.key==='hours.regular'
+   ?worldFact(f.key,[{day:'TUESDAY',intervals:[{start:'11:00',end:i===2?'23:00':'18:30'}]}])
+   :f.key==='classification.place_types'?worldFact(f.key,i===0?['BAKERY','CAFE']:i===1?['BISTRO','CAFE']:['RESTAURANT']):f);
+  return row;
+ });
+ const result=search(q,catalog,{authority:{city:'Basel',now}});
+ assert.deepEqual(result.ranked.map(c=>c.spotId),[catalog[2].decisionProjection.spotId]);
+ assert.deepEqual(result.ranked[0].offerIds,['dinner']);
+});
+
+test('an explicitly snack-only extent wins over a generic eating activity',()=>{
+ const p=offer('food','GASTRONOMY',['inside'],[prop('food.meal_extent','Snacks'),prop('experience.activity','essen gehen')]);
+ assert.equal(search(request([fact('meal','food.meal','meal')]),[binding(91,profile([p]))]).ranked.length,0);
+});
+
+test('explicit dinner requests use the same meal and useful-time rules as generic eating',()=>{
+ const q=request([date(),fact('dinner','food.meal','dinner'),fact('from','time.clock_start',{time:'18:00',operator:'GTE',timezone:'Europe/Zurich'},'REQUIRED',[])]);
+ assert.equal(search(q,diningCatalog(offer('food','DINNER'),'18:30')).ranked.length,0);
+ assert.equal(search(q,diningCatalog(offer('food','DINNER'),'19:00')).ranked[0]?.status,'CONFIRMED');
+ assert.equal(search(q,diningCatalog(offer('food','DINNER',['inside'],[prop('food.meal_extent','Snacks')]))).ranked.length,0);
 });

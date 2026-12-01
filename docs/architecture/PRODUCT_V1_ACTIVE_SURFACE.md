@@ -396,3 +396,27 @@ lists that beverage. A missing dedicated offer is never invented and does not
 remove an otherwise valid alternative. Mandatory constraints, availability,
 preferences and the minimal complete offer set remain ahead of these purpose
 and audience tie-breakers.
+
+
+### Meal offer and usable service confirmation (matching @72)
+
+A generic `GASTRONOMY` offer proves a full meal only through scoped, known
+`food.meal_extent` or `experience.activity` meal evidence. A recorded snack-only
+extent takes precedence over a broad lunch/dining category. Dedicated collection,
+made-to-order and catering offers do not establish an ordinary meal visit;
+explicit takeaway requests retain those offers. Specific dish/snack requests and
+cafés with documented meals remain supported. Venue names are not eligibility rules.
+
+Without an authored calendar, a meal offer explicitly captioned “am Freitag und
+Samstag” cannot inherit every weekday from venue hours. Such captions only
+restrict confirmation; they never invent a service timetable. An explicit typed
+calendar remains authoritative. Ambiguous captions remain unconfirmed.
+
+For a flexible dated full-meal request without an explicit duration, confirmation
+requires 60 continuous minutes of overlapping venue, kitchen and offering service.
+A shorter explicitly bounded request uses its own window; exact-time requests and
+coffee/snack visits retain their existing semantics. A short positive overlap is
+`UNKNOWN` (`MEAL_VISIT_WINDOW_TOO_SHORT_TO_CONFIRM`), not a claim of closure.
+This is a versioned conservative confirmation policy, not an invented user
+requirement. Special closures and verified restrictive calendars still win.
+NukNuk output and stored Spot Knowledge are unchanged.

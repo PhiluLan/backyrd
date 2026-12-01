@@ -155,6 +155,10 @@ function offerDuty(fact: LibrarianFact): boolean {
         || fact.key === "condition.children" && concept === "children_activity"
         || librarianFacilityConcept(fact) === "playground";
 }
+function fullMealDuty(fact: LibrarianFact): boolean {
+    return offerDuty(fact) && fact.value.kind === "TEXT"
+        && ["meal", "breakfast", "brunch", "lunch", "dinner"].includes(librarianConcept(fact.value.text) ?? "");
+}
 const openDiscoveryOffers: readonly string[] = OFFER_CATALOG.filter(offer =>
     ["CULTURE_ARTS", "OUTDOOR_NATURE", "ATTRACTIONS_LANDMARKS", "SPORT_MOVEMENT", "ACTIVITIES_PLAY"].includes(offer.group))
     .map(offer => offer.kind);
@@ -509,6 +513,25 @@ function atom(request: LibrarianRequest, fact: LibrarianFact, world: ProductWorl
     const add = (truth: MatchTruth, offer: ExperienceOffer | null, areaId: string | null, evidence: unknown, conditional = false, sourceHashes: readonly string[] = []) => {
         // A nonmatching/unknown value is not evidence of semantic support.
         if (truth === "UNKNOWN") return;
+        // A broad catering category is not proof of a substantial meal.
+        // Recorded snack-only scope also overrides a more generous offer kind.
+        if (truth === "MET" && offer && fullMealDuty(fact)) {
+            const extents = offer.properties.filter(p => p.key === "food.meal_extent" && p.state === "KNOWN"
+                && typeof p.value === "string" && librarianConditions(p.conditions, visit) === "MET")
+                .flatMap(p => declaredExperienceConcepts(p.value as string, "ITEM_LIST"));
+            const explicitMeal = extents.includes("meal") || offer.properties.some(p => p.key === "experience.activity"
+                && p.state === "KNOWN" && typeof p.value === "string"
+                && librarianConcept(p.value) === "meal" && librarianConditions(p.conditions, visit) === "MET");
+            if (extents.includes("snacks") && !extents.includes("meal") || offer.kind === "GASTRONOMY" && !explicitMeal) return;
+            // A dedicated takeaway/order/catering offer cannot establish an
+            // ordinary meal visit. Explicit collection requests keep that path.
+            const collection = request.facts.some(f => f.modality === "REQUIRED" && f.value.kind === "TEXT"
+                && librarianConcept(f.value.text) === "takeaway");
+            const collectionOnly = [...offer.name.matchAll(/\b(?:zum mitnehmen|auf bestellung|catering)\b/giu)].some(match =>
+                !/\b(?:auch|kein|ohne|nicht)\s*$/iu.test(offer.name.slice(0, match.index)))
+                && !/\b(?:vor ort|im restaurant|zum hieressen)\b/iu.test(offer.name);
+            if (!collection && collectionOnly) return;
+        }
         // A generic visit spanning indoor and outdoor areas is not proof that
         // the whole requested experience can stay in the chosen setting.
         // Apply this to every evidence source, including location.setting.
@@ -593,12 +616,6 @@ function atom(request: LibrarianRequest, fact: LibrarianFact, world: ProductWorl
                         false, classification ? [classification.entryHash] : []);
             }
             const offered = sorted([...(OFFER_CONCEPTS[offer.kind] ?? []), ...(offer.kind === "VISIT" && place?.some(type=>spotTypeSupports(type,"ZOO")) ? ["zoo"] : [])]);
-            // Generic gastronomy is weaker than its recorded extent. A snack
-            // counter must not become a full meal merely through that kind.
-            const extents = offer.properties.filter(p => p.key === "food.meal_extent" && p.state === "KNOWN"
-                && typeof p.value === "string" && librarianConditions(p.conditions, visit) === "MET")
-                .flatMap(p => declaredExperienceConcepts(p.value as string, "ITEM_LIST"));
-            if (desired === "meal" && offer.kind === "GASTRONOMY" && extents.includes("snacks") && !extents.includes("meal")) continue;
             // The catalogue calls ESCAPE_GAME an Escape Room. An explicitly
             // portable puzzle box is a different format even when imported
             // under that broad kind. Do not select it for a room experience.
@@ -1276,7 +1293,16 @@ function assessScenario(request: LibrarianRequest, world: ProductWorldView, prep
         let cache = availabilityByVisit.get(window);
         if (!cache) { cache = new Map(); availabilityByVisit.set(window, cache); }
         let value = cache.get(offer.id);
-        if (!value) { value = snapshot.eventOccurrence ? eventVisitAvailability(snapshot.eventOccurrence, window) : librarianOfferAvailability(offer, snapshot, window); cache.set(offer.id, value); }
+        if (!value) { value = snapshot.eventOccurrence ? eventVisitAvailability(snapshot.eventOccurrence, window) : librarianOfferAvailability(offer, snapshot, {
+            ...window,
+            // This is a confirmation policy, not an invented user constraint.
+            // A brief overlap cannot confirm a relaxed, flexible meal visit.
+            ...(!window.exact && !selected.some(f => f.key === "time.duration" && f.modality === "REQUIRED")
+                && selected.some(f => f.modality === "REQUIRED" && fullMealDuty(f))
+                && ((OFFER_CONCEPTS[offer.kind] ?? []).includes("meal") || offer.properties.some(p => p.key === "food.meal_extent"
+                    && p.state === "KNOWN" && typeof p.value === "string" && librarianConcept(p.value) === "meal"))
+                ? {minimumContinuousMinutes: Math.min(60, window.end - window.start)} : {}),
+        }); cache.set(offer.id, value); }
         return value;
     };
     let states: readonly State[] = [emptyState()], limited = false;
@@ -1347,7 +1373,7 @@ function assessScenario(request: LibrarianRequest, world: ProductWorldView, prep
                 if (!state.offerIds.length && !allAtoms.some(atom => selected.some(f => f.id === atom.report.factId && offerDuty(f)) && atom.report.offerIds.length > 0)) availability.push(world.eventOccurrence ? eventVisitAvailability(world.eventOccurrence, temporalVisit) : librarianVenueAvailability(world, temporalVisit));
                 const stateValue: MatchTruth = !temporalVisit.complete || !availability.length ? "UNKNOWN" : availability.some(a => a.state === "FAILED") ? "FAILED" : availability.some(a => a.state === "UNKNOWN") ? "UNKNOWN" : "MET";
                 if (stateValue === "UNKNOWN" && temporalVisit.complete)
-                    return { ...r, state: "UNKNOWN" as const, reason: "VISIT_TIME_UNCONFIRMED", evidenceHashes: sorted(availability.flatMap(a => a.hashes)), offerIds: state.offerIds, areaIds: state.areaIds };
+                    return { ...r, state: "UNKNOWN" as const, reason: availability.some(a => a.reason === "MEAL_VISIT_WINDOW_TOO_SHORT_TO_CONFIRM") ? "MEAL_VISIT_WINDOW_TOO_SHORT_TO_CONFIRM" : "VISIT_TIME_UNCONFIRMED", evidenceHashes: sorted(availability.flatMap(a => a.hashes)), offerIds: state.offerIds, areaIds: state.areaIds };
                 return { ...r, state: stateValue, reason: stateValue === "MET" ? "JOINT_VISIT_TIME_CONFIRMED" : "VISIT_TIME_OR_AVAILABILITY_NOT_PROVEN", evidenceHashes: sorted(availability.flatMap(a => a.hashes)), offerIds: state.offerIds, areaIds: state.areaIds };
             }
             const sourceAtom = allAtoms.find(a => a.report.factId === r.factId);
