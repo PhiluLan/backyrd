@@ -422,10 +422,24 @@ try {
   await cards.first().getByText("Gemütlich",{exact:true}).waitFor();
   await cards.first().getByText("Geschlossen",{exact:true}).waitFor();
   for(let attempt=0;attempt<40&&!state.interactions.some(row=>row.eventType==="candidate_impression"&&row.candidateId===spots[0].spotId);attempt++)await page.waitForTimeout(100);
-  assert.ok(state.interactions.some(row=>row.eventType==="candidate_impression"&&row.candidateId===spots[0].spotId), JSON.stringify({
-    interactions: state.interactions, firstCard: await cards.first().boundingBox(),
-    list: await page.getByTestId("wohin-result-list").evaluate(node => ({ width: node.clientWidth, height: node.clientHeight, scrollLeft: node.scrollLeft, scrollWidth: node.scrollWidth })),
-  }));
+  if(!state.interactions.some(row=>row.eventType==="candidate_impression"&&row.candidateId===spots[0].spotId)) {
+    const list=await page.getByTestId("wohin-result-list").evaluate(node=>{
+      const key=Object.getOwnPropertyNames(node).find(k=>k.startsWith('__reactFiber$'));
+      let fiber=key?node[key]:null;const viewability=[],refs=[];
+      for(let depth=0;fiber&&depth<80;depth++,fiber=fiber.return){
+        const instance=fiber.stateNode;
+        if(instance?._viewabilityTuples)viewability.push({metrics:instance._scrollMetrics,cells:instance.state?.cellsAroundViewport,
+          helpers:instance._viewabilityTuples.map(t=>({indices:t.viewabilityHelper._viewableIndices,items:[...t.viewabilityHelper._viewableItems.keys()],timers:t.viewabilityHelper._timers.size}))});
+        let hook=fiber.memoizedState;
+        for(let i=0;hook&&i<100;i++,hook=hook.next){const current=hook.memoizedState?.current;
+          if(current instanceof Set)refs.push({setSize:current.size});
+          else if(current?.contractVersion?.includes('product-response'))refs.push({decisionRef:true});
+        }
+      }
+      return {width:node.clientWidth,height:node.clientHeight,scrollLeft:node.scrollLeft,scrollWidth:node.scrollWidth,viewability,refs};
+    });
+    assert.fail(JSON.stringify({interactions:state.interactions,firstCard:await cards.first().boundingBox(),list}));
+  }
   assert.equal(state.interactions.some(row=>row.eventType==="candidate_impression"&&row.candidateId===spots.at(-1).spotId),false,"offscreen pages must not record impressions");
   const hero=await cards.first().boundingBox();
   assert.ok(hero&&hero.height>650,"the swipe presentation fills the available screen");

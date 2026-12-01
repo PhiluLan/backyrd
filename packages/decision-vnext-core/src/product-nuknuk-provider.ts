@@ -316,6 +316,7 @@ export function createDecisionProductNuknukProvider(input: {
       }
       if (result.plan) assertExplicitContext(request, result.plan);
     } catch (error) {
+      signal.throwIfAborted();
       if (error instanceof DecisionProductError) throw error;
       throw new DecisionProductError('DECISION_NUKNUK_UNRESOLVED', 422, 'Ich konnte deinen Suchwunsch noch nicht sicher verstehen. Kannst du ihn etwas konkreter beschreiben?');
     }

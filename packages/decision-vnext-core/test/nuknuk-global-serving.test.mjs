@@ -75,6 +75,17 @@ test('routing overload and atomic transport failures remain availability errors 
  }
 });
 
+test('caller cancellation during an atomic update is never labeled as misunderstanding',async()=>{
+ let started;const entered=new Promise(resolve=>{started=resolve;});let calls=0;
+ const controller=new AbortController();
+ const understand=createDecisionProductNuknukProvider({...options,fetchImpl:async(_url,{signal})=>{
+  calls++;started();return new Promise((_resolve,reject)=>signal.addEventListener('abort',()=>reject(signal.reason),{once:true}));
+ }});
+ const pending=understand(input('Essen gehen heute Abend in Basel. Ergänzung: Auch WLAN ist wichtig.'),{},controller.signal);
+ const rejected=assert.rejects(pending,e=>e.name==='AbortError');
+ await entered;controller.abort();await rejected;assert.equal(calls,1);
+});
+
 test('Admin R14 model test uses the same structured protocol and handles capacity separately from broken replies',async()=>{
  const {checkAdminNuknukStatus}=await import('../dist/admin-nuknuk-status.js');
  const config={provider:'nuknuk',aiEnabled:true,endpoint:options.endpoint,apiKey:options.apiKey,model:options.model};
