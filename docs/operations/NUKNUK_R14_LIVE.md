@@ -63,3 +63,31 @@ Training is now **PAUSED_BY_FOUNDER**. No owned training job is running and no
 new training allocation is authorized until explicit resumption. The operational
 control and full private activation receipts are under `.local/operations/` and
 `.local/r14-release-preparation/`; credentials and raw traces remain outside Git.
+
+## Availability incident after activation — 2026-12-01
+
+The App reported an unreachable model after activation. Investigation found the
+local model port closed and repeated `DISK_RESERVE_BELOW_30_GIB` startup failures.
+The initially recovered reserve of roughly 32 GiB had fallen below the unchanged
+30-GiB runtime floor. The earlier successful probes did not establish a durable
+storage margin; no conclusion about R14 understanding follows from this outage.
+
+The repair removed only the reproducible npm download cache `_cacache` after
+checking for active package installers. Installed dependencies, projects, model
+weights, training evidence and build products were preserved. Available space
+increased from roughly 30 GiB to 48.4 GiB. No resource threshold, model, protocol,
+credential, audience, backend setting or training state was changed.
+
+The same managed R14 service was cleanly restarted. Its exact selected adapter
+and unchanged LaunchAgent were confirmed. Remote model/profile/weights, endpoint
+and gateway key were matched by digest without exposing values. An authenticated
+public request through the production provider boundary then resolved Zug and
+90 minutes from the current reference correctly in 9.11 seconds with one model
+call. This verifies the model connection, not a consumer-device App interaction.
+
+For future host releases, require at least **45 GiB available before restart**
+and recheck storage after model warmup and public verification. The runtime's
+30-GiB protection remains unchanged. Resolve storage pressure through inactive,
+reproducible caches rather than repeatedly freeing only enough to cross the floor.
+Private evidence is under `.local/r14-release-preparation/availability-repair/`.
+Training remains paused until the Founder explicitly resumes it.
