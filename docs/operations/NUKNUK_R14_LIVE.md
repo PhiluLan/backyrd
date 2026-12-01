@@ -91,3 +91,37 @@ and recheck storage after model warmup and public verification. The runtime's
 reproducible caches rather than repeatedly freeing only enough to cross the floor.
 Private evidence is under `.local/r14-release-preparation/availability-repair/`.
 Training remains paused until the Founder explicitly resumes it.
+
+## Bounded simple-meal interpretation
+
+The 2026-12-01 Basel dinner diagnostic reproduced two separate faults: duplicate
+fact identifiers rejected before retrieval, and semantically accepted outputs
+which omitted evening or invented a mandatory drink. Renaming identifiers alone
+is not a valid repair. The original failing consumer payload was not retained;
+these findings come from controlled model reproductions.
+
+The existing deterministic simple-search path now also accepts a closed meal
+sentence grammar: optional `lecker`, `essen`/`essen gehen`, optional
+`heute`/`morgen`/`übermorgen` with optional `Abend`, and an optional destination
+from the existing Basel discovery municipality catalog. With both destination
+and time, either suffix order is accepted; capitalization is immaterial. Every
+word must match. Other cities, dietary requirements, company, budgets, negations,
+conditions, multiple activities and additional time details use the ordinary
+model path. This is bounded software interpretation, not improved R14 weights.
+
+Relative dates use the shared Europe/Zurich calendar implementation. `Abend`
+becomes a required `time.day_phase=EVENING`, without inventing an exact start
+clock. `lecker` is a preference; no drink requirement is created. The generated
+meaning passes the existing contract, unique-ID/reference checks and a full
+criterion equality check before retrieval. No untrusted model facts are deleted
+or renamed. A non-matching sentence is never partially consumed.
+
+This path is enabled for the existing personal r12 cohort under the existing
+`BACKYRD_NUKNUK_FAST_SIMPLE_SEARCH` switch (explicit `false` disables it). No cohort,
+authentication, model, prompt, decoder, database or training configuration changes.
+An empty mood array is absence of a constraint; nonempty explicit criteria,
+dialogue, alternatives and prior/rejected candidates retain the ordinary path.
+The regression suite covers both reported orders/case variants, local midnight,
+year/DST boundaries, negative controls, and the authenticated HTTP-handler route
+against synthetic dinner, lunch-only and drinks-only venues. This fixture test
+is not a claim of a consumer-device production test.
