@@ -242,7 +242,7 @@ def prepare_fresh_comparison(root,evaluation,authorization,checkpoint,cloud_stat
 def prepare_swiss_comparison(root,evaluation,authorization,checkpoint,cloud_state,live):
  if root.exists():raise ValueError('swiss_comparison_operation_already_exists')
  authority=read(authorization)
- if authority.get('purpose')!='R14_SWISS_MATCHED_COMPARISON' or authority.get('executionAuthorized')is not True or authority.get('macTestWindows')!={'count':1,'maximumSecondsEach':3000,'maximumRequestsEach':232,'allowedKinds':['r13','r14']}:raise ValueError('swiss_explicit_new_window_required')
+ if authority.get('purpose')!='R14_SWISS_MATCHED_COMPARISON' or authority.get('executionAuthorized')is not True or authority.get('macTestWindows')!={'count':1,'maximumSecondsEach':3000,'maximumRequestsEach':234,'allowedKinds':['r13','r14']}:raise ValueError('swiss_explicit_new_window_required')
  state=read(cloud_state);receipt=read(checkpoint/'receipt.json');freeze=read(evaluation/'freeze.json')
  if(state.get('phase')!='REMOVED'or state.get('resourcesRemoved')is not True or state.get('failure')is not None or state.get('optimizerUpdates')!=160
   or receipt.get('step')!=160 or receipt.get('parentMlxSha256')!=R13_ADAPTER or receipt.get('factorsChangedFromParent')!=64 or sha(checkpoint/'adapters.safetensors')!=receipt.get('mlxAdapterSha256')):raise ValueError('swiss_closed_corrected_r14_required')

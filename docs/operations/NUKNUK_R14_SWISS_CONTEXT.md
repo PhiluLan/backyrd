@@ -68,7 +68,7 @@ money even when available duration is understood correctly.
 
 `nuknuk-temporal-mac-test.py prepare-swiss` admits only a completed corrected R14
 checkpoint 160 with the exact R13 parent, and requires a separate Founder-approved
-window: one interruption up to fifty minutes, maximum 232 measured requests.
+window: one interruption up to fifty minutes, 232 measured requests plus two train-only warmup calls (234 total).
 The existing R10/R13 comparison permissions do not authorize this interruption.
 The independent watcher restores the actual live R13 identity and unchanged
 LaunchAgent. The candidate is never publicly activated. No comparison was run

@@ -18,7 +18,7 @@ class SwissMacGuards(unittest.TestCase):
  def test_old_or_unapproved_windows_do_not_authorize_service_pause(self):
   with TemporaryDirectory()as folder:
    r=Path(folder);a=r/'authorization.json'
-   for authority in [{'purpose':'FRESH100_PRODUCT_COMPARISON','executionAuthorized':True},{'purpose':'R14_SWISS_MATCHED_COMPARISON','executionAuthorized':False,'macTestWindows':{'count':1,'maximumSecondsEach':3000,'maximumRequestsEach':232,'allowedKinds':['r13','r14']}}]:
+   for authority in [{'purpose':'FRESH100_PRODUCT_COMPARISON','executionAuthorized':True},{'purpose':'R14_SWISS_MATCHED_COMPARISON','executionAuthorized':False,'macTestWindows':{'count':1,'maximumSecondsEach':3000,'maximumRequestsEach':234,'allowedKinds':['r13','r14']}}]:
     m.write(a,authority)
     with patch.object(m,'health')as health:
      with self.assertRaisesRegex(ValueError,'explicit_new_window'):m.prepare_swiss_comparison(r/'new',r,a,r,r,r)
