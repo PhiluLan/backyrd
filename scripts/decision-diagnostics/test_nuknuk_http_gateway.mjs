@@ -40,10 +40,10 @@ test('public gateway authenticates before inference, binds model and rejects ove
   } finally { await new Promise(resolve => gateway.close(resolve)); }
 });
 
-test('R13 gateway pins request and response identity independently of R10 default', async () => {
+for (const model of ['nuknuk-9b-r13', 'nuknuk-9b-r14']) test(`${model} gateway pins request and response identity independently of R10 default`, async () => {
   const key = 'synthetic-test-key-for-local-fixtures'; let calls = 0;
-  let upstreamModel = 'nuknuk-9b-r13';
-  const gateway = createNuknukGateway({ apiKey: key, model: 'nuknuk-9b-r13', fetchImpl: async () => {
+  let upstreamModel = model;
+  const gateway = createNuknukGateway({ apiKey: key, model, fetchImpl: async () => {
     calls++; return Response.json({ model: upstreamModel, choices: [] });
   } });
   await new Promise(resolve => gateway.listen(0, '127.0.0.1', resolve));
@@ -51,13 +51,13 @@ test('R13 gateway pins request and response identity independently of R10 defaul
   const send = (model, authenticated = true) => fetch(url, { method: 'POST',
     headers: authenticated ? { authorization: `Bearer ${key}` } : {}, body: JSON.stringify({ model, stream: false }) });
   try {
-    assert.equal((await send('nuknuk-9b-r13', false)).status, 401);
+    assert.equal((await send(model, false)).status, 401);
     assert.equal((await send('nuknuk-9b-r10')).status, 400);
     assert.equal(calls, 0);
-    assert.equal((await send('nuknuk-9b-r13')).status, 200);
+    assert.equal((await send(model)).status, 200);
     upstreamModel = 'nuknuk-9b-r10';
-    assert.equal((await send('nuknuk-9b-r13')).status, 502);
+    assert.equal((await send(model)).status, 502);
     assert.equal(calls, 2);
-    assert.throws(() => createNuknukGateway({ apiKey: key, model: 'arbitrary' }), /model_invalid/);
+    assert.throws(() => createNuknukGateway({ apiKey: key, model: 'nuknuk-9b-r15' }), /model_invalid/);
   } finally { await new Promise(resolve => gateway.close(resolve)); }
 });

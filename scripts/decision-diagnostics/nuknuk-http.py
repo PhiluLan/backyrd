@@ -17,6 +17,7 @@ import time
 MODEL_IDENTITIES = {
     'nuknuk-9b-r10': '8ce019ee73a672fb138b147601fbf4cc481132963cc18527a449978e4fd9a53f',
     'nuknuk-9b-r13': '90ac651c1a59bfbca6211cb75d027c22f2f8565bc493273a6e887d708364b4cc',
+    'nuknuk-9b-r14': 'b585b6cf18d6b6fdad63838ded18336d0c9dcacb52ab89e689b153c163db9edb',
 }
 ALIAS = os.environ.get('BACKYRD_NUKNUK_MODEL', 'nuknuk-9b-r10')
 if ALIAS not in MODEL_IDENTITIES:
