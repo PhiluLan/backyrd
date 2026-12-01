@@ -90,6 +90,66 @@ the nine preexisting stopped Pods were unchanged, and no hourly compute remained
 R13 remained healthy on the Mac after training.
 
 Teacher-forced DEV mean loss changed from 0.0238041091 to 0.0103346403. This is a
-training diagnostic, not an understanding percentage. The R14 candidate has no
-Mac free-generation score yet and is not live. A new interruption approval is
-required to execute the prepared paired comparison; no old window was reused.
+training diagnostic, not an understanding percentage. At that checkpoint, free-generation quality was still unmeasured. The subsequent
+Founder-approved comparison below supplies that measurement; R14 remains not live.
+
+
+## Completed paired Mac comparison — 2026-12-01
+
+The Founder explicitly authorized one new interruption up to fifty minutes.
+Both series completed: 116 measured requests and one TRAIN-only warmup per model.
+The exact original R13 LaunchAgent, adapter and public authentication boundary
+were independently verified restored after 2337.709 seconds (38m58s), within
+3000 seconds. No candidate activation, prompt change or further GPU allocation
+occurred. The comparison used the same frozen cases, references, represented
+base, R12 protocol, decoder and static prefix; only adapters differed.
+
+| Scope | R13 | R14 | Improved | Regressed |
+| --- | --- | --- | --- | --- |
+| New synthetic Swiss DEV | 79/96 | 85/96 | 8 | 2 |
+| Previously exposed controls | 12/20 | 13/20 | 2 | 1 |
+| Combined diagnostic | 91/116 (78.45%) | 98/116 (84.48%) | 10 | 3 |
+
+All automatic decisions were retained after technical semantic review using the
+Founder's existing product rubric. Equivalent exhibition labels, consistent group
+totals and the accepted today default were reviewed without penalizing them.
+This is assistant review, not independent native-speaker certification. Two R13
+HTTP422 failures count as operational failures, not demonstrated dialect losses.
+Both models' decoded outputs produced identical validation results under the
+research and current production validators. All 232 recorded request-body hashes,
+response receipts and the pre-inference grading-source freeze were verified.
+The twenty repeated parent controls were byte-identical to their earlier outputs.
+
+Mean native request time was 9.232s for R13 and 8.871s for R14; median 8.683s and
+8.674s; p95 11.709s and 10.705s. These include every measured request, including
+failures; they are not complete App search-chain timings. Model order was fixed,
+so this single paired run does not establish a repeatable speed improvement.
+
+The main dialect objective remains unmet: Ziistig and Dunschtig still map to the
+wrong weekday; all four chüel cases remain wrong. The two temperature gains fix
+canonical warm-water output mapping, not chüel understanding. Weekday results
+worsen from 6/8 to 5/8. The three regressions are:
+
+- `r14-dev-weekday-7`: Mäntig becomes TUESDAY instead of MONDAY.
+- `r14-dev-same-place-2`: the explicitly required same-place binding disappears.
+- `r14-regression-fresh100-056`: preferred spontaneous access uses
+  participation.format instead of participation.booking and fails the contract.
+
+Four optional-place-change cases improve, but no explicit required-same-place
+case passes R14. Other remaining controls include NOW, delay versus duration,
+invented monetary budget, unsupported exhibition output, invented clock time and
+optional noise made mandatory. Understanding and output-contract defects must
+remain separately described; both can prevent a valid product decision.
+
+**Decision: keep R13 live; do not promote R14 from this result.** The combined gain
+is real within this diagnostic, but it does not prove broad Swiss understanding.
+Future authoring should use minimal pairs with identical city, activity and time
+reference, varying only the target word, and independently vary these contexts.
+The existing synthetic templates may create confounding associations; this is a
+hypothesis to test, not an established cause. Keep fresh acceptance cases separate
+from these now-exposed DEV/control records. No further paid round is started here.
+
+Local ignored evidence is under `.local/r14-swiss/`: `reviewed-comparison.json`,
+`human-review.json`, `request-body-integrity.json`, per-model receipts and raw
+responses, `public-restoration-check.json`, and the readable `testbericht.html`.
+Weights, request traces and account material are deliberately excluded from Git.
