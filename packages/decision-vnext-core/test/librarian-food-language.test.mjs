@@ -552,7 +552,7 @@ test('a snack-only lunch does not become dinner through its category',()=>{
  assert.equal(search(request([fact('snack','food.meal','snacks')]),[binding(71,profile([p]))]).ranked[0]?.status,'CONFIRMED');
 });
 test('a dedicated collection or catering offer does not establish a normal meal visit',()=>{
- for(const name of ['Sushi und Sashimi zum Mitnehmen','Menü auf Bestellung','Firmen-Catering']) {
+ for(const name of ['Sushi und Sashimi zum Mitnehmen','Indische Gerichte zum Abholen und Liefern','Pizza Take-away','Menü auf Bestellung','Firmen-Catering']) {
   const p={...offer('food','FULL_MEAL'),name};
   assert.equal(search(mealAtSix(),diningCatalog(p)).ranked.length,0,name);
  }
@@ -614,7 +614,7 @@ test('a specific cake request still finds the cake offer',()=>{
 });
 
 test('an optional collection service does not exclude an actual on-site meal',()=>{
- for(const name of ['Pizza auch zum Mitnehmen','Sushi vor Ort und zum Mitnehmen','Abendessen ohne Catering']) {
+ for(const name of ['Pizza auch zum Mitnehmen','Pizza auch zum Abholen','Sushi vor Ort und zum Mitnehmen','Abendessen ohne Catering']) {
   assert.equal(search(mealAtSix(),diningCatalog({...offer('food','DINNER'),name})).ranked[0]?.status,'CONFIRMED',name);
  }
 });
