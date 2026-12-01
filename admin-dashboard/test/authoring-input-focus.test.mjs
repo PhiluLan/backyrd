@@ -10,12 +10,17 @@ const require=createRequire(import.meta.url);
 const dir=await mkdtemp(join(tmpdir(),'authoring-focus-contract-'));
 const base=new URL('../../packages/world-knowledge-authoring-ui/src/',import.meta.url);
 const runtime=new URL('../../packages/world-knowledge-core/dist/browser-runtime.js',import.meta.url).href;
-for(const file of ['experience-authoring.ts','experience-answer-guidance.ts','ExperienceProperties.tsx']) {
+for(const file of ['experience-authoring.ts','experience-answer-guidance.ts','own-answer.ts','ExperienceProperties.tsx']) {
  let output=ts.transpileModule(await readFile(new URL(file,base),'utf8'),{compilerOptions:{module:ts.ModuleKind.ES2022,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText;
- output=output.replaceAll('"@backyrd/world-knowledge-core/browser"',JSON.stringify(runtime)).replaceAll('"./experience-authoring"','"./experience-authoring.mjs"').replaceAll('"./experience-answer-guidance"','"./experience-answer-guidance.mjs"').replaceAll('"react/jsx-runtime"',JSON.stringify(pathToFileURL(require.resolve('react/jsx-runtime')).href));
+ output=output.replaceAll("'@backyrd/world-knowledge-core/browser'",JSON.stringify(runtime)).replaceAll('"react"',JSON.stringify(pathToFileURL(require.resolve('react')).href)).replaceAll('"./own-answer"','"./own-answer.mjs"').replaceAll('"@backyrd/world-knowledge-core/browser"',JSON.stringify(runtime)).replaceAll('"./experience-authoring"','"./experience-authoring.mjs"').replaceAll('"./experience-answer-guidance"','"./experience-answer-guidance.mjs"').replaceAll('"react/jsx-runtime"',JSON.stringify(pathToFileURL(require.resolve('react/jsx-runtime')).href));
  await writeFile(join(dir,file.replace(/\.tsx?$/,'.mjs')),output);
 }
-const {Properties}=await import(pathToFileURL(join(dir,'ExperienceProperties.mjs')).href);
+const {Properties:PropertiesComponent}=await import(pathToFileURL(join(dir,'ExperienceProperties.mjs')).href);
+const {createElement}=require('react');
+const {renderToStaticMarkup}=require('react-dom/server');
+// Run hooks through React, while retaining the element tree and real handlers
+// used by the existing scope/identity assertions.
+function Properties(props){let tree;function Capture(){tree=PropertiesComponent(props);return null;}renderToStaticMarkup(createElement(Capture));return tree;}
 const conditions={weekdays:[],dayparts:[],event:null,validFrom:null,validUntil:null};
 const property=(key,value)=>({key,label:null,state:'KNOWN',value,conditions});
 function buttons(node,result=[]){
@@ -105,4 +110,13 @@ test('conditional formulations can be corrected without losing their exact valid
  assert.ok(input);
  input.props.onChange({target:{value:'Beamer mit Leinwand'}});
  assert.deepEqual(changed,[{...original[0],value:'Beamer mit Leinwand'}]);
+});
+
+test('a preset single answer replaces its own-text alternative without removing conditional or unrelated facts',()=>{
+ const old=property('participation.booking','Nach telefonischer Absprache');
+ const conditional={...property('participation.booking','Erforderlich'),conditions:{...conditions,weekdays:[6]}};
+ const other=property('food.drink','Kaffee');let next;
+ const tree=Properties({category:'RESTAURANT',scope:'OFFER',offerKind:'CAFE',group:'Reservation erforderlich?',values:[old,conditional,other],onChange(value){next=value;}});
+ buttons(tree).find(button=>button.props.children==='Nicht erforderlich').props.onClick();
+ assert.deepEqual(next,[conditional,other,property('participation.booking','Nicht erforderlich')]);
 });

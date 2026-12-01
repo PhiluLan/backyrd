@@ -7,7 +7,7 @@ const basicKeys = [
   "classification.primary_category", "classification.place_types", "offering.cuisines",
   "purpose.primary_visit", "operation.price_level", "operation.price_options", "hours.regular", "rule.age_access_conditions", "rule.external_food", "rule.external_drink",
 ];
-const proKeys = [...basicKeys, "capacity.seats_total", "amenity.features"];
+const proKeys = [...basicKeys, "capacity.seats_total", "amenity.features", "rule.pet_access"];
 
 export async function mockOwner(page: Page, tier: "OWNER_BASIC" | "OWNER_PRO", role: "VERIFIED_OWNER" | "ADMIN" = "VERIFIED_OWNER", seedAnswers:Record<string,unknown>={}, reviewState?: {notes: Array<{class:string;attributeKey:string;reasonCodes:string[]}>; conflicts: Array<{severity:string;attributeKeys:string[]}>}) {
   const named=seedAnswers["identity.name"];

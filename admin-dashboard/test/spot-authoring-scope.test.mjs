@@ -198,3 +198,35 @@ test('common forms avoid new cuisine duplication without hiding historical or ro
  assert.equal(new Set(keys({})).size,keys({}).length);
  assert.ok(!keys({'contact.website':{value:'https://example.test'}}).includes('contact.website'),'stored data cannot widen actor permissions');
 });
+
+const ownSource=await readFile(new URL('../../packages/world-knowledge-authoring-ui/src/own-answer.ts',import.meta.url),'utf8');
+const ownPath=join(dir,'own.mjs');
+await writeFile(ownPath,ts.transpileModule(ownSource,{compilerOptions:{module:ts.ModuleKind.ES2022,target:ts.ScriptTarget.ES2022}}).outputText.replaceAll("'@backyrd/world-knowledge-core/browser'",JSON.stringify(runtime)));
+const {addOwnExperienceAnswer}=await import(pathToFileURL(ownPath).href);
+const question=key=>EXPERIENCE_QUESTIONS.find(q=>q.key===key);
+
+test('own text is stored verbatim on its real question, not as an unscoped note',()=>{
+ const original=fixture();const text='Hausgemachte Holunderlimonade – nur auf Vorbestellung';
+ const props=addOwnExperienceAnswer([],question('food.drink'),text,true);
+ assert.deepEqual(props,[property('food.drink',text)]);
+ const profile={...original,offers:[{...original.offers[0],kind:'CAFE',properties:props}]};
+ assert.deepEqual(parseExperienceProfile(profile).offers[0].properties,props);
+ assert.equal(addOwnExperienceAnswer(props,question('food.drink'),text,true),props);
+});
+
+test('an individual single answer replaces only unconditional alternatives and preserves exceptions and other facts',()=>{
+ const conditional={...property('participation.booking','Erforderlich'),conditions:{...emptyExperienceConditions(),weekdays:[6]}};
+ const unrelated={...property('amenity.parking',false)};
+ const values=[property('participation.booking','Nicht erforderlich'),conditional,unrelated];
+ const next=addOwnExperienceAnswer(values,question('participation.booking'),'Nach telefonischer Absprache',false);
+ assert.deepEqual(next,[conditional,unrelated,property('participation.booking','Nach telefonischer Absprache')]);
+ assert.deepEqual(values[0],property('participation.booking','Nicht erforderlich'));
+});
+
+test('own answers cannot turn numbers, booleans, clocks or blank input into text facts',()=>{
+ for(const key of ['participation.minimum_age','amenity.step_free','stay.check_in'])assert.throws(()=>addOwnExperienceAnswer([],question(key),'beliebig',true));
+ for(const text of ['','   ','x'.repeat(1001)])assert.throws(()=>addOwnExperienceAnswer([],question('food.drink'),text,true));
+ const full=Array.from({length:100},(_,i)=>property('food.drink',String(i)));
+ assert.throws(()=>addOwnExperienceAnswer(full,question('food.drink'),'neu',true));
+ assert.equal(addOwnExperienceAnswer(full,question('food.drink'),'neu',false).length,1);
+});

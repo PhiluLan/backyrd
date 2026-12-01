@@ -1,4 +1,6 @@
 "use client";
+import { useState } from "react";
+import { addOwnExperienceAnswer } from "./own-answer";
 import { getExperienceCareQuestions } from "./experience-authoring";
 import { experienceAnswerGuidance } from "./experience-answer-guidance";
 import { emptyExperienceConditions, EXPERIENCE_QUESTIONS, sameLibrarianText, type ExperienceCategory, type ExperienceConditions, type ExperienceProperty, type ExperienceQuestion, type ExperienceScope } from "@backyrd/world-knowledge-core/browser";
@@ -15,11 +17,20 @@ export function Conditions({value,onChange}:{value:ExperienceConditions;onChange
   </Wrapper>;
 }
 
+function OwnAnswer({label,multiple,onAdd,onPendingChange}:{label:string;multiple:boolean;onAdd:(text:string)=>void;onPendingChange?:(pending:boolean)=>void}){
+ const [text,setText]=useState("");const [error,setError]=useState("");
+ const change=(next:string)=>{setText(next);setError("");onPendingChange?.(next.length>0);};
+ const add=()=>{try{onAdd(text);change("");}catch{setError("Bitte prüfe deine Antwort und die Anzahl der Angaben. Dein Text bleibt erhalten.");}};
+ return <div className="wk-own-answer"><label>Eigene Antwort<input aria-label={`${label} eigene Antwort`} className="wk-input" maxLength={1000} placeholder="Deine eigene Formulierung" value={text} onChange={event=>change(event.target.value)} onKeyDown={event=>{if(event.key==="Enter"){event.preventDefault();if(text.trim())add();}}}/></label><div className="wk-choices"><button type="button" className="wk-secondary" disabled={!text.trim()} onClick={add}>Antwort übernehmen</button>{text&&<button type="button" className="wk-secondary" onClick={()=>change("")}>Texteingabe verwerfen</button>}</div>{text&&!multiple&&<p>Ersetzt die bisherige allgemeine Antwort auf diese Frage. Zeitliche Ausnahmen bleiben erhalten.</p>}{error&&<p role="alert">{error}</p>}</div>;
+}
+
 function KnowledgeButtons({label,state,onChange}:{label:string;state:ExperienceProperty["state"]|undefined;onChange:(state:"UNKNOWN"|"NOT_APPLICABLE")=>void}){
  return <div className="wk-knowledge-buttons" role="group" aria-label={`${label} Wissensstand`}>{(["UNKNOWN","NOT_APPLICABLE"] as const).map(value=><button type="button" className={state===value?"selected":"wk-secondary"} aria-pressed={state===value} key={value} onClick={()=>onChange(value)}>{value==="UNKNOWN"?"Noch unbekannt":"Nicht relevant"}</button>)}</div>;
 }
 const unconditional=(p:ExperienceProperty)=>!p.conditions.weekdays.length&&!p.conditions.dayparts.length&&!p.conditions.event&&!p.conditions.validFrom&&!p.conditions.validUntil;
-export function Properties({category,scope,offerKind,areaKind,group,values,onChange,existingAnswers={},sharedFacilitiesManaged=false,conditionTarget}:{conditionTarget?:string;sharedFacilitiesManaged?:boolean;existingAnswers?:Readonly<Record<string,unknown>>;category:ExperienceCategory;scope:ExperienceScope;offerKind?:string;areaKind?:string;group:string;values:readonly ExperienceProperty[];onChange:(value:readonly ExperienceProperty[])=>void}){
+export function Properties({category,scope,offerKind,areaKind,group,values,onChange,existingAnswers={},sharedFacilitiesManaged=false,conditionTarget,onPendingChange}:{onPendingChange?:(questionKey:string,pending:boolean)=>void;conditionTarget?:string;sharedFacilitiesManaged?:boolean;existingAnswers?:Readonly<Record<string,unknown>>;category:ExperienceCategory;scope:ExperienceScope;offerKind?:string;areaKind?:string;group:string;values:readonly ExperienceProperty[];onChange:(value:readonly ExperienceProperty[])=>void}){
+ const [pendingOwn,setPendingOwn]=useState(false);
+ const [editingOwn,setEditingOwn]=useState<number|null>(null);
  const questions=getExperienceCareQuestions(category,scope,offerKind,areaKind,existingAnswers,sharedFacilitiesManaged,values);
  const update=(index:number,patch:Partial<ExperienceProperty>,key:string)=>onChange(index<0?[...values,{key,label:null,state:"UNKNOWN",value:null,conditions:emptyExperienceConditions(),...patch}]:values.map((v,i)=>i===index?{...v,...patch}:v));
  const row=(p:ExperienceProperty,index:number,q?:ExperienceQuestion)=>{
@@ -36,7 +47,7 @@ export function Properties({category,scope,offerKind,areaKind,group,values,onCha
    {!q&&<label>Bezeichnung des Hinweises<input aria-label={`Hinweis ${occurrence+1} Bezeichnung`} className="wk-input" maxLength={160} value={p.label??""} onChange={e=>update(index,{label:e.target.value},p.key)}/></label>}
    {(!q||q.control==="TEXT"&&spec?.kind!=="NAME")&&<label>Formulierung<input aria-label={`${q?.label??p.label??"Zusätzlicher Hinweis"} Formulierung`} className="wk-input" maxLength={1000} value={typeof p.value==="string"?p.value:""} onChange={e=>update(index,{state:e.target.value?"KNOWN":"UNKNOWN",value:e.target.value||null},p.key)}/></label>}
    <KnowledgeButtons label={q?.label??p.label??"Bisherige Angabe"} state={index>=0?p.state:undefined} onChange={state=>update(index,{state,value:null},p.key)}/>
-   {index>=0&&<>{(!unconditional(p)||conditionTarget===p.key)&&<Conditions value={p.conditions} onChange={conditions=>update(index,{conditions},p.key)}/>}<button type="button" className="wk-secondary" onClick={()=>onChange(values.filter((_,i)=>i!==index))}>Angabe entfernen</button></>}
+   {index>=0&&<>{(!unconditional(p)||conditionTarget===p.key)&&<Conditions value={p.conditions} onChange={conditions=>update(index,{conditions},p.key)}/>}<button type="button" className="wk-secondary" disabled={pendingOwn} onClick={()=>onChange(values.filter((_,i)=>i!==index))}>Angabe entfernen</button></>}
   </section>;
  };
  if(group==="Zusätzliche Hinweise")return <div className="wk-stack"><p>Notizen bleiben hier erhalten. Suchbare Merkmale trägst du in den passenden Fragen darüber ein.</p>{values.map((v,i)=>({v,i})).filter(({v})=>!questions.some(q=>q.key===v.key)).map(({v,i})=>row(v,i,EXPERIENCE_QUESTIONS.find(q=>q.key===v.key)))}</div>;
@@ -50,16 +61,17 @@ export function Properties({category,scope,offerKind,areaKind,group,values,onCha
   const toggle=(choice:string)=>{
    const matching=direct.filter(({v})=>v.state==="KNOWN"&&typeof v.value==="string"&&sameLibrarianText(v.value,choice)).map(({i})=>i);
    if(matching.length){onChange(values.filter((_,i)=>!matching.includes(i)));return;}
-   const remove=direct.filter(({v})=>v.state!=="KNOWN"||(!spec.multiple||spec.exclusiveGroups?.some(g=>g.includes(choice)&&g.some(c=>typeof v.value==="string"&&sameLibrarianText(v.value,c))))&&typeof v.value==="string"&&spec.choices.some(c=>sameLibrarianText(v.value as string,c))).map(({i})=>i);
+   const remove=direct.filter(({v})=>v.state!=="KNOWN"||spec.multiple===false&&q.key!=="offer.temperature"||(!spec.multiple||spec.exclusiveGroups?.some(g=>g.includes(choice)&&g.some(c=>typeof v.value==="string"&&sameLibrarianText(v.value,c))))&&typeof v.value==="string"&&spec.choices.some(c=>sameLibrarianText(v.value as string,c))).map(({i})=>i);
    const next=values.filter((_,i)=>!remove.includes(i));if(next.length<100)onChange([...next,{...blank,state:"KNOWN",value:choice}]);
   };
-  const historical=direct.filter(({v})=>v.state==="KNOWN"&&typeof v.value==="string"&&!spec.choices.some(c=>sameLibrarianText(v.value as string,c)));
+  const historical=direct.filter(({v,i})=>v.state==="KNOWN"&&typeof v.value==="string"&&(i===editingOwn||!spec.choices.includes(v.value)));
   return <section className="wk-experience-property" key={q.key} aria-label={q.label}>
    <h4>{q.label}</h4>{q.key==="participation.prerequisite"&&selected("Keine Vorkenntnisse")&&selected("Vorkenntnisse erforderlich")&&<p role="alert">Widerspruch: Wähle entweder keine Vorkenntnisse oder Vorkenntnisse erforderlich. Begleitung kannst du zusätzlich auswählen.</p>}{spec.help!=="Wähle eine zutreffende Antwort. Weitere Angaben kannst du getrennt hinzufügen."&&<p className="wk-answer-help">{spec.help}</p>}
    <div className="wk-choices" aria-label={`${q.label} Antworten`}>{spec.choices.map(c=><button type="button" key={c} aria-pressed={selected(c)} className={selected(c)?"selected":"wk-secondary"} disabled={!selected(c)&&values.length>=100} onClick={()=>toggle(c)}>{c==="lebhaft"?"lebendig":c}</button>)}</div>
+   <OwnAnswer label={q.label} multiple={spec.multiple!==false&&q.key!=="participation.permission"} onAdd={text=>onChange(addOwnExperienceAnswer(values,q,text,spec.multiple!==false&&q.key!=="participation.permission"))} onPendingChange={pending=>{setPendingOwn(pending);onPendingChange?.(q.key,pending);}}/>
    <KnowledgeButtons label={q.label} state={direct.some(({v})=>v.state==="KNOWN")?"KNOWN":direct[0]?.v.state} onChange={state=>onChange([...values.filter((_,i)=>!direct.some(entry=>entry.i===i)),{...blank,state}])}/>
-   {historical.map(({v,i})=><aside className="wk-answer-history" key={i}><strong>Zusätzliche Formulierung</strong><input aria-label={`${q.label} zusätzliche Formulierung ${i+1}`} className="wk-input" maxLength={1000} value={String(v.value)} onChange={e=>update(i,{state:"KNOWN",value:e.target.value},q.key)}/><p>Bleibt erhalten. Eine passende Auswahl ergänzt den Text und verbessert seine eindeutige Zuordnung; sie ersetzt ihn nicht.</p><button type="button" className="wk-secondary" onClick={()=>onChange(values.filter((_,j)=>j!==i))}>Zusätzliche Formulierung entfernen</button></aside>)}
-   {entries.some(({v})=>!unconditional(v)||v.state==="KNOWN"&&conditionTarget===q.key)&&<section className="wk-answer-conditions">{entries.filter(({v})=>!unconditional(v)||v.state==="KNOWN"&&conditionTarget===q.key).map(({v,i})=><section key={i}><h5>{v.state!=="KNOWN"?(v.state==="UNKNOWN"?"Noch unbekannt":"Nicht relevant"):v.value===true?"Ja":v.value===false?"Nein":String(v.value)}{!unconditional(v)?" · eingeschränkt gültig":""}</h5>{!unconditional(v)&&typeof v.value==="string"&&<label>Formulierung dieser bedingten Angabe<input aria-label={`${q.label} bedingte Formulierung ${i+1}`} className="wk-input" maxLength={1000} value={v.value} onChange={e=>update(i,{state:"KNOWN",value:e.target.value},q.key)}/></label>}<Conditions inline value={v.conditions} onChange={conditions=>update(i,{conditions},q.key)}/>{!unconditional(v)&&<button type="button" className="wk-secondary" onClick={()=>onChange(values.filter((_,j)=>j!==i))}>Bedingte Antwort entfernen</button>}</section>)}</section>}
+   {historical.map(({v,i})=><aside className="wk-answer-history" key={i}><strong>Eigene Antwort</strong><input aria-label={`${q.label} zusätzliche Formulierung ${i+1}`} className="wk-input" maxLength={1000} value={String(v.value)} onFocus={()=>setEditingOwn(i)} onBlur={()=>setEditingOwn(null)} onChange={e=>update(i,{state:"KNOWN",value:e.target.value},q.key)}/><p>Bleibt erhalten. Eine passende Auswahl ergänzt den Text und verbessert seine eindeutige Zuordnung; sie ersetzt ihn nicht.</p><button type="button" className="wk-secondary" disabled={pendingOwn} onClick={()=>onChange(values.filter((_,j)=>j!==i))}>Zusätzliche Formulierung entfernen</button></aside>)}
+   {entries.some(({v})=>!unconditional(v)||v.state==="KNOWN"&&conditionTarget===q.key)&&<section className="wk-answer-conditions">{entries.filter(({v})=>!unconditional(v)||v.state==="KNOWN"&&conditionTarget===q.key).map(({v,i})=><section key={i}><h5>{v.state!=="KNOWN"?(v.state==="UNKNOWN"?"Noch unbekannt":"Nicht relevant"):v.value===true?"Ja":v.value===false?"Nein":String(v.value)}{!unconditional(v)?" · eingeschränkt gültig":""}</h5>{!unconditional(v)&&typeof v.value==="string"&&<label>Formulierung dieser bedingten Angabe<input aria-label={`${q.label} bedingte Formulierung ${i+1}`} className="wk-input" maxLength={1000} value={v.value} onChange={e=>update(i,{state:"KNOWN",value:e.target.value},q.key)}/></label>}<Conditions inline value={v.conditions} onChange={conditions=>update(i,{conditions},q.key)}/>{!unconditional(v)&&<button type="button" className="wk-secondary" disabled={pendingOwn} onClick={()=>onChange(values.filter((_,j)=>j!==i))}>Bedingte Antwort entfernen</button>}</section>)}</section>}
   </section>;
  })}</div>;
 }

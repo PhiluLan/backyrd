@@ -105,3 +105,13 @@ Dies ist das vollständige bestehende strukturierte Inventar, kein zusätzlicher
 ## Prüfung und Grenzen
 
 Vertragsprüfungen sichern alle vorhandenen Frage-Schlüssel und ursprünglichen Geltungsbereiche, Preis-/Zeit-/Bereichserhaltung und die Angebotsmatrix. Browserprüfungen verwenden synthetische RPC-Transporte im echten Owner- und Admin-Frontend, einschliesslich 320/390/1280 Pixel, Fehlern und Zugriffssperren. Das ersetzt keinen Live-End-to-End-Nachweis mit NukNuk und real gepflegten Spots.
+
+## Eigene Antworten
+
+Auswahlfragen mit einem Textvertrag bieten direkt ein Feld „Eigene Antwort“. Die Übernahme ergänzt den Angebotsentwurf am konkreten Frage-Schlüssel, nicht eine allgemeine Notiz. Erst das abschliessende Speichern schreibt den Entwurf. Noch nicht übernommene Texte blockieren Speichern und Navigation, damit sie nicht unbemerkt verloren gehen. Bei Einzelantworten ersetzt die bewusste Übernahme die bisherige allgemeine Antwort; zeitliche Ausnahmen bleiben erhalten. Mehrfachantworten werden ergänzt. Eigene Zugangsregeln ersetzen die allgemeinen Alternativen dieser Frage.
+
+Eigene Angebote lassen sich über die Angebotssuche benennen und als OTHER anlegen. Ihr Name erzeugt keine zusätzlich erfundenen Eigenschaften. Die konkrete Tätigkeit wird separat bestätigt. Themen und Spezialitäten behalten ihre freien Texteingaben; auch Preiszwecke können individuell formuliert werden.
+
+Gemeinsame Mitbringen-Regeln unterstützen CONDITIONAL mit Originaltext. Haustierhinweise können ohne pauschale Freigabe oder Verbot bei UNKNOWN verbleiben. Zahlen, Boolesche Angaben und Uhrzeiten behalten ihre strengen Verträge. Die Länge richtet sich nach dem bestehenden Vertrag, ohne neue Datenbankfelder.
+
+Die Bibliothekar-Sprachlogik bleibt unverändert: unterstützte Begriffe können zugeordnet werden, unbekannte Texte und Einschränkungen sind keine automatisch bestätigten Treffer. Diese Erweiterung sammelt weder neue Trainingsdaten noch fügt sie ungeprüfte Synonyme hinzu.
