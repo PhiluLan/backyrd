@@ -39,3 +39,25 @@ test('public gateway authenticates before inference, binds model and rejects ove
     assert.equal(result.headers.get('cache-control'), 'no-store');
   } finally { await new Promise(resolve => gateway.close(resolve)); }
 });
+
+test('R13 gateway pins request and response identity independently of R10 default', async () => {
+  const key = 'synthetic-test-key-for-local-fixtures'; let calls = 0;
+  let upstreamModel = 'nuknuk-9b-r13';
+  const gateway = createNuknukGateway({ apiKey: key, model: 'nuknuk-9b-r13', fetchImpl: async () => {
+    calls++; return Response.json({ model: upstreamModel, choices: [] });
+  } });
+  await new Promise(resolve => gateway.listen(0, '127.0.0.1', resolve));
+  const url = `http://127.0.0.1:${gateway.address().port}/v1/chat/completions`;
+  const send = (model, authenticated = true) => fetch(url, { method: 'POST',
+    headers: authenticated ? { authorization: `Bearer ${key}` } : {}, body: JSON.stringify({ model, stream: false }) });
+  try {
+    assert.equal((await send('nuknuk-9b-r13', false)).status, 401);
+    assert.equal((await send('nuknuk-9b-r10')).status, 400);
+    assert.equal(calls, 0);
+    assert.equal((await send('nuknuk-9b-r13')).status, 200);
+    upstreamModel = 'nuknuk-9b-r10';
+    assert.equal((await send('nuknuk-9b-r13')).status, 502);
+    assert.equal(calls, 2);
+    assert.throws(() => createNuknukGateway({ apiKey: key, model: 'arbitrary' }), /model_invalid/);
+  } finally { await new Promise(resolve => gateway.close(resolve)); }
+});

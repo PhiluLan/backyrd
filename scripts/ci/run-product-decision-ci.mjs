@@ -5,6 +5,8 @@ import { dirname, resolve } from "node:path";
 
 const root = resolve(new URL("../..", import.meta.url).pathname);
 const productTests = [
+  "packages/decision-vnext-core/test/nuknuk-r12-profile.test.mjs",
+  "packages/decision-vnext-core/test/nuknuk-temporal.test.mjs",
   "packages/decision-vnext-core/test/nuknuk-r10-profile.test.mjs",
   "scripts/decision-diagnostics/test_nuknuk_http_gateway.mjs",
   "packages/decision-vnext-core/test/product-ai-interpretation.test.mjs",

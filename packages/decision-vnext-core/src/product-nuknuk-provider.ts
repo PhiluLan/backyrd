@@ -1,3 +1,4 @@
+import { buildNuknukR12SearchRequest, validateNuknukR12Search } from './nuknuk-r12-profile.js';
 import { buildNuknukR10SearchRequest } from './nuknuk-r10-profile.js';
 import { buildNuknukCompactSearchRequest, validateCompactTurn, validateNuknukCompactSearch } from './nuknuk-understanding.js';
 import { DecisionProductError, type DecisionProductRuntimePorts } from './product-decision.js';
@@ -13,12 +14,12 @@ export function selectProductNuknuk(input: {
   readonly provider: 'luna' | 'nuknuk' | 'nuknuk-personal';
   readonly actorUserId: string;
   readonly personalUserId?: string | undefined;
-  readonly searchProfile?: 'r10' | undefined;
+  readonly searchProfile?: 'r10' | 'r12' | undefined;
   readonly query: string;
 }): boolean {
   const eligible = input.provider === 'nuknuk'
     || input.provider === 'nuknuk-personal' && input.actorUserId === input.personalUserId;
-  return eligible && !(input.searchProfile === 'r10' && splitNuknukDialogue(input.query));
+  return eligible && !((input.searchProfile === 'r10' || input.searchProfile === 'r12') && splitNuknukDialogue(input.query));
 }
 const SIMPLE_SEARCH_TIMEOUT_MS = 6_000;
 type SimpleCriterion = readonly [key: string, modality: 'REQUIRED' | 'PREFERRED', value: string];
@@ -128,7 +129,7 @@ export function createDecisionProductNuknukProvider(input: {
   readonly now?: () => Date;
   readonly fetchImpl?: typeof fetch;
   readonly routeDialogue?: boolean;
-  readonly searchProfile?: 'r10';
+  readonly searchProfile?: 'r10' | 'r12';
   readonly clarifyDialogue?: boolean;
   readonly repairCompactMeaning?: boolean;
   readonly includePurposeInstructions?: boolean;
@@ -186,7 +187,7 @@ export function createDecisionProductNuknukProvider(input: {
       return choice.message.content;
     }
     const dialogue = splitNuknukDialogue(query);
-    if (input.searchProfile === 'r10' && dialogue) {
+    if ((input.searchProfile === 'r10' || input.searchProfile === 'r12') && dialogue) {
       throw new DecisionProductError('DECISION_NUKNUK_UNRESOLVED', 422, 'Diese Dialogänderung benötigt den bestehenden Dialogdienst.');
     }
     if (dialogue) input.onDialogue?.();
@@ -203,10 +204,12 @@ export function createDecisionProductNuknukProvider(input: {
       }
     }
     const original = dialogue?.original ?? query;
-    const prompt = (input.searchProfile === 'r10' ? buildNuknukR10SearchRequest : buildNuknukCompactSearchRequest)({ query:original, reference });
+    const prompt = (input.searchProfile === 'r12' ? buildNuknukR12SearchRequest : input.searchProfile === 'r10' ? buildNuknukR10SearchRequest : buildNuknukCompactSearchRequest)({ query:original, reference });
     const userInput = hasExplicitContext ? JSON.stringify({request:original, explicitContext}) : prompt.input;
     const interpret = (content: string) =>
-      validateNuknukCompactSearch(JSON.parse(content) as unknown, { query:original, reference });
+      input.searchProfile === 'r12'
+        ? validateNuknukR12Search(JSON.parse(content) as unknown, { query:original, reference }).search
+        : validateNuknukCompactSearch(JSON.parse(content) as unknown, { query:original, reference });
     const simpleCriteria = input.fastSimpleSearch && !dialogue && !Object.values(explicit).some(v => v != null)
       && !request.alternativeRequested && !request.previouslyPresentedCandidateIds.length && !request.rejectedCandidateIds.length
       ? simpleSearchCriteria(original) : null;

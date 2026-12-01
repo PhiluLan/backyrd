@@ -14,9 +14,15 @@ from pathlib import Path
 import threading
 import time
 
-ALIAS = 'nuknuk-9b-r10'
+MODEL_IDENTITIES = {
+    'nuknuk-9b-r10': '8ce019ee73a672fb138b147601fbf4cc481132963cc18527a449978e4fd9a53f',
+    'nuknuk-9b-r13': '90ac651c1a59bfbca6211cb75d027c22f2f8565bc493273a6e887d708364b4cc',
+}
+ALIAS = os.environ.get('BACKYRD_NUKNUK_MODEL', 'nuknuk-9b-r10')
+if ALIAS not in MODEL_IDENTITIES:
+    raise ValueError('model_identity_invalid')
+ADAPTER_HASH = MODEL_IDENTITIES[ALIAS]
 BOUNDARY = 1952
-ADAPTER_HASH = '8ce019ee73a672fb138b147601fbf4cc481132963cc18527a449978e4fd9a53f'
 ADAPTER_CONFIG_HASH = 'b31013cd9d43e92b94b6c23f8459f64cdd8de87eeeaa6eb2e813e8cd5590f68a'
 
 
