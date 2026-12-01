@@ -276,3 +276,36 @@ The Feedback detail page has three steps: read the user's response, compare the 
 Mobile and Admin use the same deterministic presentation of recorded meaning. Candidate reasons, review history and technical metadata are progressively disclosed. Missing snapshots are explicitly unavailable; a legacy summary is only a labelled fallback, never a reconstruction of the query.
 
 The collapsed expert area retains the separate training review, complete curated target, scenario separation, consent checks, semantic/privacy attestations and revision conflicts. A positive user's approval is evidence for human review, not automatic training approval. Operators can complete the normal feedback workflow without opening or editing JSON.
+
+### R13 release authorization — 2026-12-01
+
+The Founder explicitly authorized switching the existing NukNuk live audience to
+R13 after reviewing the new 100-case paired comparison: R10 51/100, R13 69/100
+(automatic score 68/100; one representation-equivalence review). This is an
+explicit release exception to the earlier DEV regression veto; the veto and the
+seven fresh-set regressions remain recorded. The synthetic benchmark is not a
+production accuracy estimate. Swiss German remains the main training priority.
+
+R13 uses model alias `nuknuk-9b-r13`, MLX adapter SHA-256
+`90ac651c1a59bfbca6211cb75d027c22f2f8565bc493273a6e887d708364b4cc`,
+unchanged rank-16 adapter config SHA-256
+`b31013cd9d43e92b94b6c23f8459f64cdd8de87eeeaa6eb2e813e8cd5590f68a`,
+and `BACKYRD_NUKNUK_PERSONAL_SEARCH_PROFILE=r12`. The profile is a protocol
+version, not the weight version. Deploy the compatible typed-time materializer
+before selecting this profile. Set `BACKYRD_NUKNUK_MODEL` and
+`BACKYRD_NUKNUK_WEIGHTS_HASH` consistently in the backend and serving service.
+Keep the existing audience and Luna dialogue fallback. R10 and its previous
+service configuration remain the rollback target. Local inference uses the same
+resource guard, static prefix, quantized base and generation limits as testing.
+
+Feedback snapshots retain model/profile/weight identity. The existing reviewed
+feedback exporter produces R10-format examples; it is not an automatic R13
+training input. A future training batch must explicitly validate/conform examples
+to its selected profile. Never mix R10 calendar targets with R13 typed-time labels
+silently. Positive feedback alone does not authorize weight updates.
+
+Further Swiss German work continues from the exact R13 checkpoint, with
+contextual vocabulary and contrast examples, replay, and separated evaluation.
+The exposed 100 cases are now regression data, not a fresh acceptance set.
+Check current prepaid RunPod credit immediately before allocating compute and
+retain host/worker cost and cleanup guards. No automatic live candidate promotion.

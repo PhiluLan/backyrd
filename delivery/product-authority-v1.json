@@ -1057,6 +1057,6 @@
         }
       ]
     },
-    "source": "Founder authorized publishing PR820 on 2026-11-30. Code-only step-free access handoff fix, two authenticated Decision functions. Preserve R10 weights, prompt and audience; no SQL, Auth, function retirement or OTA publication."
+    "source": "Founder authorized R13 live activation on 2026-12-01 after the fresh 100-case comparison (R10 51, R13 69 reviewed). Deploy the R12 typed-visit-time profile used by R13, preserve existing audience and dialogue fallback, and bind exact R13 weights. No SQL, Auth, retirement or OTA changes. Prior DEV regression veto remains recorded; this is an explicit Founder release exception."
   }
 }
