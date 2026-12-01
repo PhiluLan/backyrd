@@ -50,7 +50,7 @@ export function EventCard({ event, style }: { event: EventDiscoveryDTO; style?: 
       style={({ pressed }) => [styles.card, { borderColor: color.borderStrong, backgroundColor: color.surface }, style, pressed && styles.pressed]}
     >
       <View style={styles.imageWrap}>
-        {image ? <Image resizeMode="cover" source={{ uri: image }} style={StyleSheet.absoluteFillObject} /> : null}
+        {image ? <Image resizeMode="cover" source={{ uri: image }} style={[StyleSheet.absoluteFillObject, { width: "100%", height: "100%" }]} /> : null}
         <LinearGradient colors={["transparent", "rgba(0,0,0,0.2)"]} style={StyleSheet.absoluteFillObject} />
         <View style={styles.categoryBadge}><Text style={styles.category}>{eventCategoryLabel(event.category)}</Text></View>
       </View>

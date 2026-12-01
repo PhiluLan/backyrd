@@ -314,7 +314,7 @@ try {
   page.once("dialog", dialog => dialog.accept());
   await page.getByRole("button",{name:"Moment schließen",exact:true}).click();
   await page.getByRole("textbox",{name:"Was willst du machen?",exact:true}).waitFor();
-  await page.getByText("Wohin", { exact: true }).last().click();
+  await page.getByRole("tab", { name: "Wohin", exact: true }).click();
   await page.getByRole("textbox", { name: "Dein Suchwunsch", exact: true }).waitFor({ timeout: 30000 });
   assert.equal(await page.getByRole("button", { name: "Datenschutz zur KI-Suche öffnen", exact: true }).count(), 0, "Wohin keeps its AI notice out of the discovery interface");
   assert.equal(await page.getByText(/Suchangaben an OpenAI/).count(), 0);
@@ -361,7 +361,7 @@ try {
     await page.emulateMedia({ reducedMotion: "no-preference", colorScheme: "dark" });
     await page.getByText("Ich schau mich für dich um.", { exact: true }).evaluate(async node => {
       for (let attempt = 0; attempt < 30; attempt++) {
-        if (getComputedStyle(node).color === "rgb(245, 246, 246)") return;
+        if (getComputedStyle(node).color === "rgb(245, 245, 247)") return;
         await new Promise(resolve => setTimeout(resolve, 30));
       }
       throw new Error("the loading heading must remain readable in dark appearance");
@@ -398,7 +398,7 @@ try {
   const appearanceSession = await context.newCDPSession(page);
   await appearanceSession.send("Emulation.setCPUThrottlingRate", { rate: 4 });
   try {
-    for (const [mode, expected] of [["light", "rgb(245, 247, 250)"], ["dark", "rgb(29, 34, 43)"]]) {
+    for (const [mode, expected] of [["light", "rgb(242, 242, 247)"], ["dark", "rgb(0, 0, 0)"]]) {
       await page.emulateMedia({ colorScheme: mode });
       await dock.evaluate(async (node, background) => {
         for (let tick = 0; tick < 30; tick++) {
@@ -615,7 +615,7 @@ try {
     await page.setViewportSize({width:390,height:844});
   }
   if (process.env.BACKYRD_PRODUCT_SCREENSHOT_DIR) await page.screenshot({path:`${process.env.BACKYRD_PRODUCT_SCREENSHOT_DIR}/connected-home-390.png`,fullPage:true});
-  await page.getByText("Momente",{exact:true}).last().click();
+  await page.getByRole("tab",{name:"Momente",exact:true}).click();
   await page.getByRole("button",{name:"Momentdetails anzeigen",exact:true}).first().click();
   await page.getByRole("button",{name:"Ähnliche Orte finden",exact:true}).first().click();
   await page.getByRole("heading",{name:"Wie wär’s hier?",exact:true}).waitFor();
@@ -780,7 +780,7 @@ try {
       await page.setViewportSize({width,height:844});
       for (const mode of ["light", "dark"]) {
         await page.emulateMedia({colorScheme:mode});
-        const expected = mode === "light" ? "rgb(245, 247, 250)" : "rgb(29, 34, 43)";
+        const expected = mode === "light" ? "rgb(242, 242, 247)" : "rgb(0, 0, 0)";
         await page.waitForFunction(background => {
           let node = document.elementFromPoint(2,400);
           while (node) {
@@ -790,7 +790,7 @@ try {
           }
           return false;
         }, expected);
-        const headingColor = mode === "light" ? "rgb(23, 27, 34)" : "rgb(245, 246, 246)";
+        const headingColor = mode === "light" ? "rgb(17, 17, 20)" : "rgb(245, 245, 247)";
         await page.waitForFunction(({title,color}) => [...document.querySelectorAll('[role="heading"]')].some(node => node.textContent === title && getComputedStyle(node).color === color), {title,color:headingColor});
         assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth),0,`${path}: no horizontal overflow`);
         const metrics = await heading.evaluate(node => {
@@ -801,7 +801,7 @@ try {
             longest:Math.max(...node.textContent.split(/\s+/).map(word=>measure.measureText(word).width))};
         });
         assert.ok(!metrics.font.includes("DMSerif"),`${path}: canonical sans-serif heading`);
-        assert.equal(metrics.color,mode === "light" ? "rgb(23, 27, 34)" : "rgb(245, 246, 246)");
+        assert.equal(metrics.color,mode === "light" ? "rgb(17, 17, 20)" : "rgb(245, 245, 247)");
         assert.ok(metrics.longest <= metrics.available+2,`${path}: words remain whole at ${width}px`);
       }
     }
@@ -949,7 +949,7 @@ try {
   await guestSearch.fill("Café");
   await guestSearch.press("Enter");
   await guestPage.getByRole("textbox", { name: "Orte suchen", exact: true }).waitFor();
-  assert.equal(await guestPage.getByText("Wohin", { exact: true }).count(), 0, "personalized Decision tab is unavailable to guests");
+  assert.equal(await guestPage.getByRole("tab", { name: "Wohin", exact: true }).count(), 0, "personalized Decision tab is unavailable to guests");
   await guestContext.close();
 
   // Aborting a slow search removes playback immediately; its late answer cannot return.

@@ -1,6 +1,6 @@
 # Mobile: Cupertino Refresh
 
-Delivery class: FAST_PR (presentation only). Reference: design chat `01a22d26-c1bb-7e40-bba8-912d9ad216d8`, latest “Cupertino Final / Liquid Glass Navigation”, Light and Dark, 2026-12-01. The frozen “Cupertino First” reference remains unchanged. The user's current instructions override prototype copy, font and navigation suggestions.
+Delivery class: PRODUCT_RELEASE (presentation changes on the installed Wohin route; no runtime contract change). Reference: design chat `01a22d26-c1bb-7e40-bba8-912d9ad216d8`, latest “Cupertino Final / Liquid Glass Navigation”, Light and Dark, 2026-12-01. The frozen “Cupertino First” reference remains unchanged. The user's current instructions override prototype copy, font and navigation suggestions.
 
 ## Preserved product behavior
 
