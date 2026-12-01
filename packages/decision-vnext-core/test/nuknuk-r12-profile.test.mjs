@@ -41,3 +41,92 @@ test('another appointment date in context does not override the desired visit',(
  const result=validateNuknukR12Search(value,{...input,query:'Heute in Zug Kaffee; am zweiten Januar habe ich einen anderen Termin.'});
  assert.equal(result.search.requestState,'EXECUTABLE');assert.equal(result.resolutions[0].result.date,'2026-12-31');
 });
+
+const simpleRequest = query => ({naturalLanguage:query,explicit:{targetCity:'Basel',targetCityRole:'SEARCH_CONTEXT',moods:[]},alternativeRequested:false,previouslyPresentedCandidateIds:[],rejectedCandidateIds:[]});
+async function simpleProvider(options={}) {
+ const {createDecisionProductNuknukProvider} = await import('../dist/product-nuknuk-provider.js');
+ return createDecisionProductNuknukProvider({endpoint:'https://example.test/v1/chat/completions',apiKey:'fixture',model:'fixture',searchProfile:'r12',fastSimpleSearch:true,
+  now:()=>new Date('2026-12-01T16:33:53.824Z'),fetchImpl:async()=>{throw Error('UNEXPECTED_MODEL_CALL');},...options});
+}
+
+test('R14 dinner regression: case/order variants preserve date, evening and place without invented drinks',async()=>{
+ const understand=await simpleProvider();
+ for(const query of ['Lecker essen gehen heute Abend in basel','Lecker essen gehen in basel heute abend',
+  'Lecker essen gehen in basel heute Abend','Lecker essen gehen heute abend in basel',
+  'Heute Abend lecker essen gehen in Basel', 'In Basel lecker essen gehen heute Abend',
+  'Heute Abend in Basel lecker essen gehen', 'In Basel heute Abend lecker essen gehen',
+  '  LECKER  ESSEN GEHEN HEUTE ABEND IN BASEL.  ']) {
+  const plan=await understand(simpleRequest(query),{},new AbortController().signal);
+  assert.equal(plan.facts.find(f=>f.key==='location.destination').value.text.toLowerCase(),'basel',query);
+  assert.equal(plan.facts.find(f=>f.key==='food.meal').value.text,'meal',query);
+  assert.equal(plan.facts.find(f=>f.key==='time.date').value.date,'2026-12-01',query);
+  assert.equal(plan.facts.find(f=>f.key==='time.day_phase').value.phase,'EVENING',query);
+  assert.ok(!plan.facts.some(f=>f.key==='food.drink'),query);
+  assert.equal(new Set([...plan.facts,...plan.entities].map(f=>f.id)).size,plan.facts.length+plan.entities.length);
+ }
+});
+
+test('simple meals use local calendar arithmetic at midnight, year boundaries and DST',async()=>{
+ for(const [now,day,date] of [
+  ['2026-12-01T23:30:00Z','heute','2026-12-02'],
+  ['2026-12-31T23:30:00Z','morgen','2027-01-02'],
+  ['2026-03-28T23:30:00Z','morgen','2026-03-30'],
+  ['2026-10-24T22:30:00Z','übermorgen','2026-10-27'],
+ ]) {
+  const understand=await simpleProvider({now:()=>new Date(now)});
+  const plan=await understand(simpleRequest(`Essen gehen in Riehen ${day} Abend`),{},new AbortController().signal);
+  assert.equal(plan.facts.find(f=>f.key==='time.date').value.date,date);
+  assert.equal(plan.facts.find(f=>f.key==='location.destination').value.text.toLowerCase(),'riehen');
+  assert.equal(plan.facts.find(f=>f.key==='time.day_phase').value.phase,'EVENING');
+ }
+ const understand=await simpleProvider();
+ for(const query of ['Essen gehen in Basel','Lecker essen']) {
+  const plan=await understand(simpleRequest(query),{},new AbortController().signal);
+  assert.ok(!plan.facts.some(f=>f.key.startsWith('time.')),query);
+ }
+ const plan=await understand(simpleRequest('Essen morgen in Basel'),{},new AbortController().signal);
+ assert.equal(plan.facts.find(f=>f.key==='time.date').value.date,'2026-12-02');
+ assert.ok(!plan.facts.some(f=>f.key==='time.day_phase'));
+});
+
+test('uncovered words, contexts and overrides never enter the deterministic meal grammar',async()=>{
+ const understand=await simpleProvider();
+ for(const query of [
+  'Lecker essen gehen heute Abend in Basel ohne Fleisch',
+  'Nicht essen gehen heute Abend in Basel',
+  'Lecker essen gehen heute Abend in Basel und Bier trinken',
+  'Essen gehen heute Abend in Basel mit zwei Kindern',
+  'Essen gehen in Basel heute Abend nur draussen',
+  'Gestern wollten wir essen gehen heute Abend in Basel',
+  'Essen gehen heute Abend in Basel oder Riehen',
+  'Essen gehen in Ruhe', 'Essen gehen heute Abend in New York',
+  'Essen gehen heute Abend in Basel, falls es nicht regnet',
+  'Essen gehen morgen Abend in Basel um 19 Uhr',
+  'Essen gehen heute Abend in Basel maximal 20 CHF',
+ ]) await assert.rejects(understand(simpleRequest(query),{},new AbortController().signal),/UNEXPECTED_MODEL_CALL/,query);
+ const query='Lecker essen gehen heute Abend in Basel';
+ for(const change of [
+  {explicit:{targetCity:'Basel',targetCityRole:'SEARCH_CONTEXT',moods:[],budget:{amount:20}}},
+  {explicit:{targetCity:'Basel',targetCityRole:'SEARCH_CONTEXT',moods:['cozy']}},
+  {explicit:{targetCity:'Riehen',targetCityRole:'EXPLICIT',moods:[]}},
+  {alternativeRequested:true}, {previouslyPresentedCandidateIds:['prior']}, {rejectedCandidateIds:['prior']},
+ ]) await assert.rejects(understand({...simpleRequest(query),...change},{},new AbortController().signal),/UNEXPECTED_MODEL_CALL/);
+ const disabled=await simpleProvider({fastSimpleSearch:false});
+ await assert.rejects(disabled(simpleRequest(query),{},new AbortController().signal),/UNEXPECTED_MODEL_CALL/);
+});
+
+test('simple dinner HTTP chain retrieves a real evening meal, excluding lunch-only and drinks-only fixtures',async()=>{
+ const {exercise}=await import('./librarian-active-route-fixtures.mjs');
+ const {profile,offer,binding,reference}=await import('./librarian-matching-fixtures.mjs');
+ const dinner=binding(401,profile());
+ const lunch=binding(402,profile([{...offer('lunch','LUNCH'),schedule:[{weekday:3,start:'11:00',end:'14:00'}]}]));
+ const bar=binding(403,profile([offer('drinks','DRINKS')],undefined,'BAR'));
+ const understand=await simpleProvider({now:()=>new Date(reference.now)});
+ for(const text of ['Lecker essen gehen heute Abend in basel','Lecker essen gehen in basel heute abend']) {
+  const result=await exercise({text,catalog:[dinner,lunch,bar],understandOverride:understand});
+  assert.equal(result.status,200,JSON.stringify(result.diagnostics));
+  assert.equal(result.reads,1);
+  assert.equal(result.body.primaryCandidateId,dinner.decisionProjection.spotId,JSON.stringify(result.body));
+  assert.ok(result.body.candidates.filter(c=>c.rank!==null).every(c=>c.spotId===dinner.decisionProjection.spotId));
+ }
+});

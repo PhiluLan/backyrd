@@ -194,7 +194,7 @@ Deno.serve(async (request: Request) => {
       includePurposeInstructions: personalCandidate,
       onModelCall: mode => calls.push(mode),
       onDialogue: () => { dialogue = true; },
-      fastSimpleSearch: personalCandidate && Deno.env.get("BACKYRD_NUKNUK_FAST_SIMPLE_SEARCH") !== "false",
+      fastSimpleSearch: (personalCandidate || provider === "nuknuk-personal" && searchProfile === "r12") && Deno.env.get("BACKYRD_NUKNUK_FAST_SIMPLE_SEARCH") !== "false",
     });
     const traceRequested = request.headers.get("x-backyrd-personal-trace") === "1";
     let mayReturnTrace = false;

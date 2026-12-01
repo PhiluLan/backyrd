@@ -6,6 +6,9 @@ import { assertExplicitContext } from './product-luna-provider.js';
 import { LibrarianContractError, type LibrarianRequest } from './product-luna-librarian.js';
 import { buildNuknukDialogueUpdate, mergeNuknukDialogueUpdate, splitNuknukDialogue } from './nuknuk-dialogue.js';
 import { librarianConcept } from '@backyrd/world-knowledge-core';
+import { BASEL_DISCOVERY_LOCALITIES } from './product-librarian-geography.js';
+import { calculateNuknukTime } from './nuknuk-temporal.js';
+import type { LibrarianReference } from './product-luna-librarian.js';
 
 const MAX_RESPONSE_BYTES = 65_536;
 /** Select by the existing audience first, then by evaluated model capability.
@@ -25,9 +28,33 @@ const SIMPLE_SEARCH_TIMEOUT_MS = 6_000;
 type SimpleCriterion = readonly [key: string, modality: 'REQUIRED' | 'PREFERRED', value: string];
 
 /** Match the entire wish. An extra word may carry a constraint the short prompt does not cover. */
-function simpleSearchCriteria(query: string): SimpleCriterion[] | null {
+function simpleSearchCriteria(query: string, reference: LibrarianReference): SimpleCriterion[] | null {
   const text = query.normalize('NFC').trim().toLocaleLowerCase('de-CH').replace(/\s+/gu, ' ').replace(/[.?]$/u, '');
   const criteria: SimpleCriterion[] = [];
+  // Closed whole-sentence grammar: never consume an unknown suffix as a city
+  // or silently discard diet, negation, company, weather or another activity.
+  const cities = BASEL_DISCOVERY_LOCALITIES.join('|').toLocaleLowerCase('de-CH');
+  const meal = '(?<quality>lecker )?essen(?: gehen)?';
+  const when = '(?<day>heute|morgen|übermorgen)(?: (?<phase>abend))?';
+  const where = `in (?<city>${cities})`;
+  const patterns = [
+    `${meal}(?: ${when})?(?: ${where})?`, `${meal} ${where} ${when}`,
+    `${when} ${meal}(?: ${where})?`, `${where} ${meal}(?: ${when})?`,
+    `${when} ${where} ${meal}`, `${where} ${when} ${meal}`,
+  ];
+  const mealMatch = patterns.map(pattern => new RegExp(`^${pattern}$`, 'u').exec(text)).find(Boolean);
+  if (mealMatch?.groups) {
+    const {quality, day, phase, city} = mealMatch.groups;
+    criteria.push(['food.meal', 'REQUIRED', 'meal']);
+    if (quality) criteria.push(['food.quality', 'PREFERRED', 'lecker']);
+    if (city) criteria.push(['location.destination', 'REQUIRED', city]);
+    if (day) {
+      const days = day === 'heute' ? 0 : day === 'morgen' ? 1 : 2;
+      criteria.push(['time.date', 'REQUIRED', calculateNuknukTime({kind:'DAYS_FROM_TODAY', days}, reference).date]);
+    }
+    if (phase) criteria.push(['time.day_phase', 'REQUIRED', 'EVENING']);
+    return criteria;
+  }
   const drinks = /^(?:(gemütlich) )?(?:(?:et)?was )?trinken(?: gehen)?( in basel)?$/u.exec(text);
   const coffee = /^(?:ein )?(?:(gemütliches) )?caf[eé]( in basel)?( für einen kaffee)?$/u.exec(text);
   const restaurant = /^(?:ein )?(?:(gemütliches) )?restaurant( in basel)?$/u.exec(text);
@@ -51,7 +78,10 @@ function deterministicSimpleMeaning(criteria: readonly SimpleCriterion[]): unkno
     singleActivity: true,
     meaning: {
       facts: criteria.map(([key, modality, value]) => ({
-        key, modality, basis: 'EXPLICIT', value: { text: textValue(key, value) },
+        key, modality, basis: 'EXPLICIT', value: key === 'time.date'
+          ? {date:value, operator:'EQ', timezone:'Europe/Zurich'}
+          : key === 'time.day_phase' ? {phase:value, timezone:'Europe/Zurich'}
+            : { text: textValue(key, value) },
       })),
     },
   };
@@ -63,7 +93,12 @@ function matchesSimpleCriteria(plan: LibrarianRequest, expected: readonly Simple
   const clauses = plan.logic.kind === 'ALL' ? plan.logic.children : [plan.logic];
   if (clauses.length !== plan.facts.length || !plan.facts.every(fact => clauses.some(c => c.kind === 'FACT' && c.factId === fact.id))) return false;
   return expected.every(([key, modality, value]) => plan.facts.some(fact => {
-    if (fact.key !== key || fact.modality !== modality || fact.basis !== 'EXPLICIT' || fact.value.kind !== 'TEXT') return false;
+    if (fact.key !== key || fact.modality !== modality || fact.basis !== 'EXPLICIT') return false;
+    if (key === 'time.date') return fact.value.kind === 'DATE' && fact.value.date === value
+      && fact.value.operator === 'EQ' && fact.value.timezone === 'Europe/Zurich';
+    if (key === 'time.day_phase') return fact.value.kind === 'DAY_PHASE' && fact.value.phase === value
+      && fact.value.timezone === 'Europe/Zurich';
+    if (fact.value.kind !== 'TEXT') return false;
     const text = fact.value.text.trim().toLocaleLowerCase('de-CH');
     return (key === 'atmosphere.character' || key === 'food.drink' ? librarianConcept(text) : text) === value;
   }));
@@ -210,9 +245,9 @@ export function createDecisionProductNuknukProvider(input: {
       input.searchProfile === 'r12'
         ? validateNuknukR12Search(JSON.parse(content) as unknown, { query:original, reference }).search
         : validateNuknukCompactSearch(JSON.parse(content) as unknown, { query:original, reference });
-    const simpleCriteria = input.fastSimpleSearch && !dialogue && !Object.values(explicit).some(v => v != null)
+    const simpleCriteria = input.fastSimpleSearch && !dialogue && !Object.values(explicit).some(v => v != null && (!Array.isArray(v) || v.length > 0))
       && !request.alternativeRequested && !request.previouslyPresentedCandidateIds.length && !request.rejectedCandidateIds.length
-      ? simpleSearchCriteria(original) : null;
+      ? simpleSearchCriteria(original, reference) : null;
     if (simpleCriteria) {
       try {
         // The entire accepted grammar is anchored above. Building this tiny,
