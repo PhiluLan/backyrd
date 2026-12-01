@@ -46,7 +46,7 @@ const encode = (value) => Buffer.from(JSON.stringify(value)).toString("base64url
 const token = `${encode({ alg: "none", typ: "JWT" })}.${encode({ sub: subject, exp: now + 3600, role: "authenticated", aud: "authenticated" })}.synthetic-only`;
 const user = { id: subject, aud: "authenticated", role: "authenticated", is_anonymous: false, user_metadata: {}, app_metadata: {}, created_at: new Date(now * 1000).toISOString() };
 const session = { access_token: token, refresh_token: "synthetic-refresh", expires_in: 3600, expires_at: now + 3600, token_type: "bearer", user };
-const state = { legalUnavailable: false, locked: false, favoriteFail: false, visibilityFail: false, placeUnavailable: false, favoriteWrites: 0, consent: false, unavailable: false, allowSyntheticMoment: false, worldName: "Café Vorher", worldVersion: 1, decisions: [], interactions: [], unexpectedRemote: [] };
+const state = { legalUnavailable: false, locked: false, favoriteFail: false, visibilityFail: false, placeUnavailable: false, favoriteWrites: 0, reviewCountsFail: false, visitTimeUnknown: false, consent: false, unavailable: false, allowSyntheticMoment: false, worldName: "Café Vorher", worldVersion: 1, decisions: [], interactions: [], unexpectedRemote: [] };
 const spots = [
   { spotId: "22222222-2222-4222-a222-000000000001", name: () => state.worldName, rank: 1 },
   { spotId: "22222222-2222-4222-a222-000000000002", name: () => "Café Alternative", rank: 2 },
@@ -59,7 +59,7 @@ const candidate = (spot) => {
   return {
     spotId: spot.spotId,
     presentation: { contractVersion: "backyrd.decision-vnext.product-presentation@1.0", spotId: spot.spotId, name: spot.name(), locality: "Bern", categoryLabel: "Café", imageUrl: null, sourceHash, presentationHash: hash({ spotId: spot.spotId, sourceHash }) },
-    tier: "ELIGIBLE_CONFIRMED", rank: spot.rank, coreIntentCoverage: "CONFIRMED", actualAvailability: "open",
+    tier: "ELIGIBLE_CONFIRMED", rank: spot.rank, coreIntentCoverage: "CONFIRMED", actualAvailability: state.visitTimeUnknown && spot.rank === 1 ? "unknown" : "open",
     confirmedHardConstraints: [], unknownHardConstraints: [], failedHardConstraints: [], rankVector: { hardConstraintState: "PASS", userRelevance: { state: "NEUTRAL" }, contextFit: { secondaryIntentConfirmed: false, visitSituationConfirmed: false, atmosphereConfirmed: false, typicalDaypartConfirmed: false, matchedSoftPreferenceCount: 0 }, worldEvidence: { confirmedReasonCount: 1 }, vectorHash: hash({ rank: spot.rank }) },
     reasons: [{ code: "core-intent-confirmed", domain: "WORLD", sourceHash, statement: `Bestätigter Café-Fit aus World-Version ${state.worldVersion}.`, confirmed: true }],
     limitations: [], contextualReject: false, candidateHash: hash({ spotId: spot.spotId, sourceHash }),
@@ -187,9 +187,15 @@ try {
       return route.fulfill({status:200,contentType:"application/json",body:JSON.stringify(body.p_entity_type === "profile" ? [subject] : [])});
     }
     if (path === "/rest/v1/reviews" && state.visibilityFail) return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify([{ id: "unsafe-moment", text: "MUST NEVER BE DISPLAYED", created_at: new Date().toISOString(), profiles: { id: subject, first_name: "Fixture" }, review_photos: [] }]) });
+    if (path === "/rest/v1/rpc/backyrd_public_spot_review_counts_v1") {
+      if(state.reviewCountsFail)return route.fulfill({status:503,contentType:"application/json",body:JSON.stringify({message:"synthetic count outage"})});
+      const { p_spot_ids: ids } = JSON.parse(request.postData() ?? "{}");
+      return route.fulfill({status:200,contentType:"application/json",body:JSON.stringify(ids.map(spot_id=>({spot_id,review_count:12})))});
+    }
+    if (path === "/rest/v1/backyrd_spot_mood_profile_public_v1") return route.fulfill({status:200,contentType:"application/json",body:JSON.stringify(spots.map(spot=>({spot_id:spot.spotId,concept_key:"cozy",label:"Gemütlich",rank:1,concept_contributors:4,evidence_state:"ESTABLISHED"})))});
     if (path === "/rest/v1/favorites") {
       if (["POST", "DELETE"].includes(request.method())) { state.favoriteWrites++; return route.fulfill({ status: state.favoriteFail ? 403 : 201, contentType: "application/json", body: state.favoriteFail ? JSON.stringify({ message: "synthetic denied write" }) : "[]" }); }
-      return route.fulfill({ status: 200, contentType: "application/json", body: "null" });
+      return route.fulfill({ status: 200, contentType: "application/json", body: url.searchParams.get("select") === "spot_id" ? "[]" : "null" });
     }
     if (path === "/rest/v1/spots" && (url.searchParams.get("select")?.includes("categories(name)") || url.searchParams.get("select")?.includes("spot_hours"))) {
       const ids = url.searchParams.get("id");
@@ -400,7 +406,7 @@ try {
   try {
     for (const [mode, expected] of [["light", "rgb(242, 242, 247)"], ["dark", "rgb(0, 0, 0)"]]) {
       await page.emulateMedia({ colorScheme: mode });
-      await dock.evaluate(async (node, background) => {
+      await page.getByTestId("wohin-results").evaluate(async (node, background) => {
         for (let tick = 0; tick < 30; tick++) {
           if (getComputedStyle(node).backgroundColor === background) return;
           await new Promise(resolve => setTimeout(resolve, 30));
@@ -412,64 +418,117 @@ try {
     await appearanceSession.send("Emulation.setCPUThrottlingRate", { rate: 1 });
     await appearanceSession.detach();
   }
-  assert.deepEqual(await cards.getByRole("heading").allTextContents(), spots.map(spot => spot.name()), "the list keeps the server order");
-  for (let attempt=0; attempt<40 && !state.interactions.some(row=>row.eventType === "candidate_impression"); attempt++) await page.waitForTimeout(100);
-  assert.ok(state.interactions.some(row => row.eventType === "candidate_impression" && row.candidateId === spots[0].spotId));
-  assert.equal(state.interactions.some(row => row.eventType === "candidate_impression" && row.candidateId === spots.at(-1).spotId), false, "offscreen cards must not record impressions");
-  const photo = await cards.first().getByRole("button", {name:"Café Vorher entdecken",exact:true}).boundingBox();
-  const dockAtTop = await dock.boundingBox();
-  assert.ok(photo && dockAtTop && photo.width >= 330 && photo.height > 270, "results give the place a large photo");
-  for (let attempt=0; attempt<40 && !fixturePhotoRequests; attempt++) await page.waitForTimeout(100);
-  assert.ok(fixturePhotoRequests>0,"the supplied cover image is requested through the canonical artwork component");
-  if (process.env.BACKYRD_PRODUCT_SCREENSHOT_DIR) await page.screenshot({path:`${process.env.BACKYRD_PRODUCT_SCREENSHOT_DIR}/wohin-390.png`});
+  await cards.first().getByText("12 Bewertungen",{exact:true}).waitFor();
+  await cards.first().getByText("Gemütlich",{exact:true}).waitFor();
+  await cards.first().getByText("Geschlossen",{exact:true}).waitFor();
+  for(let attempt=0;attempt<40&&!state.interactions.some(row=>row.eventType==="candidate_impression");attempt++)await page.waitForTimeout(100);
+  assert.ok(state.interactions.some(row=>row.eventType==="candidate_impression"&&row.candidateId===spots[0].spotId));
+  assert.equal(state.interactions.some(row=>row.eventType==="candidate_impression"&&row.candidateId===spots.at(-1).spotId),false,"offscreen pages must not record impressions");
+  const hero=await cards.first().boundingBox();
+  assert.ok(hero&&hero.height>650,"the swipe presentation fills the available screen");
+  for(let attempt=0;attempt<40&&!fixturePhotoRequests;attempt++)await page.waitForTimeout(100);
+  assert.ok(fixturePhotoRequests>0,"the cover uses canonical artwork");
+  if(process.env.BACKYRD_PRODUCT_SCREENSHOT_DIR)await page.screenshot({path:`${process.env.BACKYRD_PRODUCT_SCREENSHOT_DIR}/wohin-swipe-390.png`});
+  const initialFavoriteWrites=state.favoriteWrites;
+  state.favoriteFail=true;
+  const [failedResultFavorite]=await Promise.all([
+    page.waitForResponse(r=>r.url().includes("/rest/v1/favorites")&&r.request().method()==="POST"),
+    cards.first().getByRole("button",{name:"Café Vorher zu Favoriten hinzufügen",exact:true}).click(),
+  ]);
+  assert.equal(failedResultFavorite.status(),403);
+  await cards.first().getByRole("button",{name:"Café Vorher zu Favoriten hinzufügen",exact:true}).waitFor();
+  state.favoriteFail=false;
+  await cards.first().getByRole("button",{name:"Café Vorher zu Favoriten hinzufügen",exact:true}).click();
+  await cards.first().getByRole("button",{name:"Café Vorher aus Favoriten entfernen",exact:true}).waitFor();
+  assert.equal(state.favoriteWrites,initialFavoriteWrites+2);
+  await cards.first().getByRole("button",{name:"Café Vorher aus Favoriten entfernen",exact:true}).click();
+  await cards.first().getByRole("button",{name:"Café Vorher zu Favoriten hinzufügen",exact:true}).waitFor();
+  assert.equal(state.favoriteWrites,initialFavoriteWrites+3);
+  await page.getByRole("button",{name:"Nächster Vorschlag",exact:true}).click();
+  await page.getByText("2 von 5 Ideen",{exact:true}).waitFor();
+  await page.getByRole("button",{name:"Vorheriger Vorschlag",exact:true}).click();
+  await page.getByText("1 von 5 Ideen",{exact:true}).waitFor();
+  const swipeSession=await context.newCDPSession(page);
+  try {
+    await swipeSession.send("Input.dispatchTouchEvent",{type:"touchStart",touchPoints:[{x:310,y:320}]});
+    for(const x of [270,220,170,120,65]){await swipeSession.send("Input.dispatchTouchEvent",{type:"touchMove",touchPoints:[{x,y:320}]});await page.waitForTimeout(20);}
+    await swipeSession.send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
+    await page.getByText("2 von 5 Ideen",{exact:true}).waitFor();
+  } finally {await swipeSession.detach();}
+  await page.getByRole("button",{name:"Vorheriger Vorschlag",exact:true}).click();
+  await page.getByText("1 von 5 Ideen",{exact:true}).waitFor();
+  await page.getByRole("button",{name:"Feedback zu den Vorschlägen",exact:true}).click();
+  await page.getByText("Haben dir diese Vorschläge geholfen?",{exact:true}).waitFor();
+  await page.getByRole("button",{name:"Feedback schliessen",exact:true}).click();
+  await page.getByRole("button",{name:"Kartenansicht",exact:true}).click();
+  assert.deepEqual(await cards.getByRole("heading").allTextContents(),spots.map(spot=>spot.name()),"both views retain the server order");
+  if(process.env.BACKYRD_PRODUCT_SCREENSHOT_DIR)await page.screenshot({path:`${process.env.BACKYRD_PRODUCT_SCREENSHOT_DIR}/wohin-cards-390.png`});
+  const dockAtTop=await dock.boundingBox();
   await cards.last().scrollIntoViewIfNeeded();
-  assert.equal((await dock.boundingBox()).y,dockAtTop.y,"the conversation stays reachable while browsing");
+  assert.equal((await dock.boundingBox()).y,dockAtTop.y);
   await cards.last().getByRole("button",{name:/Vor deinem Besuch/}).click();
   await page.getByRole("dialog").getByText(spots.at(-1).name(),{exact:true}).waitFor();
   await page.getByRole("button",{name:"Hinweise schliessen",exact:true}).click();
-  await page.getByRole("button",{name:"Hinweise schliessen",exact:true}).waitFor({state:"hidden"});
-  assert.equal(state.decisions.length,1,"browsing never invokes the model again");
-  assert.equal(state.interactions.some(row=>row.eventType==="candidate_rejected"),false,"browsing does not reject a candidate");
+  assert.equal(state.decisions.length,1,"view switches do not invoke the model");
+  assert.equal(state.interactions.some(row=>row.eventType==="candidate_rejected"),false);
   await page.setViewportSize({width:320,height:568});
-  await cards.first().scrollIntoViewIfNeeded();
-  const compactAction=page.getByRole("button",{name:"Café Vorher entdecken",exact:true});
+  await page.getByRole("button",{name:"Kartenansicht",exact:true}).getByText("Karten",{exact:true}).waitFor({state:"hidden"});
+  await page.getByTestId("wohin-result-list").evaluate(node=>node.scrollTo({top:0,behavior:"instant"}));
+  await cards.filter({hasText:"Café Vorher"}).first().waitFor();
+  const compactAction=cards.filter({hasText:"Café Vorher"}).first().getByRole("button",{name:"Café Vorher: Ort ansehen",exact:true});
+  await compactAction.scrollIntoViewIfNeeded();
   const compactBounds=await compactAction.boundingBox();
-  const compactDock=await dock.boundingBox();
-  assert.ok(compactBounds && compactDock && compactBounds.x>=0 && compactBounds.x+compactBounds.width<=320 && compactBounds.y+compactBounds.height<compactDock.y,"the first Spot and conversation actions fit on small screens");
-  if (process.env.BACKYRD_PRODUCT_SCREENSHOT_DIR) await page.screenshot({path:`${process.env.BACKYRD_PRODUCT_SCREENSHOT_DIR}/wohin-320.png`});
+  assert.ok(compactBounds&&compactBounds.x>=0&&compactBounds.x+compactBounds.width<=320);
+  if(process.env.BACKYRD_PRODUCT_SCREENSHOT_DIR)await page.screenshot({path:`${process.env.BACKYRD_PRODUCT_SCREENSHOT_DIR}/wohin-cards-320.png`});
   await page.setViewportSize({width:390,height:844});
+  await page.getByRole("button",{name:"Kartenansicht",exact:true}).getByText("Karten",{exact:true}).waitFor();
+  await page.getByTestId("wohin-result-list").evaluate(node=>node.scrollTo({top:0,behavior:"instant"}));
+  await cards.filter({hasText:"Café Vorher"}).first().waitFor();
   await cards.first().getByRole("button",{name:/Vor deinem Besuch/}).click();
   await page.getByText("Zur gewünschten Besuchszeit laut Angaben geöffnet",{exact:true}).waitFor();
-  assert.equal(await page.getByText("Auswahl ohne persönliche Vorlieben",{exact:true}).count(),0,"visit details avoid generic personal-fit claims");
+  assert.equal(await page.getByText("Auswahl ohne persönliche Vorlieben",{exact:true}).count(),0);
   await page.getByRole("button",{name:"Hinweise schliessen",exact:true}).click();
-  assert.equal(state.decisions[0].explicit.targetCity, "Bern");
-  assert.equal(state.decisions[0].explicit.primaryIntent, undefined, "old guided intent must not leak into Wohin");
-  assert.equal(state.decisions[0].alternativeRequested, false);
-  await page.getByTestId("wohin-result-card").filter({hasText:"Café Vorher"}).getByText("Das Angebot hier passt zu deinem Plan.",{exact:true}).waitFor();
-  assert.equal(await page.getByText(/World-Version 1/).count(), 0, "internal evidence stays out of the consumer UI");
-
-  assert.equal(state.decisions.every((item) => item.contractVersion === DECISION_PRODUCT_CONTRACT.request), true);
-  assert.equal(state.decisions.length, 1);
+  assert.equal(state.decisions[0].explicit.targetCity,"Bern");
+  assert.equal(state.decisions[0].explicit.primaryIntent,undefined);
+  assert.equal(state.decisions[0].alternativeRequested,false);
+  await cards.first().getByText("Das Angebot hier passt zu deinem Plan.",{exact:true}).waitFor();
+  assert.equal(await page.getByText(/World-Version 1/).count(),0);
+  assert.equal(state.decisions.every(item=>item.contractVersion===DECISION_PRODUCT_CONTRACT.request),true);
+  assert.equal(state.decisions.length,1);
 
   // A recommendation keeps its grounded context only when opened from this search.
-  await page.getByRole("button", {name:"Café Vorher entdecken",exact:true}).click();
+  await page.getByRole("button", {name:"Café Vorher: Ort ansehen",exact:true}).click();
   await page.getByText("DEIN PLAN MIT NUKNUK",{exact:true}).waitFor();
   await page.getByRole("button",{name:"Dein Plan & Hinweise",exact:true}).click();
   await page.getByText("Das Angebot hier passt zu deinem Plan.",{exact:true}).filter({visible:true}).last().waitFor();
+  state.reviewCountsFail=true;
   await page.getByRole("button",{name:"Zurück zu deinen Vorschlägen",exact:true}).click();
   await page.getByRole("heading",{name:"Wie wär’s hier?",exact:true}).waitFor();
+  await cards.first().getByText("Bewertungen nicht verfügbar",{exact:true}).waitFor();
+  state.reviewCountsFail=false;
+  await page.getByRole("button",{name:"Zusatzinfos fehlen, erneut laden",exact:true}).click();
+  await cards.first().getByText("12 Bewertungen",{exact:true}).waitFor();
+  assert.equal(state.decisions.length,1,"metadata retry does not invoke NukNuk");
 
+  const openWishEditor=async()=>{
+    const refine=page.getByRole("button",{name:"Wunsch verfeinern",exact:true});
+    if(await refine.isVisible())await refine.click();
+    await page.getByRole("button",{name:"Suche ändern",exact:true}).click();
+  };
   state.consent = true;
   state.worldName = "Café Aktualisiert";
   state.worldVersion = 2;
-  await page.getByRole("button",{name:"Suche ändern",exact:true}).click();
+  state.visitTimeUnknown=true;
+  await openWishEditor();
   await page.getByRole("button", { name:"Orte finden", exact: true }).click();
   await page.getByTestId("wohin-result-card").filter({hasText:"Café Aktualisiert"}).first().waitFor();
   assert.equal(await page.getByText(/World-Version 2/).count(), 0);
+  await cards.first().getByText("Zeiten für deinen Besuch noch offen",{exact:true}).waitFor();
   await cards.first().getByRole("button",{name:/Vor deinem Besuch/}).click();
-  await page.getByText("Zur gewünschten Besuchszeit laut Angaben geöffnet",{exact:true}).waitFor();
+  await page.getByText("Die Öffnungszeiten kennen wir noch nicht",{exact:true}).waitFor();
   assert.equal(await page.getByText("Nach deinen Vorlieben ausgewählt",{exact:true}).count(),0);
   await page.getByRole("button",{name:"Hinweise schliessen",exact:true}).click();
+  state.visitTimeUnknown=false;
   await page.reload({ waitUntil: "domcontentloaded" });
   // A refresh now preserves the current route instead of remounting Home.
   await page.getByRole("button",{name:`Anfrage übernehmen: ${firstWish}`,exact:true}).waitFor();
@@ -478,6 +537,8 @@ try {
   await page.getByText("Mit NukNuk · Bern", { exact: true }).waitFor();
   await page.getByRole("button", { name:"Orte finden", exact: true }).click();
   await page.getByTestId("wohin-result-card").filter({hasText:"Café Aktualisiert"}).first().waitFor();
+  await page.getByLabel("Vorschläge als Karten",{exact:true}).waitFor();
+  await page.getByRole("button",{name:"Wunsch verfeinern",exact:true}).click();
   const persistentComposer = await page.getByRole("textbox", {name:"Nachricht an NukNuk",exact:true}).elementHandle();
   await page.getByRole("textbox", {name:"Nachricht an NukNuk",exact:true}).fill("Lieber mit Terrasse");
   if (process.env.BACKYRD_PRODUCT_SCREENSHOT_DIR) await page.screenshot({path:`${process.env.BACKYRD_PRODUCT_SCREENSHOT_DIR}/wohin-conversation-390.png`});
@@ -492,9 +553,10 @@ try {
   } finally {
     releaseRefinedDecision();
   }
-  assert.equal((await refinedResponse).status(), 200);
-  assert.equal(await page.getByRole("textbox").evaluate((node, original) => node === original, persistentComposer), true, "one composer persists across the search and follow-up");
+  assert.equal((await refinedResponse).status(),200);
   await page.getByTestId("wohin-result-card").filter({hasText:"Café Aktualisiert"}).first().waitFor();
+  await page.getByRole("button",{name:"Wunsch verfeinern",exact:true}).click();
+  assert.equal(await page.getByRole("textbox").evaluate((node,original)=>node===original,persistentComposer),true,"the same composer survives full-screen results, loading and refinements");
   assert.equal(state.decisions.at(-1).naturalLanguage, refinedWish);
   await page.getByText("Lieber mit Terrasse", {exact:true}).waitFor();
   const countBeforeChatChoices = state.decisions.length;
@@ -514,13 +576,13 @@ try {
   await page.getByRole("button", {name:"Für den neuen Plan suchen",exact:true}).click();
   await page.getByTestId("wohin-result-card").filter({hasText:"Café Aktualisiert"}).first().waitFor();
   assert.equal(state.decisions.at(-1).naturalLanguage, tomorrow);
-  await page.getByRole("button", {name:"Suche ändern",exact:true}).click();
+  await openWishEditor();
   await page.getByRole("textbox", {name:"Dein Suchwunsch",exact:true}).fill("ruhiges Café nach Reload");
   await page.getByRole("button", {name:"Orte finden",exact:true}).click();
   await page.getByTestId("wohin-result-card").filter({hasText:"Café Aktualisiert"}).first().waitFor();
   state.unavailable = true;
   const failureReport = page.waitForRequest(request => request.url().includes("/rpc/analytics_report_error_v1") && JSON.parse(request.postData() ?? "{}").p_error_type === "wohin_request_failed", {timeout:15000});
-  await page.getByRole("button",{name:"Suche ändern",exact:true}).click();
+  await openWishEditor();
   await page.getByRole("button", { name:"Orte finden", exact: true }).click();
   await page.getByText(/Wohin kann gerade keine verlässlichen Vorschläge zeigen|Vorschläge nicht verfügbar/).waitFor();
   await page.getByText("Orte zum Entdecken", {exact:true}).waitFor();
@@ -535,13 +597,13 @@ try {
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   assert.equal(overflow, 0);
 
-  await page.getByRole("button", {name:"Suche ändern",exact:true}).click();
+  await openWishEditor();
   await page.getByRole("textbox", {name:"Dein Suchwunsch",exact:true}).fill("Teriyaki essen in Bern, es muss aber ein Club in der Nacht sein");
   await page.getByRole("button", {name:"Orte finden",exact:true}).click();
   await page.getByRole("button", {name:/Testclub/}).waitFor();
   await page.getByRole("button", {name:"Asiatisch essen",exact:true}).waitFor();
   assert.equal(await page.getByText("Zoo mit Club im Namen",{exact:true}).count(), 0);
-  await page.getByRole("button", {name:"Suche ändern",exact:true}).click();
+  await openWishEditor();
   state.unavailable = false;
   await page.getByRole("textbox", {name:"Dein Suchwunsch",exact:true}).fill("XYZ");
   const placeholderRequests = [];
@@ -620,7 +682,7 @@ try {
   await page.getByRole("button",{name:"Ähnliche Orte finden",exact:true}).first().click();
   await page.getByRole("heading",{name:"Wie wär’s hier?",exact:true}).waitFor();
   assert.equal(state.decisions.at(-1).naturalLanguage,"Ich suche einen Ort (Café) mit dieser Atmosphäre: Gemütlich, Ruhig in Bern.");
-  await page.getByRole("button",{name:"Café Aktualisiert entdecken",exact:true}).click();
+  await page.getByRole("button",{name:"Café Aktualisiert: Ort ansehen",exact:true}).click();
   await page.getByText("DEIN PLAN MIT NUKNUK",{exact:true}).waitFor();
   if (process.env.BACKYRD_PRODUCT_SCREENSHOT_DIR) await page.screenshot({path:`${process.env.BACKYRD_PRODUCT_SCREENSHOT_DIR}/connected-place-390.png`});
   // A direct visit has no personalized rationale, even for the same place.
@@ -632,6 +694,7 @@ try {
   assert.match(page.url(), /\/spot\/22222222/);
   if (process.env.BACKYRD_PRODUCT_SCREENSHOT_DIR) await page.screenshot({path:`${process.env.BACKYRD_PRODUCT_SCREENSHOT_DIR}/direct-place-390.png`});
   // A failed write never turns the save heart into a successful state.
+  const detailFavoriteWrites=state.favoriteWrites;
   state.favoriteFail = true;
   const [deniedFavorite] = await Promise.all([
     page.waitForResponse(response => response.url().includes("/rest/v1/favorites") && response.request().method() === "POST"),
@@ -642,7 +705,7 @@ try {
   state.favoriteFail = false;
   await page.getByRole("button",{name:"Ort speichern",exact:true}).click();
   await page.getByRole("button",{name:"Ort nicht mehr speichern",exact:true}).waitFor();
-  assert.equal(state.favoriteWrites,2);
+  assert.equal(state.favoriteWrites,detailFavoriteWrites+2);
   state.visibilityFail = true;
   await page.reload({waitUntil:"domcontentloaded"});
   await page.getByText("Momente konnten nicht geladen werden",{exact:true}).waitFor();
@@ -967,10 +1030,11 @@ try {
   assert.equal(await page.getByRole("textbox", { name: "Dein Suchwunsch", exact: true }).inputValue(), cancelledWish);
   assert.equal(await page.getByTestId("wohin-result-card").count(), 0, "a cancelled response never replaces the edited wish");
 
-  process.stdout.write(`${JSON.stringify({ suite: "product-wohin-web-bundle", canonicalRiveLoading: true, staticReduceMotion: true, animationAbortCleanup: true, status: "PASS", realExistingApp: true, localSyntheticTransport: true, passwordLogin: true, authenticatedSession: true, guestDiscovery: true, cameraFirstDraft: true, manualPlaceWithoutLocation: true, moodsPreservedOnPlaceChoice: true, noAutomaticMomentPublishing: true, explicitMomentConfirmation: true, connectedMomentDiscovery: true, groundedPlaceContext: true, directPlaceHasNoPersonalClaim: true, homeSafetyVisibility: true, protectedDraftDiscard: true, favoriteWriteRecovery: true, placeSafetyFailClosed: true, unavailablePlaceRetry: true, forwardedPlaceSearch: true, passwordVisibility: true, safetyLockPreserved: true, passwordRecoverySmallLarge: true, cancelledEventActions: true, chatLoadRecovery: true, chatDraftFailureRecovery: true, chatRetryIdempotency: true, chatPendingEditPreserved: true, decisionRequests: state.decisions.length, fiveServerRankedCandidates: true, verticalSpotList: true, persistentConversation: true, requestHistory: true, requestReuseRequiresSend: true, requestDeletionPersists: true, composerGrowsAndShrinks: true, compactViewport: true, offscreenImpressionsSuppressed: true, noGuidedIntentLeak: true, consentTransition: true, reload: true, worldReaderVisibilityFixture: true, unavailableShowsCatalogWithoutDecisionMatch: true, utilityAppearanceSmallLarge: true, wholeUtilityTitleWords: true, stableMomentHeader: true, profileFeedback: true, feedbackRetryPreservesCorrection: true, explicitTrainingPermission: true, feedbackWithdrawal: true, historyOptIn: true, historyWithdrawal: true, productionActions: 0 })}\n`);
+  process.stdout.write(`${JSON.stringify({ suite: "product-wohin-web-bundle", canonicalRiveLoading: true, staticReduceMotion: true, animationAbortCleanup: true, status: "PASS", realExistingApp: true, localSyntheticTransport: true, passwordLogin: true, authenticatedSession: true, guestDiscovery: true, cameraFirstDraft: true, manualPlaceWithoutLocation: true, moodsPreservedOnPlaceChoice: true, noAutomaticMomentPublishing: true, explicitMomentConfirmation: true, connectedMomentDiscovery: true, groundedPlaceContext: true, directPlaceHasNoPersonalClaim: true, homeSafetyVisibility: true, protectedDraftDiscard: true, favoriteWriteRecovery: true, placeSafetyFailClosed: true, unavailablePlaceRetry: true, forwardedPlaceSearch: true, passwordVisibility: true, safetyLockPreserved: true, passwordRecoverySmallLarge: true, cancelledEventActions: true, chatLoadRecovery: true, chatDraftFailureRecovery: true, chatRetryIdempotency: true, chatPendingEditPreserved: true, decisionRequests: state.decisions.length, fiveServerRankedCandidates: true, verticalSpotList: true, fullScreenSwipe: true, touchSwipeVerified: true, viewPreferencePersists: true, resultFavoriteRecovery: true, currentOpeningAndVisitTimeSeparate: true, persistentConversation: true, requestHistory: true, requestReuseRequiresSend: true, requestDeletionPersists: true, composerGrowsAndShrinks: true, compactViewport: true, offscreenImpressionsSuppressed: true, noGuidedIntentLeak: true, consentTransition: true, reload: true, worldReaderVisibilityFixture: true, unavailableShowsCatalogWithoutDecisionMatch: true, utilityAppearanceSmallLarge: true, wholeUtilityTitleWords: true, stableMomentHeader: true, profileFeedback: true, feedbackRetryPreservesCorrection: true, explicitTrainingPermission: true, feedbackWithdrawal: true, historyOptIn: true, historyWithdrawal: true, productionActions: 0 })}\n`);
 } catch (error) {
+  process.stderr.write(`${error instanceof Error ? error.stack : String(error)}\n`);
   if (process.env.BACKYRD_PRODUCT_SCREENSHOT_DIR) {
-    for (const ctx of browser.contexts()) for (const [index, tab] of ctx.pages().entries()) await tab.screenshot({path:`${process.env.BACKYRD_PRODUCT_SCREENSHOT_DIR}/failure-${index}.png`}).catch(()=>undefined);
+    for (const ctx of browser.contexts()) for (const [index, tab] of ctx.pages().entries()) await tab.screenshot({path:`${process.env.BACKYRD_PRODUCT_SCREENSHOT_DIR}/failure-${index}.png`,timeout:5000}).catch(()=>undefined);
   }
   throw error;
 } finally {
