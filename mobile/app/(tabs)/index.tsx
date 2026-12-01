@@ -71,10 +71,10 @@ function HomeContent() {
   const now = useMinuteClock();
   const daypart = homeDaypart(now);
   const headlineName = user ? firstName ?? "du" : null;
-  const greetingDisplaySize = Math.max(42, Math.min(50, Math.round(width * 0.126)));
+  const greetingDisplaySize = Math.max(34, Math.min(40, Math.round(width * 0.103)));
   const greetingMetrics = {
     fontSize: greetingDisplaySize,
-    lineHeight: Math.round(greetingDisplaySize * 1.04),
+    lineHeight: Math.round(greetingDisplaySize * 1.12),
     letterSpacing: -0.35,
   };
   const openingStatuses: Record<string, SpotOpeningStatus> = Object.fromEntries(Object.entries(openingSchedules).map(([id, schedule]) => [id, spotOpeningStatusNow(schedule.rows, now, schedule.missingDayIsUnknown)]));
@@ -237,17 +237,17 @@ function HomeContent() {
           <View style={[styles.header, fontScale > 1.3 && styles.headerLargeType]}>
             <View style={[styles.greetingBlock, fontScale > 1.3 && styles.greetingBlockLargeType]}>
               <View style={styles.locationRow}>
-                <Ionicons name="location-sharp" size={21} color={color.textSecondary} />
-                <AppText role="bodyStrong" tone="secondary" style={styles.locationText}>{locationLabel ?? city}</AppText>
+                <Ionicons name="location-sharp" size={17} color={color.pink} />
+                <AppText role="meta" tone="pink" style={styles.locationText}>{locationLabel ?? city}</AppText>
               </View>
             </View>
             <View style={[styles.headerActions, fontScale > 1.3 && styles.headerActionsLargeType]}>
               {user ? <>
                 <IconButton accessibilityLabel="Benachrichtigungen" onPress={() => router.push("/safety-notifications" as never)}>
-                  <Ionicons color={color.textPrimary} name="notifications-outline" size={30} />
+                  <Ionicons color={color.textPrimary} name="notifications-outline" size={24} />
                 </IconButton>
-                <IconButton accessibilityLabel="Mein Backyrd – Profil öffnen" style={styles.profileButton} onPress={() => router.push("/(tabs)/profile" as never)}>
-                  {theme.nuknuk.showCharacter ? <NuknukAvatar height={29} appearance="outline" /> : <Ionicons name="person-outline" size={27} color={color.pink} />}
+                <IconButton accessibilityLabel="Mein Backyrd – Profil öffnen" style={[styles.profileButton, { backgroundColor: color.surface, borderColor: color.border }]} onPress={() => router.push("/(tabs)/profile" as never)}>
+                  {theme.nuknuk.showCharacter ? <NuknukAvatar height={29} appearance="outline" /> : <Ionicons name="person-outline" size={22} color={color.pink} />}
                 </IconButton>
               </> : <Pressable accessibilityRole="button" accessibilityLabel="Anmelden" onPress={() => router.push("/auth/login" as never)} style={[styles.guestLogin, { borderColor: color.border }]}>
                 <AppText role="label" tone="pink">Anmelden</AppText>
@@ -259,7 +259,7 @@ function HomeContent() {
           <AppText testID="home-daypart-title" accessibilityRole="header" role="displayM" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={styles.daypartTitle}>
             Heute <Text style={styles.daypartAccent}>{daypart}</Text> schon was{"\u00a0"}vor<Text style={{ color: color.textPrimary }}>?</Text>
           </AppText>
-          <View style={[styles.searchShell, { borderColor: color.border, backgroundColor: color.surfaceElevated }]}>
+          <View style={[styles.searchShell, { borderColor: color.border, backgroundColor: color.surfaceElevated }]}><Ionicons name="search-outline" size={19} color={color.textSecondary} />
             <TextInput accessibilityLabel="Was willst du machen?" onChangeText={value => { setQuery(value); setSearchHint(null); }} onSubmitEditing={event => submitDecision(event.nativeEvent.text)} placeholder="was willst du machen?" placeholderTextColor={color.textSecondary} returnKeyType="search" style={[styles.searchInput, { color: color.textPrimary }]} value={query} />
             {query.length > 0 ? <Pressable accessibilityRole="button" accessibilityLabel="Suche starten" accessibilityHint="Sucht passende Orte für deine Eingabe" onPress={() => submitDecision()} style={styles.searchAction}>
               <Ionicons name="search" size={26} color={color.pink} />
@@ -315,28 +315,28 @@ const styles = StyleSheet.create({
   sectionTitleBlock: { flex: 1, minWidth: 0 },
   nearbyTitleBlock: { alignSelf: "stretch", minWidth: 0 },
   root: { flex: 1, backgroundColor: theme.color.background },
-  content: { paddingTop: 26, paddingBottom: theme.control.tabBar + theme.spacing.display },
-  header: { minHeight: 60, paddingHorizontal: theme.spacing.xl, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: theme.spacing.md },
+  content: { paddingTop: 8, paddingBottom: theme.control.tabBar + theme.spacing.display },
+  header: { minHeight: 44, paddingHorizontal: theme.layout.pageGutter, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: theme.spacing.md },
   headerLargeType: { flexDirection: "column", alignItems: "stretch", gap: theme.spacing.sm },
   greetingBlock: { flex: 1, minWidth: 0 },
   greetingBlockLargeType: { flex: 0 },
   locationRow: { flexDirection: "row", alignItems: "center", gap: 6 },
-  locationText: { fontSize: 18, lineHeight: 24 },
+  locationText: { fontSize: 14, lineHeight: 20 },
   headerActionsLargeType: { alignSelf: "flex-end" },
-  pageTitle: { marginTop: 34, marginHorizontal: theme.layout.pageGutter, textAlign: "left" },
-  daypartTitle: { marginTop: 12, marginHorizontal: theme.layout.pageGutter, alignSelf: "stretch", fontSize: 22, lineHeight: 28, letterSpacing: -0.1 },
-  daypartAccent: { textDecorationLine: "underline", textDecorationStyle: "solid", textDecorationColor: theme.color.pink },
+  pageTitle: { marginTop: 12, marginHorizontal: theme.layout.pageGutter, textAlign: "left" },
+  daypartTitle: { marginTop: 4, marginHorizontal: theme.layout.pageGutter, alignSelf: "stretch", fontSize: 22, lineHeight: 27, letterSpacing: 0 },
+  daypartAccent: { color: theme.color.pink },
   headerActions: { flexDirection: "row", alignItems: "center", gap: theme.spacing.xs },
-  profileButton: { width: 46, height: 46, borderRadius: 23, backgroundColor: "#141416", borderWidth: 1, borderColor: "rgba(255,67,142,0.28)" },
+  profileButton: { width: 44, height: 44, borderRadius: 22, borderWidth: StyleSheet.hairlineWidth },
   guestLogin: { minHeight: 44, justifyContent: "center", paddingHorizontal: theme.spacing.md, borderRadius: theme.radius.pill, borderWidth: 1, borderColor: theme.color.border },
-  searchShell: { marginTop: 26, marginHorizontal: theme.spacing.xl, minHeight: 70, paddingHorizontal: theme.spacing.lg, paddingRight: theme.spacing.xs, flexDirection: "row", alignItems: "center", borderWidth: 1, borderColor: theme.color.border, borderRadius: 35, backgroundColor: theme.color.surfaceElevated },
-  searchInput: { flex: 1, minWidth: 0, minHeight: 70, color: theme.color.textPrimary, fontFamily: theme.type.body, fontSize: 18, lineHeight: 24, paddingVertical: 12 },
+  searchShell: { marginTop: 18, marginHorizontal: theme.layout.pageGutter, minHeight: 48, paddingHorizontal: theme.spacing.sm, paddingRight: theme.spacing.xxs, gap: 8, flexDirection: "row", alignItems: "center", borderWidth: 0, borderColor: theme.color.border, borderRadius: 12, backgroundColor: theme.color.surfaceElevated },
+  searchInput: { flex: 1, minWidth: 0, minHeight: 48, color: theme.color.textPrimary, fontFamily: theme.type.body, fontSize: 16, lineHeight: 22, paddingVertical: 10 },
   searchAction: { width: 48, height: 48, alignItems: "center", justifyContent: "center", borderRadius: theme.radius.pill },
   searchHint: { marginHorizontal: theme.layout.pageGutter, marginTop: theme.spacing.xs },
   eyebrow: { letterSpacing: 1.15, marginBottom: 6 },
-  sectionHeader: { marginTop: 44, paddingHorizontal: theme.spacing.xl, minHeight: 52, flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between", gap: theme.spacing.md },
+  sectionHeader: { marginTop: 28, paddingHorizontal: theme.layout.pageGutter, minHeight: 32, flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between", gap: theme.spacing.md },
   nearbySectionHeader: { flexDirection: "column", alignItems: "stretch", gap: 0 },
-  newSpotsHeading: { marginTop: theme.spacing.xxl, paddingHorizontal: theme.layout.pageGutter },
+  newSpotsHeading: { marginTop: 28, paddingHorizontal: theme.layout.pageGutter },
   recentQuery: { marginTop: theme.spacing.sm, fontSize: 16, lineHeight: 24, fontStyle: "italic" },
   heroSkeleton: { marginTop: theme.spacing.lg, marginHorizontal: theme.spacing.xl, borderRadius: theme.radius.xl, backgroundColor: theme.color.surfaceElevated },
   stateWrap: { marginTop: theme.spacing.lg, marginHorizontal: theme.spacing.xl },

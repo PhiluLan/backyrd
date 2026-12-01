@@ -1,11 +1,10 @@
 import { useColorScheme } from "../../hooks/use-color-scheme";
 // mobile/app/(tabs)/_layout.tsx
-import { AppText } from "../../components/foundation/AppText";
 import { Ionicons } from "@expo/vector-icons";
 import { BlurView } from "expo-blur";
 import { Tabs, useGlobalSearchParams, usePathname, useRouter } from "expo-router";
 import React from "react";
-import { ActivityIndicator, Alert, Pressable, StyleSheet, View } from "react-native";
+import { AccessibilityInfo, ActivityIndicator, Alert, Platform, Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { trackAnalyticsEvent } from "../../lib/analytics";
@@ -26,19 +25,32 @@ function SmartReviewTabButton({ onPress, opening }: { onPress?: () => void; open
         onPress={onPress}
         style={({ pressed }) => [
           styles.plusButton,
-          { backgroundColor: color.pink },
+          { backgroundColor: color.textPrimary },
           pressed && styles.plusButtonPressed,
         ]}
       >
-        {opening ? <ActivityIndicator color={color.onAccent} /> : <Ionicons name="add" size={27} color={color.onAccent} />}
+        {opening ? <ActivityIndicator color={color.background} /> : <Ionicons name="add" size={27} color={color.background} />}
       </Pressable>
     </View>
   );
 }
 
+function TabGlyph({ name, color, focused }: { name: React.ComponentProps<typeof Ionicons>["name"]; color: string; focused: boolean }) {
+  const light = useColorScheme() === "light";
+  return <View style={[styles.glyph, focused && { backgroundColor: light ? "rgba(255,255,255,0.9)" : "rgba(255,255,255,0.14)", borderColor: light ? "rgba(255,255,255,0.9)" : "rgba(255,255,255,0.16)", borderWidth: StyleSheet.hairlineWidth }]}><Ionicons name={name} size={25} color={color} /></View>;
+}
+
 export default function TabsLayout() {
   const { color } = useBackyrdTheme();
   const isLight = useColorScheme() === "light";
+  const [reduceTransparency, setReduceTransparency] = React.useState(true);
+  React.useEffect(() => {
+    if (Platform.OS !== "ios") { setReduceTransparency(false); return; }
+    let active = true;
+    void AccessibilityInfo.isReduceTransparencyEnabled().then(value => { if (active) setReduceTransparency(value); }).catch(() => undefined);
+    const subscription = AccessibilityInfo.addEventListener("reduceTransparencyChanged", setReduceTransparency);
+    return () => { active = false; subscription.remove(); };
+  }, []);
   const router = useRouter();
   const pathname = usePathname();
   const params = useGlobalSearchParams();
@@ -52,7 +64,7 @@ export default function TabsLayout() {
 
   const tabBarStyle = hideTabs
     ? ({ display: "none" } as const)
-    : [styles.tabBar, { bottom: Math.max(8, insets.bottom - 2), borderColor: color.border, backgroundColor: color.surface }];
+    : [styles.tabBar, { bottom: Math.max(12, insets.bottom - 6), borderColor: isLight ? "rgba(255,255,255,0.8)" : "rgba(255,255,255,0.16)", backgroundColor: reduceTransparency ? color.surface : "transparent" }];
 
   return (
     <Tabs
@@ -61,13 +73,14 @@ export default function TabsLayout() {
         headerShown: false,
         tabBarStyle,
         tabBarBackground: () => (
-          <BlurView intensity={54} tint={isLight ? "light" : "dark"} style={[styles.tabBarGlass, { backgroundColor: isLight ? "rgba(248,249,251,0.88)" : "rgba(29,34,43,0.84)" }]} />
+          reduceTransparency ? <View style={[styles.tabBarGlass, { backgroundColor: color.surface }]} /> : <BlurView intensity={80} tint={isLight ? "light" : "dark"} style={[styles.tabBarGlass, { backgroundColor: isLight ? "rgba(249,249,252,0.6)" : "rgba(15,16,20,0.68)" }]} />
         ),
         tabBarActiveTintColor: color.pink,
-        tabBarInactiveTintColor: color.textMuted,
+        tabBarInactiveTintColor: color.textPrimary,
         tabBarHideOnKeyboard: true,
-        tabBarLabel: ({ children, color }) => <AppText role="caption" maxFontSizeMultiplier={1.1} style={[styles.tabLabel, { color }]}>{children}</AppText>,
+        tabBarShowLabel: false,
         tabBarItemStyle: styles.tabItem,
+        tabBarIconStyle: { width: 54, height: 60 },
       }}
     >
       <Tabs.Screen
@@ -76,11 +89,7 @@ export default function TabsLayout() {
           title: "Entdecken",
           tabBarAccessibilityLabel: "Entdecken",
           tabBarIcon: ({ color, focused }) => (
-            <Ionicons
-              name={focused ? "compass" : "compass-outline"}
-              color={color}
-              size={23}
-            />
+            <TabGlyph name={focused ? "home" : "home-outline"} color={color} focused={focused} />
           ),
         }}
       />
@@ -92,11 +101,7 @@ export default function TabsLayout() {
           title: "Wohin",
           tabBarAccessibilityLabel: "Wohin",
           tabBarIcon: ({ color, focused }) => (
-            <Ionicons
-              name={focused ? "sparkles" : "sparkles-outline"}
-              color={color}
-              size={23}
-            />
+            <TabGlyph name={focused ? "sparkles" : "sparkles-outline"} color={color} focused={focused} />
           ),
         }}
       />
@@ -131,11 +136,7 @@ export default function TabsLayout() {
           title: "Orte",
           tabBarAccessibilityLabel: "Orte",
           tabBarIcon: ({ color, focused }) => (
-            <Ionicons
-              name={focused ? "map" : "map-outline"}
-              color={color}
-              size={25}
-            />
+            <TabGlyph name={focused ? "map" : "map-outline"} color={color} focused={focused} />
           ),
         }}
       />
@@ -147,11 +148,7 @@ export default function TabsLayout() {
           title: "Momente",
           tabBarAccessibilityLabel: "Momente",
           tabBarIcon: ({ color, focused }) => (
-            <Ionicons
-              name={focused ? "people" : "people-outline"}
-              color={color}
-              size={23}
-            />
+            <TabGlyph name={focused ? "people" : "people-outline"} color={color} focused={focused} />
           ),
         }}
       />
@@ -172,32 +169,27 @@ export default function TabsLayout() {
 }
 
 const styles = StyleSheet.create({
+  glyph: { width: 54, height: 54, borderRadius: 24, alignItems: "center", justifyContent: "center" },
   tabItem: {
-    paddingTop: 7,
-    paddingBottom: 5,
-  },
-  tabLabel: {
-    marginBottom: 1,
-    fontFamily: theme.type.bodyMedium,
-    fontSize: 11,
-    letterSpacing: -0.1,
+    paddingTop: 0,
+    paddingBottom: 0,
   },
   tabBar: {
     position: "absolute",
-    left: 14,
-    right: 14,
+    left: 13,
+    right: 13,
     height: theme.control.tabBarVisual,
     paddingTop: 0,
     paddingBottom: 0,
     borderTopWidth: 0,
-    borderRadius: theme.radius.lg,
-    borderWidth: 1,
+    borderRadius: 31,
+    borderWidth: StyleSheet.hairlineWidth,
     borderColor: theme.color.border,
     backgroundColor: "transparent",
     overflow: "hidden",
     elevation: 0,
     shadowColor: "#11151D",
-    shadowOpacity: 0.28,
+    shadowOpacity: 0.18,
     shadowRadius: 24,
     shadowOffset: { width: 0, height: 12 },
   },
@@ -211,14 +203,14 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   plusButton: {
-    width: 47,
-    height: 47,
+    width: 44,
+    height: 44,
     borderRadius: 24,
     backgroundColor: theme.color.pink,
     alignItems: "center",
     justifyContent: "center",
     shadowColor: "#11151D",
-    shadowOpacity: 0.3,
+    shadowOpacity: 0.12,
     shadowRadius: 12,
     shadowOffset: { width: 0, height: 6 },
     elevation: 8,

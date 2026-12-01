@@ -5,27 +5,16 @@
 
 import { Platform } from 'react-native';
 
-const tintColorLight = '#D63C70';
-const tintColorDark = '#F24D86';
+import appearanceColors from '../theme/appearance-colors.json';
 
-export const Colors = {
-  light: {
-    text: '#171B22',
-    background: '#F5F7FA',
-    tint: tintColorLight,
-    icon: '#687076',
-    tabIconDefault: '#687076',
-    tabIconSelected: tintColorLight,
-  },
-  dark: {
-    text: '#F5F6F6',
-    background: '#1D222B',
-    tint: tintColorDark,
-    icon: '#9BA1A6',
-    tabIconDefault: '#9BA1A6',
-    tabIconSelected: tintColorDark,
-  },
-};
+export const Colors = Object.fromEntries(Object.entries(appearanceColors).map(([mode, palette]) => [mode, {
+  text: palette.textPrimary,
+  background: palette.background,
+  tint: palette.pink,
+  icon: palette.textSecondary,
+  tabIconDefault: palette.textSecondary,
+  tabIconSelected: palette.pink,
+}])) as Record<'light' | 'dark', {text: string; background: string; tint: string; icon: string; tabIconDefault: string; tabIconSelected: string}>;
 
 export const Fonts = Platform.select({
   ios: {

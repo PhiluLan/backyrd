@@ -732,7 +732,7 @@ export default function UserProfileScreen() {
       <Animated.View style={[styles.headerBackdrop, { height: headerHeight }]} pointerEvents="none">
         <Image source={{ uri: headerImage }} style={styles.headerImage} blurRadius={8} />
         <LinearGradient
-          colors={isLight ? ["rgba(245,247,250,0.08)", "rgba(245,247,250,0.82)", "#F5F7FA"] : ["rgba(17,21,29,0.08)", "rgba(29,34,43,0.78)", "#1D222B"]}
+          colors={isLight ? ["rgba(242,242,247,0)", "rgba(242,242,247,0.82)", "#F2F2F7"] : ["rgba(0,0,0,0)", "rgba(0,0,0,0.78)", "#000000"]}
           style={StyleSheet.absoluteFill}
         />
       </Animated.View>
