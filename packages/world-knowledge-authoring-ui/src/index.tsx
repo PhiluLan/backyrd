@@ -263,7 +263,7 @@ function ContextualInput({ field, value, onChange }: { field: AuthoringField; va
   </div>;
 }
 
-export function FieldInput({ field, answer, candidate, initialDraft, onDiscardDraft, onDraftValueChange, applicability, referenceValue, existingAnswers, onDraftChange, onContinue, experienceWorkspace, sharedFacilitiesManaged, commonContent, navigationBlocked, requestedField, onPrepareDiscovery, onSave, onSaveCandidate, onApplicability, onConfirm, onError, disabled, disabledReason }: ProductFieldInputProps) {
+export function FieldInput({ field, answer, candidate, initialDraft, onDiscardDraft, onDraftValueChange, applicability, referenceValue, existingAnswers, onDraftChange, onContinue, experienceWorkspace, sharedFacilitiesManaged, commonContent, ownAnswerEditor, navigationBlocked, requestedField, onPrepareDiscovery, onSave, onSaveCandidate, onApplicability, onConfirm, onError, disabled, disabledReason }: ProductFieldInputProps) {
   const initialValue = answer?.value ?? initialDraft?.value ?? candidate?.value ?? emptyFieldValue(field.control);
   const [value, setValue] = useState<unknown>(initialValue);
   const [saving, setSaving] = useState(false);
@@ -301,7 +301,7 @@ export function FieldInput({ field, answer, candidate, initialDraft, onDiscardDr
     return !typedPicker || allPlaceTypes || selected.includes(option.value) || SPOT_TYPE_CATALOG.some(t=>t.kind===option.value && t.group===mainCategory);
   });
   const optionGroups = [...new Set(shownOptions.map((option) => option.group ?? "Auswahl"))];
-  return <fieldset key={resetVersion} id={`field-${field.attributeKey}`} className={`wk-field${field.control === "EXPERIENCE_PROFILE" ? " wk-field-experience" : ""}`} disabled={disabled || saving}>
+  return <><fieldset key={resetVersion} id={`field-${field.attributeKey}`} className={`wk-field${field.control === "EXPERIENCE_PROFILE" ? " wk-field-experience" : ""}`} disabled={disabled || saving}>
     {!( ["EXPERIENCE_PROFILE","DISCOVERY_PROFILE"] as string[]).includes(field.control) && <><legend>{field.label}</legend><span className={`wk-requirement ${field.requirementClass.toLocaleLowerCase("en")}`}>{field.requirementClass === "REQUIRED" ? "Für das Spot-Profil nötig" : field.requirementClass === "CONDITIONALLY_REQUIRED" ? "Je nach Einordnung erforderlich" : "Optional"}</span><p>{field.help}</p></>}
     {field.control === "YES_NO" ? <div className="wk-segmented">
       <button type="button" className={answer?.knowledgeState === "KNOWN_TRUE" ? "selected" : ""} onClick={() => save("KNOWN_TRUE", true)}>Ja</button>
@@ -329,7 +329,7 @@ export function FieldInput({ field, answer, candidate, initialDraft, onDiscardDr
     {answer && field.control!=="EXPERIENCE_PROFILE" && currentDraft===savedDraft && <div className="wk-saved">{answer.knowledgeState === "UNKNOWN" ? "Bewusst als unbekannt gespeichert" : "Bestätigt"}{answer.observedAt ? ` · ${new Date(answer.observedAt).toLocaleDateString("de-CH")}` : ""} {onConfirm && answer.confirmationDueAt && new Date(answer.confirmationDueAt) <= new Date() ? <button type="button" className="wk-secondary" onClick={() => void safeSecondaryAction(onConfirm)}>Weiterhin aktuell</button> : null}</div>}
     {error && <div className="wk-field-error" role="alert">{error}</div>}
     {disabled && <span className="wk-locked">{disabledReason ?? "Diese objektive Zusatzangabe ist im Owner-Pro-Umfang verfügbar. Ein Admin kann sie ebenfalls pflegen."}</span>}
-  </fieldset>;
+  </fieldset>{ownAnswerEditor}</>;
 }
 
 function LegacyReview({ legacy, answers, selection, onSelection, onConfirm, onOpenField }: { legacy: LegacySummary; answers: Record<string, Answer>; selection: string[]; onSelection(value: string[]): void; onConfirm(): void; onOpenField(attributeKey: string | null): void }) {

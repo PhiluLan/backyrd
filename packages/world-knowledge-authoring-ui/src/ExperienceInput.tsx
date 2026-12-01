@@ -2,6 +2,7 @@
 import { experienceSaveErrorMessage } from "./authoring-rpc-errors";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { offerLabel, clubOfferChoice, clubActivity, selectableOffers, offerMatchesQuery } from "./experience-offer-guidance";
+import {CommonOfferAnswer,commonOfferAnswerQuestion} from "./CommonOfferAnswer";
 import { ExperienceReferences } from "./ExperienceReferences";
 import { categoryOfferChoices, getExperienceCareQuestions, getExperienceAdditionalQuestions, isSimpleSettingArea, setSimpleOfferSetting, simpleOfferSetting, type ExperienceWorkspace } from "./experience-authoring";
 import { Conditions, Properties } from "./ExperienceProperties";
@@ -39,7 +40,7 @@ const profileFingerprint=(profile:ExperienceProfile)=>JSON.stringify({...profile
  typeof value === "number" && !Number.isFinite(value) ? {$draftNumber:String(value)} : value && typeof value === "object" && !Array.isArray(value) ? Object.fromEntries(Object.entries(value).sort(([a],[b])=>a.localeCompare(b))) : value);
 
 type Selection={scope:"OFFER"|"AREA";id:string}|null;
-type Props={value:unknown;existingAnswers?:Readonly<Record<string,unknown>>;onChange:(value:ExperienceProfile)=>void;onSave:(value:ExperienceProfile)=>Promise<void>;disabled?:boolean;onDirtyChange?:(dirty:boolean)=>void;onContinue?:()=>void;initialWorkspace?:ExperienceWorkspace;sharedFacilitiesManaged?:boolean;commonContent?:ReactNode;navigationBlocked?:boolean;requestedField?:{key:string}|null};
+type Props={value:unknown;existingAnswers?:Readonly<Record<string,unknown>>;onChange:(value:ExperienceProfile)=>void;onSave:(value:ExperienceProfile)=>Promise<void>;disabled?:boolean;onDirtyChange?:(dirty:boolean)=>void;onContinue?:()=>void;initialWorkspace?:ExperienceWorkspace;sharedFacilitiesManaged?:boolean;commonContent?:ReactNode|((renderOwnAnswer:(attributeKey:string)=>ReactNode)=>ReactNode);navigationBlocked?:boolean;requestedField?:{key:string}|null};
 export function ExperienceInput({value,onChange,onSave,disabled,existingAnswers={},onDirtyChange,initialWorkspace="OFFERS",sharedFacilitiesManaged=false,commonContent,navigationBlocked=false,requestedField}:Props){
  const [initial]=useState(()=>{try{return{profile:parseExperienceProfile(value,false),invalid:false};}catch{return{profile:emptyExperienceProfile(experienceCategoryFromAnswers(existingAnswers)??"OTHER"),invalid:value!=null&&value!==""};}});
  const [baseline,setBaseline]=useState(initial.profile),[profile,setProfile]=useState(initial.profile);
@@ -51,6 +52,7 @@ export function ExperienceInput({value,onChange,onSave,disabled,existingAnswers=
  const [offerQuery,setOfferQuery]=useState("");
  const [pendingAnswers,setPendingAnswers]=useState<Readonly<Record<string,boolean>>>({});
  const hasPendingAnswers=Object.values(pendingAnswers).some(Boolean);
+ const hasCommonAnswerPending=Object.entries(pendingAnswers).some(([key,pending])=>pending&&key.startsWith("COMMON:"));
  useEffect(()=>{onDirtyChange?.(dirty||hasPendingAnswers);},[dirty,hasPendingAnswers,onDirtyChange]);
  const [foodForms,setFoodForms]=useState<readonly string[]>([]),[conditionTarget,setConditionTarget]=useState("");
  const saving=useRef(false);const top=useRef<HTMLDivElement>(null);
@@ -94,7 +96,7 @@ export function ExperienceInput({value,onChange,onSave,disabled,existingAnswers=
   <div className="wk-open-form" ref={top}>
    {error&&<p role="alert">{error}</p>}{initial.invalid&&<p role="alert">Das gespeicherte Angebotsprofil konnte nicht sicher geladen werden. Es wird nicht ersetzt.</p>}
    {(dirty||saved||needsReview||hasPendingAnswers)&&<div className="wk-profile-savebar"><span role="status">{hasPendingAnswers?"Eigene Antwort zuerst übernehmen oder verwerfen":dirty?"Ungespeicherte Angebotsangaben":needsReview?"Angebotsangaben bitte prüfen":"Angebotsangaben gespeichert"}</span><button type="button" disabled={hasPendingAnswers||(!dirty&&!needsReview)||busy||disabled||initial.invalid} onClick={()=>void save()}>{busy?"Wird gespeichert …":"Angebotsangaben speichern"}</button>{dirty&&<button type="button" className="wk-secondary" disabled={hasPendingAnswers} onClick={()=>{setProfile(baseline);onChange(baseline);setDirty(false);onDirtyChange?.(false);setError(null);}}>Entwurf verwerfen</button>}</div>}
-   <div hidden={!common}><fieldset className="wk-common-fields" disabled={hasPendingAnswers}>{commonContent}</fieldset><fieldset className="wk-experience-editor" disabled={disabled||busy||initial.invalid}><legend>Weitere gemeinsame Angaben</legend>{propertyForm("SPOT",profile.properties,properties=>change({...profile,properties}))}{profile.properties.some(p=>p.state==="KNOWN")&&<Choice label="Gemeinsame Angabe mit zeitlicher Ausnahme" value={conditionTarget} options={[{value:"",label:"Keine neue Ausnahme"},...profile.properties.filter(p=>p.state==="KNOWN").map(p=>({value:p.key,label:EXPERIENCE_QUESTIONS.find(q=>q.key===p.key)?.label??p.label??"Hinweis"}))]} onChange={setConditionTarget}/>}</fieldset></div>
+   <div hidden={!common}><fieldset className="wk-common-fields" disabled={hasPendingAnswers&&!hasCommonAnswerPending}>{typeof commonContent==="function"?commonContent(attributeKey=>commonOfferAnswerQuestion(attributeKey)?<CommonOfferAnswer key={attributeKey} attributeKey={attributeKey} category={category} profile={profile} onChange={change} onPendingChange={pending=>setPendingAnswers(current=>current[`COMMON:${attributeKey}`]===pending?current:{...current,[`COMMON:${attributeKey}`]:pending})} onOpenOffer={id=>select({scope:"OFFER",id})} disabled={disabled||busy||initial.invalid}/>:null):commonContent}</fieldset><fieldset className="wk-experience-editor" disabled={disabled||busy||initial.invalid}><legend>Weitere gemeinsame Angaben</legend>{propertyForm("SPOT",profile.properties,properties=>change({...profile,properties}))}{profile.properties.some(p=>p.state==="KNOWN")&&<Choice label="Gemeinsame Angabe mit zeitlicher Ausnahme" value={conditionTarget} options={[{value:"",label:"Keine neue Ausnahme"},...profile.properties.filter(p=>p.state==="KNOWN").map(p=>({value:p.key,label:EXPERIENCE_QUESTIONS.find(q=>q.key===p.key)?.label??p.label??"Hinweis"}))]} onChange={setConditionTarget}/>}</fieldset></div>
    <fieldset hidden={common} className="wk-experience-editor" disabled={disabled||busy||initial.invalid}>
     <legend>{offer?offer.name:area?area.name:"Angebote pflegen"}</legend>
     {offer?<>

@@ -477,3 +477,6 @@
 .wk-care.wk-studio .wk-own-answer .wk-choices>button{font-size:13px;padding:9px 12px;min-height:44px}
 .wk-care.wk-studio .wk-own-answer p{margin:0;font-size:13px}
 .wk-care.wk-studio .wk-common-fields{border:0;margin:0;padding:0;min-width:0}
+.wk-care.wk-studio .wk-common-own-answer{border:1px solid var(--line);border-radius:16px;padding:20px;margin:12px 0 24px;min-width:0}
+.wk-care.wk-studio .wk-common-own-answer>legend{font-size:15px;font-weight:700;padding:0 8px;color:var(--pink)}
+.wk-care.wk-studio .wk-common-offer-answer{display:grid;gap:8px;padding:14px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}

@@ -115,3 +115,9 @@ Eigene Angebote lassen sich über die Angebotssuche benennen und als OTHER anleg
 Gemeinsame Mitbringen-Regeln unterstützen CONDITIONAL mit Originaltext. Haustierhinweise können ohne pauschale Freigabe oder Verbot bei UNKNOWN verbleiben. Zahlen, Boolesche Angaben und Uhrzeiten behalten ihre strengen Verträge. Die Länge richtet sich nach dem bestehenden Vertrag, ohne neue Datenbankfelder.
 
 Die Bibliothekar-Sprachlogik bleibt unverändert: unterstützte Begriffe können zugeordnet werden, unbekannte Texte und Einschränkungen sind keine automatisch bestätigten Treffer. Diese Erweiterung sammelt weder neue Trainingsdaten noch fügt sie ungeprüfte Synonyme hinzu.
+
+### Freie Küchenrichtungen bei gemeinsamen Angaben
+
+Die gemeinsamen Felder „Küchenrichtungen“ und „Spezialitäten“ bieten ebenfalls direkt eine eigene Antwort. Vor der Übernahme bestätigt die pflegende Person, für welche Essensangebote die Antwort gilt. Die ursprünglichen Enum-Angaben bleiben erhalten; der Originaltext wird als `food.cuisine` beziehungsweise `food.dish` im bestehenden `experience.profile` des gewählten Angebots gespeichert. Es gibt keinen zweiten Speicherweg und keine automatische Synonymfreigabe. Ohne vorhandenes Essensangebot muss dessen Neuanlage ausdrücklich bestätigt werden; Preise, Zeiten und weitere Eigenschaften werden nicht erfunden.
+
+Noch nicht übernommene Texte bleiben auch beim Verwerfen einer daneben bearbeiteten allgemeinen Auswahl erhalten. Übernehmen ergänzt den Angebotsentwurf; erst „Angebotsangaben speichern“ publiziert über den bestehenden berechtigten Writer mit Readback. Browserprüfungen decken Admin (390/1280 Pixel), Owner, ausdrückliche Mehrfachzuordnung und Neuanlage ab, mit synthetischen Transporten statt Änderungen an echten Spots.

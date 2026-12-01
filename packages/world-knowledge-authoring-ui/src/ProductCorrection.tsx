@@ -108,7 +108,8 @@ export type ProductFieldInputProps = {
   onContinue?():void;
   experienceWorkspace?:ExperienceWorkspace;
   sharedFacilitiesManaged?:boolean;
-  commonContent?:ReactNode;
+  commonContent?:ReactNode|((renderOwnAnswer:(attributeKey:string)=>ReactNode)=>ReactNode);
+  ownAnswerEditor?:ReactNode;
   navigationBlocked?:boolean;
   requestedField?:{key:string}|null;
   onPrepareDiscovery?(sourceText:string):Promise<DiscoveryProfile>;
@@ -471,14 +472,15 @@ export function WorldProductCorrection({ client, prepareDiscovery, search, addre
   };
   const commonItems = commonSpotAuthoringFields(primaryCategory,guidance,detail?.answers??{},detail?.actor.allowedAttributeKeys??[]);
   const profileField = AUTHORING_FIELDS.find(field=>field.attributeKey==="experience.profile"&&detail?.actor.allowedAttributeKeys.includes(field.attributeKey));
-  const renderFieldGroups = (items: AuthoringField[]): ReactNode => [...new Set(items.map((field) => field.group))].map((group) =>
+  const renderFieldGroups = (items: AuthoringField[],renderOwnAnswer?:(attributeKey:string)=>ReactNode): ReactNode => [...new Set(items.map((field) => field.group))].map((group) =>
     <section className="wk-group" key={group}><h3>{group}</h3>{items.filter((field) => field.group === group).map((field) => {
       const editor = <FieldEditor field={field} answer={detail?.answers[field.attributeKey]}
+        ownAnswerEditor={renderOwnAnswer?.(field.attributeKey)}
         existingAnswers={detail?.answers}
         onDraftChange={dirty=>markFieldDraft(field.attributeKey,dirty)}
         onContinue={()=>goToStep(visibleSteps.findIndex(item=>item.id===(current.id==="discovery"?"shared":current.id==="shared"?"basics":"review")),field.attributeKey)}
         experienceWorkspace="OFFERS"
-        commonContent={field.attributeKey==="experience.profile"?<><h2>Gemeinsame Spotangaben</h2><p>Einmal für den gesamten Spot. Abweichungen gehören zum jeweiligen Angebot.</p>{AddressPicker&&detail?.actor.role==="ADMIN"&&<section className="wk-address-assist"><h3>Adresse suchen</h3><AddressPicker disabled={busy} onSelect={setAddressSelection}/>{addressSelection&&<><p>{addressSelection.addressLine1}, {addressSelection.locality}</p><button type="button" disabled={busy} onClick={()=>void saveSelectedAddress()}>Adresse und Position speichern</button><button type="button" className="wk-secondary" onClick={()=>setAddressSelection(null)}>Auswahl verwerfen</button></>}</section>}{renderFieldGroups(commonItems)}</>:undefined}
+        commonContent={field.attributeKey==="experience.profile"?renderOwnAnswer=><><h2>Gemeinsame Spotangaben</h2><p>Einmal für den gesamten Spot. Abweichungen gehören zum jeweiligen Angebot.</p>{AddressPicker&&detail?.actor.role==="ADMIN"&&<section className="wk-address-assist"><h3>Adresse suchen</h3><AddressPicker disabled={busy} onSelect={setAddressSelection}/>{addressSelection&&<><p>{addressSelection.addressLine1}, {addressSelection.locality}</p><button type="button" disabled={busy} onClick={()=>void saveSelectedAddress()}>Adresse und Position speichern</button><button type="button" className="wk-secondary" onClick={()=>setAddressSelection(null)}>Auswahl verwerfen</button></>}</section>}{renderFieldGroups(commonItems,renderOwnAnswer)}</>:undefined}
         navigationBlocked={Object.entries(fieldDrafts).some(([key,dirty])=>dirty&&key!=="experience.profile")}
         requestedField={fieldTarget}
         sharedFacilitiesManaged={detail?.actor.allowedAttributeKeys.includes("amenity.features")}

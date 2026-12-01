@@ -17,11 +17,11 @@ export function Conditions({value,onChange}:{value:ExperienceConditions;onChange
   </Wrapper>;
 }
 
-function OwnAnswer({label,multiple,onAdd,onPendingChange}:{label:string;multiple:boolean;onAdd:(text:string)=>void;onPendingChange?:(pending:boolean)=>void}){
+export function OwnAnswer({label,multiple,onAdd,onPendingChange,canAdd=true}:{canAdd?:boolean;label:string;multiple:boolean;onAdd:(text:string)=>void;onPendingChange?:(pending:boolean)=>void}){
  const [text,setText]=useState("");const [error,setError]=useState("");
  const change=(next:string)=>{setText(next);setError("");onPendingChange?.(next.length>0);};
  const add=()=>{try{onAdd(text);change("");}catch{setError("Bitte prüfe deine Antwort und die Anzahl der Angaben. Dein Text bleibt erhalten.");}};
- return <div className="wk-own-answer"><label>Eigene Antwort<input aria-label={`${label} eigene Antwort`} className="wk-input" maxLength={1000} placeholder="Deine eigene Formulierung" value={text} onChange={event=>change(event.target.value)} onKeyDown={event=>{if(event.key==="Enter"){event.preventDefault();if(text.trim())add();}}}/></label><div className="wk-choices"><button type="button" className="wk-secondary" disabled={!text.trim()} onClick={add}>Antwort übernehmen</button>{text&&<button type="button" className="wk-secondary" onClick={()=>change("")}>Texteingabe verwerfen</button>}</div>{text&&!multiple&&<p>Ersetzt die bisherige allgemeine Antwort auf diese Frage. Zeitliche Ausnahmen bleiben erhalten.</p>}{error&&<p role="alert">{error}</p>}</div>;
+ return <div className="wk-own-answer"><label>Eigene Antwort<input aria-label={`${label} eigene Antwort`} className="wk-input" maxLength={1000} placeholder="Deine eigene Formulierung" value={text} onChange={event=>change(event.target.value)} onKeyDown={event=>{if(event.key==="Enter"){event.preventDefault();if(text.trim()&&canAdd)add();}}}/></label><div className="wk-choices"><button type="button" className="wk-secondary" disabled={!text.trim()||!canAdd} onClick={add}>Antwort übernehmen</button>{text&&<button type="button" className="wk-secondary" onClick={()=>change("")}>Texteingabe verwerfen</button>}</div>{text&&!multiple&&<p>Ersetzt die bisherige allgemeine Antwort auf diese Frage. Zeitliche Ausnahmen bleiben erhalten.</p>}{error&&<p role="alert">{error}</p>}</div>;
 }
 
 function KnowledgeButtons({label,state,onChange}:{label:string;state:ExperienceProperty["state"]|undefined;onChange:(state:"UNKNOWN"|"NOT_APPLICABLE")=>void}){
