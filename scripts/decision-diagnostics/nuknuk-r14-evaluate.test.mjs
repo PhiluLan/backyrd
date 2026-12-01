@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {swissCases} from './nuknuk-r14-swiss-cases.mjs';
+import {swissCases,swissContinuationCases} from './nuknuk-r14-swiss-cases.mjs';
 import {evaluationRow,evaluateSwissComparison,ALIASES} from './nuknuk-r14-evaluate.mjs';
 const rows=swissCases('DEV').map(evaluationRow);
 const answer=(row,change=()=>{},model=ALIASES.r14)=>{const target=structuredClone(row.target);change(target.meaning.facts);return{status:200,response:{model,choices:[{finish_reason:'stop',message:{content:JSON.stringify(target)}}]}};};
@@ -29,4 +29,16 @@ test('the Founder-approved today default stays accepted when no visit day is fix
  const row=rows.find(r=>r.id==='r14-dev-context-0');
  const score=evaluateSwissComparison(row,answer(row,f=>f.push({id:'default-date',key:'time.date',value:{date:row.reference.now.slice(0,10),operator:'EQ',timezone:'Europe/Zurich'},modality:'REQUIRED',basis:'INFERRED',subjectIds:[]})),'r14');
  assert.equal(score.ok,true,JSON.stringify(score));
+});
+
+
+test('all R15 held-out gold targets pass without weakening the existing rubric',()=>{
+ for(const row of swissContinuationCases('TEST').map(evaluationRow))for(const kind of ['r14','r15'])assert.equal(evaluateSwissComparison(row,answer(row,()=>{},ALIASES[kind]),kind).ok,true,row.id);
+});
+test('R15 same-place loss and booking field regression remain failures',()=>{
+ const same=swissContinuationCases('TEST').map(evaluationRow).find(r=>r.expectations?.samePlace===true);
+ const broken=answer(same,()=>{},ALIASES.r15);const raw=JSON.parse(broken.response.choices[0].message.content);raw.meaning.bindings=raw.meaning.bindings.filter(b=>b.kind!=='SAME_PLACE');broken.response.choices[0].message.content=JSON.stringify(raw);
+ assert.equal(evaluateSwissComparison(same,broken,'r15').ok,false);
+ const booking=swissContinuationCases('TEST').map(evaluationRow).find(r=>r.expectations?.booking==='PREFERRED');
+ assert.equal(evaluateSwissComparison(booking,answer(booking,f=>{f.find(x=>x.key==='participation.booking').key='participation.format';},ALIASES.r15),'r15').ok,false);
 });

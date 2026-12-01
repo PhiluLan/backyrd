@@ -194,3 +194,21 @@ before allocation; the earlier planning snapshot cannot authorize new spend.
 The local package and GPU-ready bundle are under `.local/r15-swiss/`. Training
 completion and quality improvement must be measured and documented separately;
 this section records preparation, not a successful training run.
+
+
+### R15 execution and comparison authorization
+
+The prepaid/idle-resource recheck now passes and the guarded R15 GPU round has
+started from the frozen e16cd784 worker/package. This is not yet a completed
+training result. The original live service remains R13 during GPU work.
+
+The Founder separately approved a new post-training Mac window of at most fifty
+minutes. The prepared paired comparison has 96 local-only synthetic TEST requests
+plus twenty exposed controls (116 per model), with one TRAIN-only warmup each.
+Both R14 and R15 use the same references, protocol, decoder and static prefix;
+no evaluation input enters the GPU bundle. All 234 prompt surfaces passed CPU-only
+prefix admission (maximum4304 prompt tokens, shared1952-token prefix).
+The service controller requires the new R15-specific approval and exact R14 parent,
+and restores the actual live R13 via its independent watcher. Previous R14 pause
+authority cannot authorize this run. No pause starts before closed GPU-resource
+and final-artifact admission. R15 remains a test candidate, never a public release.

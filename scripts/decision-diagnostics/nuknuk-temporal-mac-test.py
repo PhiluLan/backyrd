@@ -92,10 +92,11 @@ def prepare_repair(root,operation,evaluation,kind,authorization,checkpoint=None,
  print(json.dumps({'phase':'MAC_TEST_PREPARED','kind':kind,'cases':292,'maxPauseMinutes':65 if kind=='r13'else 60}),flush=True)
 
 def validate_pause_budget(plan):
- if plan.get('kind')=='R14_AUTHORIZED_SWISS_COMPARISON':
+ if plan.get('kind')in('R14_AUTHORIZED_SWISS_COMPARISON','R15_AUTHORIZED_SWISS_COMPARISON'):
+  kinds=('r14','r15')if plan['kind']=='R15_AUTHORIZED_SWISS_COMPARISON'else('r13','r14')
   if(plan.get('executionAuthorized')is not True or plan.get('productionActivation')is not False or plan.get('originalModelAlias')!='nuknuk-9b-r13'or plan.get('originalAdapterSha256')!=R13_ADAPTER
    or plan.get('maxOutageSeconds')!=3000 or plan.get('evaluationBudgetSeconds')!=2700 or plan.get('independentRestoreAtSeconds')!=2760
-   or[(b.get('kind'),b.get('count'),b.get('modelAlias'))for b in plan.get('blocks',[])]!=[('r13',116,'nuknuk-9b-swiss-compare-r13'),('r14',116,'nuknuk-9b-swiss-compare-r14')]):raise ValueError('unapproved_swiss_outage_budget')
+   or[(b.get('kind'),b.get('count'),b.get('modelAlias'))for b in plan.get('blocks',[])]!=[(k,116,'nuknuk-9b-swiss-compare-'+k)for k in kinds]):raise ValueError('unapproved_swiss_outage_budget')
   if any(sha(path)!=digest for path,digest in plan['boundFiles'].items()):raise ValueError('mac_frozen_input_changed')
   return
  if plan.get('kind')=='R13_AUTHORIZED_FRESH100_COMPARISON':
@@ -117,7 +118,7 @@ def stop_candidate(root):
  if not pidfile.exists():return
  pid=int(pidfile.read_text());expected=[str(root/'runtime/nuknuk-resource-guard.py')]
  if (root/'plan.json').exists()and read(root/'plan.json').get('kind')=='R13_AUTHORIZED_FRESH100_COMPARISON':expected=[str(root/kind/'runtime/nuknuk-resource-guard.py')for kind in ('r10','r13')]
- if(root/'plan.json').exists()and read(root/'plan.json').get('kind')=='R14_AUTHORIZED_SWISS_COMPARISON':expected=[str(root/kind/'runtime/nuknuk-resource-guard.py')for kind in('r13','r14')]
+ if(root/'plan.json').exists()and read(root/'plan.json').get('kind')in('R14_AUTHORIZED_SWISS_COMPARISON','R15_AUTHORIZED_SWISS_COMPARISON'):expected=[str(root/block['kind']/'runtime/nuknuk-resource-guard.py')for block in read(root/'plan.json')['blocks']]
  command=subprocess.run(['/bin/ps','-p',str(pid),'-o','command='],capture_output=True,text=True).stdout
  if not any(path in command for path in expected):return
  os.kill(pid,signal.SIGTERM)
@@ -130,7 +131,7 @@ def stop_candidate(root):
 
 def restore(root):
  plan=read(root/'plan.json');stop_candidate(root)
- swiss=plan.get('kind')=='R14_AUTHORIZED_SWISS_COMPARISON'
+ swiss=plan.get('kind')in('R14_AUTHORIZED_SWISS_COMPARISON','R15_AUTHORIZED_SWISS_COMPARISON')
  expected_alias='nuknuk-9b-r13'if swiss else'nuknuk-9b-r10';expected_adapter=R13_ADAPTER if swiss else R10
  if sha(PLIST)!=plan['originalPlistSha256']:raise ValueError('original_launchagent_changed')
  subprocess.run(['/bin/launchctl','bootstrap',DOMAIN,str(PLIST)],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
@@ -160,7 +161,7 @@ def watch(root):
 def run(root):
  plan=read(root/'plan.json');evaluation=Path(plan['evaluation'])
  validate_pause_budget(plan)
- if plan.get('kind')in('R13_AUTHORIZED_FRESH100_COMPARISON','R14_AUTHORIZED_SWISS_COMPARISON'):return run_fresh_comparison(root,plan)
+ if plan.get('kind')in('R13_AUTHORIZED_FRESH100_COMPARISON','R14_AUTHORIZED_SWISS_COMPARISON','R15_AUTHORIZED_SWISS_COMPARISON'):return run_fresh_comparison(root,plan)
  repair=plan.get('kind')=='R12_AUTHORIZED_MATCHED_MAC_TEST';kind=plan['testKind']if repair else'r11'
  if not repair and any(sha(path)!=digest for path,digest in [(PLIST,plan['originalPlistSha256']),(root/'model-config.json',plan['configSha256']),(evaluation/'r11-requests.json',plan['requestsSha256']),(evaluation/'cases.json',plan['casesSha256']),(root/'runtime/nuknuk-http.py',plan['runtimeHttpSha256']),(root/'runtime/nuknuk-resource-guard.py',plan['sourceGuardSha256'])]):raise ValueError('mac_frozen_input_changed')
  if (root/'timing.json').exists():raise ValueError('mac_test_already_started')
@@ -239,14 +240,17 @@ def prepare_fresh_comparison(root,evaluation,authorization,checkpoint,cloud_stat
  write(root/'plan.json',{'kind':'R13_AUTHORIZED_FRESH100_COMPARISON','originalAdapterSha256':R10,'candidateAdapterSha256':receipt['mlxAdapterSha256'],'originalPlistSha256':sha(PLIST),'evaluation':str(evaluation),'blocks':blocks,'boundFiles':{str(p):sha(p)for p in files},'maxOutageSeconds':3300,'evaluationBudgetSeconds':3000,'independentRestoreAtSeconds':3060,'devPrerequisiteWaivedForComparisonOnly':True,'productionActivation':False})
  print(json.dumps({'phase':'FRESH100_COMPARISON_PREPARED','requests':200,'maxPauseMinutes':55}),flush=True)
 
-def prepare_swiss_comparison(root,evaluation,authorization,checkpoint,cloud_state,live):
+def prepare_swiss_comparison(root,evaluation,authorization,checkpoint,cloud_state,live,parent_checkpoint=None):
+ continuation=parent_checkpoint is not None
+ kinds=['r14','r15']if continuation else['r13','r14']
+ parent_hash='b585b6cf18d6b6fdad63838ded18336d0c9dcacb52ab89e689b153c163db9edb'if continuation else R13_ADAPTER
  if root.exists():raise ValueError('swiss_comparison_operation_already_exists')
  authority=read(authorization)
- if authority.get('purpose')!='R14_SWISS_MATCHED_COMPARISON' or authority.get('executionAuthorized')is not True or authority.get('macTestWindows')!={'count':1,'maximumSecondsEach':3000,'maximumRequestsEach':234,'allowedKinds':['r13','r14']}:raise ValueError('swiss_explicit_new_window_required')
+ if authority.get('purpose')!=('R15_SWISS_MATCHED_COMPARISON'if continuation else'R14_SWISS_MATCHED_COMPARISON') or authority.get('executionAuthorized')is not True or authority.get('macTestWindows')!={'count':1,'maximumSecondsEach':3000,'maximumRequestsEach':234,'allowedKinds':kinds}:raise ValueError('swiss_explicit_new_window_required')
  state=read(cloud_state);receipt=read(checkpoint/'receipt.json');freeze=read(evaluation/'freeze.json')
  if(state.get('phase')!='REMOVED'or state.get('resourcesRemoved')is not True or state.get('failure')is not None or state.get('optimizerUpdates')!=160
-  or receipt.get('step')!=160 or receipt.get('parentMlxSha256')!=R13_ADAPTER or receipt.get('factorsChangedFromParent')!=64 or sha(checkpoint/'adapters.safetensors')!=receipt.get('mlxAdapterSha256')):raise ValueError('swiss_closed_corrected_r14_required')
- if freeze.get('kind')!='R14_SWISS_DEV_AND_EXPOSED_REGRESSION_V1'or freeze.get('cases')!=116 or freeze.get('training')is not False or freeze.get('productionActivation')is not False:raise ValueError('swiss_frozen_evaluation_required')
+  or receipt.get('step')!=160 or receipt.get('parentMlxSha256')!=parent_hash or receipt.get('factorsChangedFromParent')!=64 or sha(checkpoint/'adapters.safetensors')!=receipt.get('mlxAdapterSha256')):raise ValueError('swiss_closed_corrected_r14_required')
+ if freeze.get('kind')!=('R15_SWISS_TEST_AND_EXPOSED_REGRESSION_V1'if continuation else'R14_SWISS_DEV_AND_EXPOSED_REGRESSION_V1')or freeze.get('cases')!=116 or freeze.get('training')is not False or freeze.get('productionActivation')is not False:raise ValueError('swiss_frozen_evaluation_required')
  current=health();original=read(live/'model-config.json');deployment=read(live/'deployment.json')
  if not current or current.get('model')!='nuknuk-9b-r13'or current.get('adapterSha256')!=R13_ADAPTER or deployment.get('status')!='ACTIVE' or original['warmup']['model']!='nuknuk-9b-r13':raise ValueError('original_live_r13_not_ready')
  import plistlib
@@ -256,10 +260,13 @@ def prepare_swiss_comparison(root,evaluation,authorization,checkpoint,cloud_stat
   if sha(Path(original['model'])/name)!=digest:raise ValueError('swiss_base_changed')
  root.mkdir(mode=0o700);source=Path(__file__).parent;blocks=[]
  files=[PLIST,authorization,cloud_state,checkpoint/'receipt.json',live/'deployment.json',live/'model-config.json',evaluation/'freeze.json',evaluation/'cases.json',source/'nuknuk-temporal-mac-test.py',source/'nuknuk-r14-evaluate.mjs']
- for kind in('r13','r14'):
+ if continuation:
+  if sha(parent_checkpoint/'adapters.safetensors')!=parent_hash or read(parent_checkpoint/'receipt.json').get('step')!=160:raise ValueError('swiss_exact_r14_parent_required')
+  files.extend([parent_checkpoint/'adapters.safetensors',parent_checkpoint/'mlx-adapter-config.json',parent_checkpoint/'receipt.json'])
+ for kind in kinds:
   model_root=root/kind;(model_root/'runtime').mkdir(parents=True);(model_root/'adapter').mkdir()
-  adapter=Path(original['adapter'])if kind=='r13'else checkpoint
-  digest=R13_ADAPTER if kind=='r13'else receipt['mlxAdapterSha256'];alias='nuknuk-9b-swiss-compare-'+kind
+  adapter=parent_checkpoint if continuation and kind=='r14'else Path(original['adapter'])if kind=='r13'else checkpoint
+  digest=parent_hash if continuation and kind=='r14'else R13_ADAPTER if kind=='r13'else receipt['mlxAdapterSha256'];alias='nuknuk-9b-swiss-compare-'+kind
   shutil.copyfile(adapter/'adapters.safetensors',model_root/'adapter/adapters.safetensors')
   shutil.copyfile(adapter/('adapter_config.json'if kind=='r13'else'mlx-adapter-config.json'),model_root/'adapter/adapter_config.json')
   if sha(model_root/'adapter/adapters.safetensors')!=digest or sha(model_root/'adapter/adapter_config.json')!='b31013cd9d43e92b94b6c23f8459f64cdd8de87eeeaa6eb2e813e8cd5590f68a':raise ValueError('swiss_adapter_identity_changed')
@@ -274,14 +281,14 @@ def prepare_swiss_comparison(root,evaluation,authorization,checkpoint,cloud_stat
   if len(requests)!=116 or any(r['body']['model']!=alias for r in requests)or config['warmup']['model']!=alias:raise ValueError('swiss_request_inventory_changed')
   write(model_root/'model-config.json',config);files.extend([evaluation/(kind+'-requests.json'),evaluation/(kind+'-warmup.json')]);files.extend(p for p in model_root.rglob('*')if p.is_file())
   blocks.append({'kind':kind,'count':116,'root':str(evaluation),'runtimeRoot':str(model_root),'modelAlias':alias,'adapterSha256':digest})
- write(root/'plan.json',{'kind':'R14_AUTHORIZED_SWISS_COMPARISON','originalModelAlias':'nuknuk-9b-r13','originalAdapterSha256':R13_ADAPTER,'originalLiveDirectory':str(live),'originalPlistSha256':sha(PLIST),'evaluation':str(evaluation),'blocks':blocks,'boundFiles':{str(p):sha(p)for p in files},'maxOutageSeconds':3000,'evaluationBudgetSeconds':2700,'independentRestoreAtSeconds':2760,'executionAuthorized':True,'productionActivation':False})
+ write(root/'plan.json',{'kind':'R15_AUTHORIZED_SWISS_COMPARISON'if continuation else'R14_AUTHORIZED_SWISS_COMPARISON','originalModelAlias':'nuknuk-9b-r13','originalAdapterSha256':R13_ADAPTER,'originalLiveDirectory':str(live),'originalPlistSha256':sha(PLIST),'evaluation':str(evaluation),'blocks':blocks,'boundFiles':{str(p):sha(p)for p in files},'maxOutageSeconds':3000,'evaluationBudgetSeconds':2700,'independentRestoreAtSeconds':2760,'executionAuthorized':True,'productionActivation':False})
  print(json.dumps({'phase':'SWISS_COMPARISON_PREPARED','casesPerModel':116,'maximumPauseMinutes':50}),flush=True)
 
 
 def run_fresh_comparison(root,plan):
  if any(Path(block['runtimeRoot'])!=root/block['kind']for block in plan['blocks']):raise ValueError('fresh100_runtime_path_changed')
  if(root/'timing.json').exists():raise ValueError('mac_test_already_started')
- swiss=plan.get('kind')=='R14_AUTHORIZED_SWISS_COMPARISON'
+ swiss=plan.get('kind')in('R14_AUTHORIZED_SWISS_COMPARISON','R15_AUTHORIZED_SWISS_COMPARISON')
  current=health();expected_alias='nuknuk-9b-r13'if swiss else'nuknuk-9b-r10';expected_adapter=R13_ADAPTER if swiss else R10
  if not current or current.get('model')!=expected_alias or current.get('adapterSha256')!=expected_adapter:raise ValueError('original_model_not_ready')
  started=time.time();write(root/'timing.json',{'parentPid':os.getpid(),'pauseStartedAt':started,'watchdogRestoreAt':started+plan['independentRestoreAtSeconds'],'maxOutageSeconds':plan['maxOutageSeconds']})
@@ -325,13 +332,13 @@ def run_fresh_comparison(root,plan):
   print(json.dumps({'phase':'R13_RESTORED'if swiss else'R10_RESTORED','pauseSeconds':round(time.time()-started,2)}),flush=True)
 
 if __name__=='__main__':
- p=argparse.ArgumentParser(description=__doc__);p.add_argument('mode',choices=['prepare','prepare-r12','prepare-fresh','prepare-swiss','run','watch']);p.add_argument('--root',type=Path,required=True)
+ p=argparse.ArgumentParser(description=__doc__);p.add_argument('mode',choices=['prepare','prepare-r12','prepare-fresh','prepare-swiss','run','watch']);p.add_argument('--root',type=Path,required=True);p.add_argument('--parent-checkpoint',type=Path)
  for name in ['operation','checkpoint','evaluation','live-directory']:p.add_argument('--'+name,type=Path)
  p.add_argument('--cloud-state',type=Path);p.add_argument('--kind',choices=['r10','r12','r13']);p.add_argument('--authorization',type=Path);a=p.parse_args();root=a.root.resolve()
  if a.mode=='prepare':prepare(root,a.operation.resolve(),a.checkpoint.resolve(),a.evaluation.resolve())
  elif a.mode=='prepare-r12':prepare_repair(root,a.operation.resolve(),a.evaluation.resolve(),a.kind,a.authorization.resolve(),a.checkpoint.resolve()if a.checkpoint else None,a.cloud_state.resolve()if a.cloud_state else None)
  elif a.mode=='prepare-fresh':prepare_fresh_comparison(root,a.evaluation.resolve(),a.authorization.resolve(),a.checkpoint.resolve(),a.cloud_state.resolve())
- elif a.mode=='prepare-swiss':prepare_swiss_comparison(root,a.evaluation.resolve(),a.authorization.resolve(),a.checkpoint.resolve(),a.cloud_state.resolve(),a.live_directory.resolve())
+ elif a.mode=='prepare-swiss':prepare_swiss_comparison(root,a.evaluation.resolve(),a.authorization.resolve(),a.checkpoint.resolve(),a.cloud_state.resolve(),a.live_directory.resolve(),a.parent_checkpoint.resolve()if a.parent_checkpoint else None)
  elif a.mode=='watch':watch(root)
  else:
   def interrupted(_s,_f):raise KeyboardInterrupt()
