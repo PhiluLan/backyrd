@@ -421,8 +421,11 @@ try {
   await cards.first().getByText("12 Bewertungen",{exact:true}).waitFor();
   await cards.first().getByText("Gemütlich",{exact:true}).waitFor();
   await cards.first().getByText("Geschlossen",{exact:true}).waitFor();
-  for(let attempt=0;attempt<40&&!state.interactions.some(row=>row.eventType==="candidate_impression");attempt++)await page.waitForTimeout(100);
-  assert.ok(state.interactions.some(row=>row.eventType==="candidate_impression"&&row.candidateId===spots[0].spotId));
+  for(let attempt=0;attempt<40&&!state.interactions.some(row=>row.eventType==="candidate_impression"&&row.candidateId===spots[0].spotId);attempt++)await page.waitForTimeout(100);
+  assert.ok(state.interactions.some(row=>row.eventType==="candidate_impression"&&row.candidateId===spots[0].spotId), JSON.stringify({
+    interactions: state.interactions, firstCard: await cards.first().boundingBox(),
+    list: await page.getByTestId("wohin-result-list").evaluate(node => ({ width: node.clientWidth, height: node.clientHeight, scrollLeft: node.scrollLeft, scrollWidth: node.scrollWidth })),
+  }));
   assert.equal(state.interactions.some(row=>row.eventType==="candidate_impression"&&row.candidateId===spots.at(-1).spotId),false,"offscreen pages must not record impressions");
   const hero=await cards.first().boundingBox();
   assert.ok(hero&&hero.height>650,"the swipe presentation fills the available screen");

@@ -73,7 +73,15 @@ export function buildNuknukDialogueUpdate(prompt: Prompt, previous: LunaMeaningO
   // carries those facts; later answers may explicitly replace them.
   const stripped = prompt.instructions.replace(/\nORIGINALGEBUNDENE (?:GELDGRENZE|AKTIVITÄTSABLEHNUNGEN):[\s\S]*$/u, '');
   const temporalPolicy = prompt.instructions.indexOf('\nR12 BESUCHSZEIT');
-  const instructions = stripped + (stripped !== prompt.instructions && temporalPolicy >= 0 ? prompt.instructions.slice(temporalPolicy) : '');
+  const reference = /^NORMALIZATION_REFERENCE \(nur Rechenhilfe[^\n]*\n[^\n]*\n/mu.exec(prompt.instructions);
+  if (preserveFamilies && !reference) throw Error('nuknuk_dialogue_reference_missing');
+  // Keep the frozen cache prefix and reference verbatim. First-request examples
+  // are redundant with the checked previous meaning and can exhaust the Mac's
+  // context budget before the atomic update has room to answer.
+  const instructions = preserveFamilies
+    ? prompt.instructions.slice(0, reference!.index + reference![0].length)
+      + (temporalPolicy >= 0 ? prompt.instructions.slice(temporalPolicy) : '')
+    : stripped + (stripped !== prompt.instructions && temporalPolicy >= 0 ? prompt.instructions.slice(temporalPolicy) : '');
   return {
     ...prompt,
     instructions:instructions + `

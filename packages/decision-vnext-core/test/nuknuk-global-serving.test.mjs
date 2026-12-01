@@ -82,3 +82,19 @@ test('native operation preparation preserves the serving schema and adds the R12
  const launcher=servingLauncher('prefix /old/op\nstop() {\n wait "$model_pid"\n}\ntrap stop EXIT\nsuffix /old/op','/old/op','/new/op');
  assert.ok(!launcher.includes('/old/op'));assert.match(launcher,/stop_deadline/);assert.doesNotMatch(launcher,/wait "\$model_pid"/);
 });
+
+test('R12 atomic instructions retain the exact reference prefix without duplicating first-request examples',async()=>{
+ const {buildNuknukR12SearchRequest}=await import('../dist/nuknuk-r12-profile.js');
+ const {buildNuknukDialogueUpdate}=await import('../dist/nuknuk-dialogue.js');
+ const prompt=buildNuknukR12SearchRequest({query:'Heute Abend in Basel essen, höchstens 30 Franken.',reference});
+ const previous={entities:[],facts:[],logic:null,bindings:[],extensions:[],uncertainties:[],weatherConditions:[]};
+ const update=buildNuknukDialogueUpdate(prompt,previous,[{question:null,answer:'Neu höchstens 50 Franken.'}],true);
+ const clock=/^NORMALIZATION_REFERENCE \(nur Rechenhilfe[^\n]*\n[^\n]*\n/mu.exec(prompt.instructions);
+ assert.ok(clock);
+ assert.ok(update.instructions.startsWith(prompt.instructions.slice(0,clock.index+clock[0].length)));
+ assert.match(update.instructions,/R12 BESUCHSZEIT/);
+ assert.match(update.instructions,/DIALOGAKTUALISIERUNG_V3/);
+ assert.match(update.instructions,/DIALOGAKTUALISIERUNG_R12/);
+ assert.doesNotMatch(update.instructions,/ORIGINALGEBUNDENE GELDGRENZE|KOMPAKTE SUCHÜBERGABE/);
+ assert.ok(update.instructions.length<prompt.instructions.length);
+});
