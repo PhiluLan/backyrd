@@ -37,8 +37,12 @@ function simpleSearchCriteria(query: string, reference: LibrarianReference): Sim
   const meal = '(?<quality>lecker )?essen(?: gehen)?';
   const when = '(?<day>heute|morgen|übermorgen)(?: (?<phase>abend))?';
   const where = `in (?<city>${cities})`;
-  const mealMatch = new RegExp(`^${meal}(?: ${when})?(?: ${where})?$`, 'u').exec(text)
-    ?? new RegExp(`^${meal} ${where} ${when}$`, 'u').exec(text);
+  const patterns = [
+    `${meal}(?: ${when})?(?: ${where})?`, `${meal} ${where} ${when}`,
+    `${when} ${meal}(?: ${where})?`, `${where} ${meal}(?: ${when})?`,
+    `${when} ${where} ${meal}`, `${where} ${when} ${meal}`,
+  ];
+  const mealMatch = patterns.map(pattern => new RegExp(`^${pattern}$`, 'u').exec(text)).find(Boolean);
   if (mealMatch?.groups) {
     const {quality, day, phase, city} = mealMatch.groups;
     criteria.push(['food.meal', 'REQUIRED', 'meal']);

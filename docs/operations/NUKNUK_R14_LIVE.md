@@ -103,8 +103,8 @@ these findings come from controlled model reproductions.
 The existing deterministic simple-search path now also accepts a closed meal
 sentence grammar: optional `lecker`, `essen`/`essen gehen`, optional
 `heute`/`morgen`/`übermorgen` with optional `Abend`, and an optional destination
-from the existing Basel discovery municipality catalog. With both destination
-and time, either suffix order is accepted; capitalization is immaterial. Every
+from the existing Basel discovery municipality catalog. The meal, destination
+and time blocks may occur in either order; capitalization is immaterial. Every
 word must match. Other cities, dietary requirements, company, budgets, negations,
 conditions, multiple activities and additional time details use the ordinary
 model path. This is bounded software interpretation, not improved R14 weights.

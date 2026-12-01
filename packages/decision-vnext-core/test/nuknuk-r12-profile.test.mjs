@@ -53,6 +53,8 @@ test('R14 dinner regression: case/order variants preserve date, evening and plac
  const understand=await simpleProvider();
  for(const query of ['Lecker essen gehen heute Abend in basel','Lecker essen gehen in basel heute abend',
   'Lecker essen gehen in basel heute Abend','Lecker essen gehen heute abend in basel',
+  'Heute Abend lecker essen gehen in Basel', 'In Basel lecker essen gehen heute Abend',
+  'Heute Abend in Basel lecker essen gehen', 'In Basel heute Abend lecker essen gehen',
   '  LECKER  ESSEN GEHEN HEUTE ABEND IN BASEL.  ']) {
   const plan=await understand(simpleRequest(query),{},new AbortController().signal);
   assert.equal(plan.facts.find(f=>f.key==='location.destination').value.text.toLowerCase(),'basel',query);
