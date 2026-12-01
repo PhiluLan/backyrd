@@ -36,7 +36,7 @@ test("decision-v13 composes canonical Product providers without unavailable, Fou
 });
 
 test("Wohin diagnostics require the verified personal account and stay outside recorded Product data", () => {
-  assert.match(edge, /mayReturnTrace = traceRequested && provider === "nuknuk-personal" && actor.userId === personalNuknukUser/);
+  assert.match(edge, /mayReturnTrace = traceRequested && actor.userId === traceUser/);
   assert.match(edge, /if \(!mayReturnTrace \|\| !\[200, 422\]\.includes\(response.status\)\) return withCors\(response, origin\)/);
   assert.match(edge, /JSON\.stringify\(\{ result, personalTrace: trace \}\)/);
   assert.doesNotMatch(edge, /meaning\.sourceText|meaning\.source\.sourceText/);

@@ -453,7 +453,7 @@ export class DecisionProductError extends Error {
   constructor(readonly code: string, readonly status: number, readonly publicMessage: string) { super(code); this.name = "DecisionProductError"; }
 }
 
-const errorResponse = (error: DecisionProductError) => new Response(JSON.stringify({ contractVersion: PRODUCT_DECISION_VERSIONS.error, status: "UNAVAILABLE", error: { code: error.code, message: error.publicMessage }, legacyFallbackUsed: false }), { status: error.status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" } });
+const errorResponse = (error: DecisionProductError) => new Response(JSON.stringify({ contractVersion: PRODUCT_DECISION_VERSIONS.error, status: "UNAVAILABLE", error: { code: error.code, message: error.publicMessage }, legacyFallbackUsed: false }), { status: error.status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff", ...(error.code === "DECISION_NUKNUK_BUSY" ? { "retry-after": "2" } : {}) } });
 
 /** Exactly one vNext product route. No allowlist, legacy invocation, dual run or fallback hook exists. */
 export function createDecisionProductHttpHandler(ports: DecisionProductRuntimePorts): (request: Request) => Promise<Response> {

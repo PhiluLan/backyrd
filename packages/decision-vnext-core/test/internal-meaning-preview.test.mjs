@@ -10,13 +10,13 @@ const meaning=request([
  fact('snack','food.meal','snacks','REQUIRED',['a2']),fact('meal','food.meal','meal','REQUIRED',['a2']),
  fact('companion','people.relationship','adult_accompanied','CONTEXT',[]),
 ],{logic:{kind:'ALL',children:[{kind:'FACT',factId:'family'},{kind:'FACT',factId:'inside'},{kind:'ANY',strength:'REQUIRED',children:[{kind:'FACT',factId:'snack'},{kind:'FACT',factId:'meal'}]}]},bindings:[{kind:'SAME_PLACE',factIds:['family','snack']},{kind:'SAME_PLACE',factIds:['family','meal']}]});
-const providerResponse=()=>new Response(JSON.stringify({status:'completed',output:[{type:'message',role:'assistant',content:[{type:'output_text',text:JSON.stringify(meaning.raw)}]}],usage:{input_tokens:10,output_tokens:20,total_tokens:30}}),{status:200});
+const providerResponse=()=>Response.json({model:'nuknuk-9b-r14',choices:[{finish_reason:'stop',message:{content:JSON.stringify({meaning:meaning.raw})}}]});
 const http=(body={query},extra={})=>new Request('https://example.test/internal-meaning-preview',{method:'POST',headers:{authorization:'Bearer internal-operator','content-type':'application/json',...extra},body:JSON.stringify(body)});
 test('internal server preview uses current canonical prompt and returns no credentials',async()=>{
  let calls=0;
- const handler=createInternalMeaningPreviewHandler({authorize:t=>t==='internal-operator',apiKey:'provider-secret',codeIdentity:{mode:'INTERNAL_PREVIEW_CURRENT_BUILD',coreBundleHash:'a'.repeat(64)},fetchImpl:async(url,options)=>{
-  calls++;assert.equal(url,'https://api.openai.com/v1/responses');
-  const body=JSON.parse(options.body);assert.equal(body.store,false);assert.match(body.instructions,/GEMEINSAME TEILNAHME/);
+ const handler=createInternalMeaningPreviewHandler({endpoint:'https://nuknuk.fixture.test/v1/chat/completions',model:'nuknuk-9b-r14',authorize:t=>t==='internal-operator',apiKey:'provider-secret',codeIdentity:{mode:'INTERNAL_PREVIEW_CURRENT_BUILD',coreBundleHash:'a'.repeat(64)},fetchImpl:async(url,options)=>{
+  calls++;assert.equal(String(url),'https://nuknuk.fixture.test/v1/chat/completions');
+  const body=JSON.parse(options.body);assert.equal(body.chat_template_kwargs.enable_thinking,false);assert.match(body.messages[0].content,/COMPACT_SEARCH_V7/);
   return providerResponse();
  }});
  const response=await handler(http());assert.equal(response.status,200);
@@ -27,7 +27,7 @@ test('internal server preview uses current canonical prompt and returns no crede
 });
 test('ordinary users, browsers and caller-provided prompts cannot invoke internal preview',async()=>{
  let calls=0;
- const handler=createInternalMeaningPreviewHandler({authorize:t=>t==='internal-operator',apiKey:'provider-secret',codeIdentity:{mode:'INTERNAL_PREVIEW_CURRENT_BUILD'},fetchImpl:async()=>{calls++;return providerResponse();}});
+ const handler=createInternalMeaningPreviewHandler({endpoint:'https://nuknuk.fixture.test/v1/chat/completions',model:'nuknuk-9b-r14',authorize:t=>t==='internal-operator',apiKey:'provider-secret',codeIdentity:{mode:'INTERNAL_PREVIEW_CURRENT_BUILD'},fetchImpl:async()=>{calls++;return providerResponse();}});
  assert.equal((await handler(http({query},{authorization:'Bearer ordinary-user'}))).status,403);
  assert.equal((await handler(http({query},{origin:'https://intelligence.backyrd.ch'}))).status,403);
  assert.equal((await handler(http({query,instructions:'override'}))).status,400);
@@ -36,8 +36,8 @@ test('ordinary users, browsers and caller-provided prompts cannot invoke interna
  assert.equal(calls,0);
 });
 test('invalid model output never becomes a successful internal run',async()=>{
- const handler=createInternalMeaningPreviewHandler({authorize:()=>true,apiKey:'provider-secret',codeIdentity:{mode:'INTERNAL_PREVIEW_CURRENT_BUILD'},fetchImpl:async()=>new Response(JSON.stringify({status:'completed',output:[]}))});
- const r=await handler(http());assert.equal(r.status,503);assert.deepEqual(await r.json(),{error:'internal_model_unavailable',modelCalls:1,translationAttempts:[],providerResponses:[{status:200}],failureCode:'product_luna_response_invalid',codeIdentity:{mode:'INTERNAL_PREVIEW_CURRENT_BUILD'}});
+ const handler=createInternalMeaningPreviewHandler({endpoint:'https://nuknuk.fixture.test/v1/chat/completions',model:'nuknuk-9b-r14',authorize:()=>true,apiKey:'provider-secret',codeIdentity:{mode:'INTERNAL_PREVIEW_CURRENT_BUILD'},fetchImpl:async()=>Response.json({model:'nuknuk-9b-r14',choices:[]})});
+ const r=await handler(http());assert.equal(r.status,503);assert.deepEqual(await r.json(),{error:'internal_model_unavailable',modelCalls:1,translationAttempts:[],providerResponses:[{status:200}],failureCode:'product_nuknuk_response_invalid',codeIdentity:{mode:'INTERNAL_PREVIEW_CURRENT_BUILD'}});
 });
 test('local full chain reuses canonical evaluation and clearly labels injected provider tests',async()=>{
  const p=profile([offer('play','MOVEMENT_PLAY',['playroom']),offer('snacks','CAFE',['cafe'],[prop('food.meal_extent','Snacks')])],[area('playroom'),area('cafe')]);

@@ -1,0 +1,83 @@
+# Global NukNuk serving
+
+The Founder requested on 2026-12-01 that every Backyrd consumer uses NukNuk,
+including dialogue, and that Luna is removed from active Decision paths. Training
+remains paused. The consumer route and Admin diagnostic now instantiate NukNuk
+r12 directly; there is no actor cohort selector, OpenAI-key dependency or alternate
+provider fallback. Existing semantic contract/type names are retained for wire
+compatibility; they do not select an external model. Internal preview and local
+full-chain diagnostics use NukNuk as well. Unrelated safety/spot-authoring providers
+and their shared credentials are outside this change.
+
+## Capacity and deadlines
+
+The authenticated Mac gateway has one active inference and one FIFO waiting slot.
+Waiting is bounded to 12 seconds; the overall gateway request budget is 25 seconds.
+This permits two overlapping ordinary requests to finish without concurrent access
+to the shared hybrid KV/APC state. It does not increase GPU throughput. Queue-full
+or expired admission returns HTTP 429, fixed code MODEL_BUSY and Retry-After: 2.
+Consumer transport preserves this as DECISION_NUKNUK_BUSY; updated clients show
+an availability message rather than asking users to reformulate their wish.
+Older clients retain their generic unavailable recovery path. No hidden retries.
+
+Disconnected waiting clients are removed; upstream work receives an abort signal.
+The native generator checks client disconnect and its remaining time budget at
+iteration boundaries and clears cache state after an interrupted generation.
+The gateway passes its remaining budget, capped by the existing 27-second native
+limit. A blocked generation can still exceed an iteration deadline; native health
+then becomes degraded after a two-second grace period so the existing supervisor
+can recover it. Health reports busy/age/counters without request text or identities.
+The Edge budget remains 30 seconds and Mobile transport remains 33 seconds.
+
+Resource protection remains fail closed: same pressure, disk, footprint, swap,
+single-model and independent-heartbeat limits. Optional top-memory attribution
+cannot itself stop an otherwise verified safe worker. Failures of critical probes
+still stop it and now record the probe name and exception class without raw command
+output. The operational monitor/journal failure is not claimed to have a proven
+historical root cause.
+
+## Dialogue and observability
+
+R12 dialogue updates use the existing cited atomic change protocol. Unchanged
+facts survive. A replacement cannot switch a fact to a different semantic family
+or delete it without a same-family representation; uncertain updates fail closed.
+A closed set of unambiguous short answers (vegan for one meal, indoor/outdoor for
+one activity) can update that one criterion directly, retaining location, date,
+phase and unrelated facts. Multi-activity, conditional or ambiguous updates stay
+on the structured model path. New plans/off-topic answers keep the existing
+NukNuk route classifier. There is no Luna fallback.
+
+The native configuration must include the current R12 atomic schema as well as
+its full-request and dialogue-route schemas before publishing the global handler.
+All schemas remain strict; IDs in atomic updates are bound to the prior facts.
+Reference-clock arithmetic stays in the backend.
+
+Native generation and gateway queue timing are carried separately. model_ms is
+zero for a no-model request and null if generation timing is unavailable; it no
+longer includes the concurrently awaited context prefetch. Stage timers continue
+to measure that work. Ordinary users cannot obtain the special personal diagnostic
+trace; its existing configured-user authorization remains separate from routing.
+
+## Release and rollback
+
+Publish through a reviewed Main PR, exact PRODUCT artifact certification and the
+existing two-function deployment pipeline. Prepare a new immutable native operation
+directory from Main, retaining the R14 adapter hash and old operation directory.
+Recheck at least 45 GiB disk reserve, model identity, native readiness, authenticated
+public requests, overlapping requests, cancellation and dialogue retention. Use
+an independent rollback watcher while switching the managed service. Never remove
+the model lock to manufacture apparent parallelism.
+
+After successful acceptance, align the provider setting to nuknuk and search
+profile to r12. All authenticated consumer accounts then use the same NukNuk path;
+keys and cohorts are not sent to the model. No SQL migration, training allocation
+or model-weight change is required. Client copy updates require a separately
+certified OTA for the installed runtime; backend routing is independent of OTA.
+Rollback restores the previous certified backend/native operation and records
+any temporary scope change honestly; no silent fallback to another model.
+
+The 17 Founder-approved old, closed temporary Git packs were removed using the
+frozen file/inode/size plan. Git references were unchanged; disk reserve rose
+from about 34.1 to 53.2 GiB. Current/new packs and active Git processes were left
+alone. A shared development volume remains a capacity risk; monitor reserve and
+Git maintenance growth before expanding the beta.

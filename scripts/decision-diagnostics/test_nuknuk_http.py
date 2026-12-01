@@ -79,5 +79,78 @@ class HTTPContract(unittest.TestCase):
                 thread.join(2)
 
 
+class LiveTransportBoundaries(unittest.TestCase):
+    def run_server(self, fake):
+        from contextlib import contextmanager
+        @contextmanager
+        def server_context():
+            servers = []
+            def factory(_address, handler):
+                server = ThreadingHTTPServer(('127.0.0.1', 0), handler)
+                servers.append(server)
+                return server
+            with patch.object(runtime, 'ThreadingHTTPServer', factory):
+                worker = threading.Thread(target=runtime.serve, args=(fake, 0), daemon=True)
+                worker.start()
+                for _ in range(200):
+                    if servers: break
+                    threading.Event().wait(.005)
+                server = servers[0]
+                try: yield f'http://127.0.0.1:{server.server_port}'
+                finally:
+                    server.shutdown(); server.server_close(); worker.join(2)
+        return server_context()
+
+    def test_expired_active_work_is_degraded_and_late_result_is_not_success(self):
+        started, release = threading.Event(), threading.Event()
+        class Fake:
+            lock = threading.Lock()
+            config = {'model':'fixture','adapter':'fixture','prefixSha256':'0'*64}
+            def complete(self, value, **options):
+                started.set(); release.wait(4)
+                return {'model':runtime.ALIAS,'choices':[]}
+        with self.run_server(Fake()) as url:
+            statuses = []
+            def request():
+                try: statuses.append(urlopen(Request(url+'/v1/chat/completions',data=b'{}',headers={'X-Nuknuk-Time-Budget-Ms':'20'}),timeout=5).status)
+                except HTTPError as e: statuses.append(e.code)
+            caller=threading.Thread(target=request); caller.start(); self.assertTrue(started.wait(1))
+            threading.Event().wait(2.1)
+            with self.assertRaises(HTTPError) as error: urlopen(url+'/health')
+            self.assertEqual(error.exception.code,503)
+            self.assertEqual(json.load(error.exception)['status'],'degraded')
+            release.set(); caller.join(2)
+            self.assertEqual(statuses,[504])
+            health=json.load(urlopen(url+'/health'))
+            self.assertEqual(health['status'],'ready'); self.assertFalse(health['busy'])
+
+    def test_client_disconnect_cancels_work_and_releases_the_model_slot(self):
+        import socket, time
+        started, cancelled = threading.Event(), threading.Event()
+        class Fake:
+            lock = threading.Lock()
+            config = {'model':'fixture','adapter':'fixture','prefixSha256':'0'*64}
+            calls = 0
+            def complete(self, value, **options):
+                self.calls += 1
+                if self.calls == 1:
+                    started.set()
+                    deadline=time.monotonic()+2
+                    while time.monotonic()<deadline:
+                        if options['cancelled']():
+                            cancelled.set(); raise ConnectionError('fixture_disconnected')
+                        threading.Event().wait(.005)
+                    raise AssertionError('Disconnected work was retained')
+                return {'model':runtime.ALIAS,'choices':[]}
+        with self.run_server(Fake()) as url:
+            port=int(url.rsplit(':',1)[1]); client=socket.create_connection(('127.0.0.1',port))
+            client.sendall(b'POST /v1/chat/completions HTTP/1.1\r\nHost: localhost\r\nContent-Length: 2\r\n\r\n{}')
+            self.assertTrue(started.wait(1)); client.close(); self.assertTrue(cancelled.wait(1))
+            for _ in range(100):
+                if not json.load(urlopen(url+'/health'))['busy']:break
+                threading.Event().wait(.005)
+            self.assertEqual(urlopen(Request(url+'/v1/chat/completions',data=b'{}')).status,200)
+
+
 if __name__ == '__main__':
     unittest.main()

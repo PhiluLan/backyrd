@@ -10,6 +10,8 @@ import hashlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
+import socket
+import select
 from pathlib import Path
 import threading
 import time
@@ -118,9 +120,16 @@ class Runtime:
         self.coordinator = APCCoordinator(self.manager, self.model.language_model)
         self.complete(config['warmup'])
 
-    def complete(self, value):
+    def complete(self, value, *, cancelled=None, budget_seconds=27):
         from mlx_vlm.generate import stream_generate
         from mlx_vlm.structured import build_json_schema_logits_processor
+        started = time.monotonic()
+        def check_budget():
+            if cancelled is not None and cancelled():
+                raise ConnectionError('request_cancelled')
+            if time.monotonic() - started > budget_seconds:
+                raise TimeoutError('response_deadline_exceeded')
+        check_budget()
         messages = validate_request(value, self.config['schema'], self.config.get('additionalSchemas', []))
         routing = value['max_tokens'] == 96
         prompt = self.tokenizer.apply_chat_template(messages, tokenize=False, add_generation_prompt=True, enable_thinking=False)
@@ -132,18 +141,17 @@ class Runtime:
         if not routing and (not self.coordinator.enabled or self.coordinator.strategy != 'checkpoint' or self.coordinator.checkpoint_lengths(ids, set()) != [BOUNDARY]):
             raise ValueError('checkpoint_policy_invalid')
         grammar = build_json_schema_logits_processor(self.tokenizer, value['response_format']['json_schema']['schema'])
-        started = time.monotonic()
+        check_budget()
         generation = stream_generate(self.model, self.processor, prompt, max_tokens=min(value['max_tokens'], 5120-len(ids)),
             temperature=0, top_p=1, top_k=0, prefill_step_size=4096, logits_processors=[grammar],
             apc_manager=None if routing else self.manager, apc_tenant='backyrd-r10-static-prefix')
         text, final = '', None
         try:
             for part in generation:
+                check_budget()
                 text += part.text
                 if part.finish_reason is not None:
                     final = part
-                if time.monotonic() - started > 27:
-                    raise TimeoutError('response_deadline_exceeded')
         except Exception:
             self.manager.clear()
             raise
@@ -160,6 +168,8 @@ class Runtime:
 
 
 def serve(runtime, port):
+    stats = {'active_since': None, 'deadline': None, 'last_success': time.monotonic(),
+             'completed': 0, 'failed': 0}
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *args):
             pass
@@ -179,7 +189,14 @@ def serve(runtime, port):
         def do_GET(self):
             if self.path != '/health':
                 return self.send(404, {})
-            self.send(200, {'status': 'ready', 'model': ALIAS, 'loaded_model': runtime.config['model'],
+            now = time.monotonic()
+            expired = stats['deadline'] is not None and now > stats['deadline'] + 2
+            self.send(503 if expired else 200, {'status': 'degraded' if expired else 'ready',
+                'busy': stats['active_since'] is not None,
+                'inflightMs': round((now - stats['active_since']) * 1000) if stats['active_since'] is not None else None,
+                'lastSuccessAgeMs': round((now - stats['last_success']) * 1000),
+                'completedRequests': stats['completed'], 'failedRequests': stats['failed'],
+                'model': ALIAS, 'loaded_model': runtime.config['model'],
                 'loaded_adapter': runtime.config['adapter'], 'adapterSha256': ADAPTER_HASH,
                 'prefixSha256': runtime.config['prefixSha256'], 'staticPrefixTokens': BOUNDARY})
 
@@ -194,12 +211,35 @@ def serve(runtime, port):
                 if self.headers.get('Transfer-Encoding') or not 0 < size <= 65536:
                     return self.send(413, {'error': 'body_size_invalid'})
                 value = json.loads(self.rfile.read(size))
-                self.send(200, runtime.complete(value))
+                budget_ms = int(self.headers.get('X-Nuknuk-Time-Budget-Ms', '27000'))
+                if not 1 <= budget_ms <= 27000:
+                    raise ValueError('request_budget_invalid')
+                def cancelled():
+                    try:
+                        readable, _, _ = select.select([self.connection], [], [], 0)
+                        return bool(readable) and self.connection.recv(1, socket.MSG_PEEK) == b''
+                    except OSError:
+                        return True
+                stats['active_since'] = time.monotonic()
+                stats['deadline'] = stats['active_since'] + budget_ms / 1000
+                result = runtime.complete(value, cancelled=cancelled, budget_seconds=budget_ms / 1000)
+                if time.monotonic() > stats['deadline']:
+                    raise TimeoutError('response_deadline_exceeded')
+                result['timing'] = {'inference_ms': round((time.monotonic() - stats['active_since']) * 1000)}
+                stats['last_success'] = time.monotonic()
+                stats['completed'] += 1
+                self.send(200, result)
             except (ValueError, TypeError, KeyError):
                 self.send(422, {'error': 'request_or_output_invalid'})
+            except TimeoutError:
+                stats['failed'] += 1
+                self.send(504, {'error': 'model_timeout'})
             except Exception:
+                stats['failed'] += 1
                 self.send(503, {'error': 'model_unavailable'})
             finally:
+                stats['active_since'] = None
+                stats['deadline'] = None
                 runtime.lock.release()
     ThreadingHTTPServer(('127.0.0.1', port), Handler).serve_forever()
 

@@ -22,6 +22,7 @@ export function summarizeNuknukActivity(input: {
   calls: readonly ("full" | "dialogue" | "simple")[];
   dialogue: boolean;
   elapsedMs: number;
+  modelDurationMs?: number | null;
 }): Omit<NuknukActivityRow, "id" | "recorded_at"> {
   const { response, failure, stages, calls } = input;
   const count = response ? response.candidates.length : null;
@@ -36,10 +37,10 @@ export function summarizeNuknukActivity(input: {
     clarification: Boolean(response?.clarification) || outcome === "CLARIFICATION",
     candidate_count: count,
     model_calls: calls.length,
-    model_ms: stages.find(stage => stage.stage === "INTERPRETATION")?.operationMs ?? null,
+    model_ms: calls.length === 0 ? 0 : input.modelDurationMs ?? null,
     librarian_ms: stages.find(stage => stage.stage === "EVALUATION")?.operationMs ?? null,
     total_ms: Math.round(input.elapsedMs),
-    failure_stage: outcome === "TIMEOUT" || outcome === "ERROR"
+    failure_stage: outcome === "TIMEOUT" || outcome === "ERROR" || outcome === "UNRESOLVED"
       ? failureStages.find(stage => stage === failure?.stage) ?? null : null,
   };
 }

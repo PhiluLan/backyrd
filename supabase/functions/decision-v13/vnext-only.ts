@@ -9,9 +9,8 @@ import {
   type DecisionProductRpcClient,
 } from "../../../packages/decision-vnext-core/dist/product-decision-production-adapter.js";
 import { createDecisionProductHttpHandler, decisionCandidateOrderReason, type DecisionProductRuntimePorts } from "../../../packages/decision-vnext-core/dist/product-decision.js";
-import { createDecisionProductLunaProvider } from "../../../packages/decision-vnext-core/dist/product-luna-provider.js";
 import { summarizeNuknukActivity } from "../../../packages/decision-vnext-core/dist/nuknuk-activity-summary.js";
-import { createDecisionProductNuknukProvider, selectProductNuknuk } from "../../../packages/decision-vnext-core/dist/product-nuknuk-provider.js";
+import { createDecisionProductNuknukProvider } from "../../../packages/decision-vnext-core/dist/product-nuknuk-provider.js";
 
 import type { LibrarianRequest } from "../../../packages/decision-vnext-core/dist/product-luna-librarian.js";
 import type { LibrarianSearchResult } from "../../../packages/decision-vnext-core/dist/product-librarian-matching.js";
@@ -163,38 +162,36 @@ Deno.serve(async (request: Request) => {
     const rpc = rpcClient(service);
     // Fresh ports per request: the authenticated actor is request-local and
     // can never leak across concurrent Edge requests.
-    const provider = Deno.env.get("BACKYRD_DECISION_UNDERSTANDING_PROVIDER") ?? "luna";
-    if (provider !== "luna" && provider !== "nuknuk" && provider !== "nuknuk-personal") {
-      throw new Error("decision_understanding_provider_invalid");
-    }
-    const personalNuknukUser = provider === "nuknuk-personal" ? required("BACKYRD_NUKNUK_PERSONAL_USER_ID") : undefined;
-    if (personalNuknukUser !== undefined && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(personalNuknukUser)) {
-      throw new Error("decision_nuknuk_personal_user_invalid");
-    }
-    const config = configuration(provider !== "luna");
+    // The consumer route has exactly one understanding provider for every actor.
+    const provider = "nuknuk";
     const aiEnabled = Deno.env.get("BACKYRD_DECISION_AI_INTENT_ENABLED") === "true";
-    const luna = () => createDecisionProductLunaProvider({ apiKey: required("OPENAI_API_KEY") });
+    const traceUser = Deno.env.get("BACKYRD_NUKNUK_PERSONAL_USER_ID");
+    const config = configuration(true);
     const started = performance.now();
     let selectedNuknuk = false;
     let dialogue = false;
     let completed: DecisionProductResponse | undefined;
     let failure: { stage: string; code: string } | undefined;
     const calls: ("full" | "dialogue" | "simple")[] = [];
-    const configuredSearchProfile = Deno.env.get("BACKYRD_NUKNUK_PERSONAL_SEARCH_PROFILE");
-    const searchProfile = configuredSearchProfile === "r12" ? "r12" as const : configuredSearchProfile === "r10" ? "r10" as const : undefined;
-    const personalCandidate = provider === "nuknuk-personal" && Deno.env.get("BACKYRD_NUKNUK_PERSONAL_SEARCH_PROFILE") === "r15";
+    const searchProfile = "r12";
+    let nativeModelMs = 0;
+    let nativeTimingKnown = true;
+    let timingResponses = 0;
     const nuknuk = () => createDecisionProductNuknukProvider({
       endpoint: required("BACKYRD_NUKNUK_ENDPOINT"),
       apiKey: required("BACKYRD_NUKNUK_API_KEY"),
       model: required("BACKYRD_NUKNUK_MODEL"),
-      ...(searchProfile ? { searchProfile } : {}),
+      searchProfile,
       routeDialogue: request.headers.get("x-backyrd-dialogue-choice") === "1",
-      clarifyDialogue: personalCandidate,
-      repairCompactMeaning: personalCandidate,
-      includePurposeInstructions: personalCandidate,
       onModelCall: mode => calls.push(mode),
+      onModelTiming: timing => {
+        timingResponses++;
+        if (timing.inferenceMs === null) nativeTimingKnown = false;
+        else nativeModelMs += timing.inferenceMs;
+        console.info(JSON.stringify({event:"nuknuk_model_timing",queueMs:timing.queueMs,inferenceMs:timing.inferenceMs}));
+      },
       onDialogue: () => { dialogue = true; },
-      fastSimpleSearch: (personalCandidate || provider === "nuknuk-personal" && searchProfile === "r12") && Deno.env.get("BACKYRD_NUKNUK_FAST_SIMPLE_SEARCH") !== "false",
+      fastSimpleSearch: Deno.env.get("BACKYRD_NUKNUK_FAST_SIMPLE_SEARCH") !== "false",
     });
     const traceRequested = request.headers.get("x-backyrd-personal-trace") === "1";
     let mayReturnTrace = false;
@@ -202,11 +199,10 @@ Deno.serve(async (request: Request) => {
     let search: LibrarianSearchResult | undefined;
     const understandingProvider: NonNullable<DecisionProductRuntimePorts["understand"]> = async (input, actor, signal) => {
       if (!aiEnabled) throw new Error("product_understanding_disabled");
-      const useNuknuk = selectProductNuknuk({ provider, actorUserId: actor.userId, personalUserId: personalNuknukUser,
-        ...(searchProfile ? { searchProfile } : {}), query: input.naturalLanguage });
-      selectedNuknuk = useNuknuk;
-      mayReturnTrace = traceRequested && provider === "nuknuk-personal" && actor.userId === personalNuknukUser;
-      return (useNuknuk ? nuknuk() : luna())(input, actor, signal);
+      selectedNuknuk = true;
+      // Retain the existing diagnostic trace authorization, not the old cohort.
+      mayReturnTrace = traceRequested && actor.userId === traceUser;
+      return nuknuk()(input, actor, signal);
     };
     const ports = createDecisionProductProductionPorts({
       rpc,
@@ -224,10 +220,10 @@ Deno.serve(async (request: Request) => {
       interactionAuthority: createDecisionProductRpcInteractionAuthorityProvider(rpc),
       learningPort: createDecisionProductRpcLearningPort(rpc, config.identity),
       understandingProvider,
-      feedbackModelIdentity: () => ({ provider: selectedNuknuk ? "nuknuk" : "luna",
+      feedbackModelIdentity: () => ({ provider,
         model: selectedNuknuk ? required("BACKYRD_NUKNUK_MODEL") : null,
         weights_hash: selectedNuknuk ? Deno.env.get("BACKYRD_NUKNUK_WEIGHTS_HASH") ?? null : null,
-        instruction_profile: selectedNuknuk ? searchProfile ?? (personalCandidate ? "r15" : "default") : "luna" }),
+        instruction_profile: searchProfile }),
       configuration: config,
     });
     const response = await createDecisionProductHttpHandler({
@@ -248,7 +244,7 @@ Deno.serve(async (request: Request) => {
         console.info(JSON.stringify({ event: "decision_vnext_timing", outcome, stages }));
         if (!selectedNuknuk) return;
         const row = summarizeNuknukActivity({
-          response: completed, failure, stages, calls, dialogue, elapsedMs: performance.now() - started,
+          response: completed, failure, stages, calls, dialogue, modelDurationMs: nativeTimingKnown && timingResponses === calls.length ? nativeModelMs : null, elapsedMs: performance.now() - started,
         });
         const task = Promise.resolve(service.from("backyrd_nuknuk_request_activity_v1")
           .insert(row).abortSignal(AbortSignal.timeout(2_500))).then(({ error }) => {

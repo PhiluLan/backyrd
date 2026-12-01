@@ -55,6 +55,7 @@ export function decisionProductInputFailure(value) {
   }
   if (code === "DECISION_NUKNUK_NEW_PLAN") return new DecisionProductDialogueRoute("NEW_PLAN");
   if (code === "DECISION_NUKNUK_OFF_TOPIC") return new DecisionProductDialogueRoute("OFF_TOPIC");
+  if (code === "DECISION_NUKNUK_BUSY") return new DecisionProductUnavailableError("decision_nuknuk_busy");
   if (code === "DECISION_NUKNUK_UNRESOLVED") return new DecisionProductUnavailableError("decision_nuknuk_unresolved");
   return null;
 }
@@ -159,7 +160,7 @@ export async function executeDecisionProductSingleRoute({ binding, request, invo
   try { raw = await invoke(request); }
   catch (error) {
     if (error instanceof DecisionProductClarification || error instanceof DecisionProductDialogueRoute
-        || error instanceof DecisionProductUnavailableError && error.code === "decision_nuknuk_unresolved") throw error;
+        || error instanceof DecisionProductUnavailableError && ["decision_nuknuk_unresolved", "decision_nuknuk_busy"].includes(error.code)) throw error;
     throw new DecisionProductUnavailableError("decision_single_route_unavailable", error);
   }
   return Object.freeze(validateDecisionProductResponse(raw, request));

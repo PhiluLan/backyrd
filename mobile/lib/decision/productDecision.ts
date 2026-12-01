@@ -110,7 +110,7 @@ export async function invokeDecisionProduct({
         DECISION_PRODUCT_RELEASE_BINDING.transportFunction,
         { body: request, headers: { Authorization: `Bearer ${accessToken}`, "x-region": "eu-central-2", ...(onTrace ? { "x-backyrd-personal-trace": "1" } : {}), ...(supportsDialogueChoice ? { "x-backyrd-dialogue-choice": "1" } : {}) }, signal: abort.signal },
       ) as Promise<InvokeResult<unknown>>, 33_000, "decision_request_transport_timeout", () => abort.abort());
-      if (error && typeof error === "object" && "context" in error && error.context instanceof Response && error.context.status === 422) {
+      if (error && typeof error === "object" && "context" in error && error.context instanceof Response && [422, 429].includes(error.context.status)) {
         const failure = decisionProductInputFailure(unpackPersonalTrace(await error.context.json(), onTrace));
         if (failure) throw failure;
       }

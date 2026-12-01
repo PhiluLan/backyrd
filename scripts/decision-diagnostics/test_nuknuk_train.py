@@ -29,6 +29,22 @@ class TrainingBoundaryTests(unittest.TestCase):
         self.guard_lock_patch.stop()
         self.guard_lock_dir.cleanup()
 
+    def test_optional_memory_attribution_failure_keeps_critical_probes_active(self):
+        from types import SimpleNamespace
+        replies = ['1', 'total = 1M used = 0M free = 1M', '', subprocess.TimeoutExpired('top', 2)]
+        with patch.object(guard.subprocess, 'check_output', side_effect=replies), patch.object(guard.shutil, 'disk_usage', return_value=SimpleNamespace(free=100*guard.GIB)):
+            sample=guard.read_host()
+        self.assertTrue(sample['topMemorySnapshotUnavailable'])
+        self.assertEqual(sample['pressure'],1)
+        self.assertIsNone(guard.preflight_reason(sample))
+
+    def test_critical_probe_failure_has_a_safe_specific_reason(self):
+        with patch.object(guard.subprocess, 'check_output', side_effect=subprocess.TimeoutExpired('sensitive command is not logged',1)):
+            with self.assertRaises(guard.HostProbeFailure) as error: guard.read_host()
+        self.assertEqual(error.exception.probe,'memory_pressure')
+        self.assertEqual(error.exception.failure_type,'TimeoutExpired')
+        self.assertNotIn('sensitive',str(error.exception))
+
     def test_disk_reserve_blocks_before_model_start(self):
         sample = {**self.healthy, "diskFreeBytes": 29 * guard.GIB}
         with tempfile.TemporaryDirectory() as tmp, patch.object(guard.sys, "platform", "darwin"), patch.object(guard, "read_host", return_value=sample), patch.object(guard.subprocess, "Popen") as launch:
