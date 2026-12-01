@@ -153,3 +153,44 @@ Local ignored evidence is under `.local/r14-swiss/`: `reviewed-comparison.json`,
 `human-review.json`, `request-body-integrity.json`, per-model receipts and raw
 responses, `public-restoration-check.json`, and the readable `testbericht.html`.
 Weights, request traces and account material are deliberately excluded from Git.
+
+
+## R15 continuation prepared — 2026-12-01
+
+After reviewing the comparison, the Founder requested further training directly
+from R14. The next candidate is named R15 to retain an independently reversible
+R14 checkpoint. Its exact parent is corrected R14 checkpoint160, MLX
+`b585b6cf18d6b6fdad63838ded18336d0c9dcacb52ab89e689b153c163db9edb`,
+HF `1da303dd31ee840abd1a14030151c8b62b1f31c03a312743f3e48046e68c1189`.
+R13 remains live. No new Mac interruption or public activation is authorized by
+this training instruction.
+
+The new 640-row TRAIN package contains 384 targeted examples and 256 retained
+TRAIN examples (128 R13 retention and 128 earlier replay). Targeted allocation:
+168 weekday, 64 temperature, 64 sequence/same-place, 32 booking, and 56 time-boundary
+examples. Each weekday is varied within the same city/activity/time context;
+cool/warm, required/optional location change and required/preferred spontaneous
+access likewise have counterparts in every context. This removes the prior
+city/parity confounding in these contrasts. Exact previously exposed queries
+are excluded from newly authored examples.
+
+DEV contains 96 separate requests: 28 weekday, 16 temperature, 16 same-place,
+12 booking and 24 time-boundary. Another 96 TEST requests stay exclusively on the
+Mac, with different sentence frames and reference years; they never enter the
+GPU bundle. These are still synthetic diagnostics, not certified all-dialect
+coverage. Gold schema validation, native token/grammar admission, split checks
+and the independent time oracle precede allocation. The GPU package passes
+admission with 295 independently checked time targets and no truncation.
+
+Recipe: one pass, 160 updates, learning rate 5e-6, seed20261210, checkpoints80/160.
+Optimizer moments reset; represented base and adapter configuration are unchanged.
+The existing controller enforces fresh account/idle-resource checks, at most USD6
+round debit, USD2 reserve, no auto-pay and owned-Pod cleanup. At the latest planning
+check, available prepaid balance was USD5.0138911752. The full-round admission
+requires at least USD8; allocation has **not** started. The Founder was asked to
+top up while all local preparation proceeded. Recheck actual balance immediately
+before allocation; the earlier planning snapshot cannot authorize new spend.
+
+The local package and GPU-ready bundle are under `.local/r15-swiss/`. Training
+completion and quality improvement must be measured and documented separately;
+this section records preparation, not a successful training run.

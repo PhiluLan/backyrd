@@ -5,7 +5,7 @@ from pathlib import Path
 def load(name,path):
  spec=importlib.util.spec_from_file_location(name,path);m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m);return m
 
-def prepare(root,tokenizer_path):
+def prepare(root,tokenizer_path,continuation=False):
  from transformers import AutoTokenizer
  t=AutoTokenizer.from_pretrained(tokenizer_path,local_files_only=True)
  oracle=load('oracle',Path(__file__).with_name('nuknuk-temporal-data.py'))
@@ -31,8 +31,8 @@ def prepare(root,tokenizer_path):
   (data/(split.lower()+'.jsonl')).write_text(''.join(json.dumps(r,ensure_ascii=False)+'\n'for r in rows))
  native=audit.audit(data,tokenizer_path,root/'output-schema.json')
  (data/'native-surface-audit.json').write_text(json.dumps(native,indent=2)+'\n')
- freeze={'kind':'R14_R13_SWISS_CONTEXT_PACKAGE','counts':{'TRAIN':640,'DEV':96},'optimizerUpdates':0,'independentOracleMatched':checked,'durationChecks':duration,'testUploadedForTraining':False,'independentHumanReview':False,'files':{p.name:hashlib.sha256(p.read_bytes()).hexdigest()for p in data.iterdir()if p.is_file()}}
+ freeze={'kind':'R15_R14_BALANCED_SWISS_PACKAGE'if continuation else'R14_R13_SWISS_CONTEXT_PACKAGE','counts':{'TRAIN':640,'DEV':96},'optimizerUpdates':0,'independentOracleMatched':checked,'durationChecks':duration,'testUploadedForTraining':False,'independentHumanReview':False,'localTestCount':96 if continuation else 0,'files':{p.name:hashlib.sha256(p.read_bytes()).hexdigest()for p in data.iterdir()if p.is_file()}}
  (root/'training-freeze.json').write_text(json.dumps(freeze,indent=2)+'\n')
  print(json.dumps({**freeze,'nativeStatus':native['status'],'maximumTokens':native['maximumTokens']}))
 if __name__=='__main__':
- p=argparse.ArgumentParser();p.add_argument('--package',type=Path,required=True);p.add_argument('--tokenizer',type=Path,required=True);a=p.parse_args();prepare(a.package,a.tokenizer)
+ p=argparse.ArgumentParser();p.add_argument('--package',type=Path,required=True);p.add_argument('--tokenizer',type=Path,required=True);p.add_argument('--continuation',action='store_true');a=p.parse_args();prepare(a.package,a.tokenizer,a.continuation)
