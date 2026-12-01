@@ -39,3 +39,37 @@ negative same-place phrase required a different place instead of merely permitti
 a location change. Revised wording explicitly permits switching. The restart uses
 one pass to bound combined costs and reduce repetition. Its cost ledger includes
 the discarded attempt; no weights from that attempt are reused or promoted.
+
+## Lexical evidence and coverage limits
+
+The weekday distinctions and common date words were cross-checked against the
+[ETH international student handbook](https://ethz.ch/content/dam/ethz/main/education/internationales/pdf-de/handbook.pdf)
+and [Hueber's own Swiss German teaching material](https://edit.hueber.de/media/36/Menschen_A1_Kopiervorlage_Schweizerdeutsch.pdf).
+These sources confirm the Tuesday/Thursday distinction, not universal spelling
+or full dialect coverage. The [municipality of Riehen](https://www.riehen.ch/)
+itself uses the local form in its yearbook title. The synthetic sentence pairs
+are original authoring; no textbook sentences or bulk dictionary content were
+copied into the training bundle.
+
+The initial DEV is deliberately narrow: short Swiss requests in twelve known
+families, mostly coffee as the language-independent anchor. The twenty existing
+regression controls add other activities and group/context cases. This measures
+the targeted repair, not complete dialect mastery. Further regional vocabulary
+and ambiguous morning/tomorrow variants require native review and separate
+unexposed evaluation before any such coverage claim.
+
+## Prepared Mac comparison
+
+The comparison contains 96 Swiss DEV requests and twenty previously exposed
+fresh-100 regression controls, 116 per model. Both use the identical R12 protocol,
+fixed references, decoder limits, train-only warmup and 1952-token static prefix.
+The grading tests retain the Founder's accepted today default and reject invented
+money even when available duration is understood correctly.
+
+`nuknuk-temporal-mac-test.py prepare-swiss` admits only a completed corrected R14
+checkpoint 160 with the exact R13 parent, and requires a separate Founder-approved
+window: one interruption up to fifty minutes, maximum 232 measured requests.
+The existing R10/R13 comparison permissions do not authorize this interruption.
+The independent watcher restores the actual live R13 identity and unchanged
+LaunchAgent. The candidate is never publicly activated. No comparison was run
+merely by preparing these files; quality remains unmeasured until execution.

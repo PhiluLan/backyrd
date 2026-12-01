@@ -24,3 +24,9 @@ test('model identity cannot be changed to obtain a semantic score',()=>{
  assert.equal(evaluateSwissComparison(rows[0],answer(rows[0],()=>{},ALIASES.r13),'r14').ok,false);
  assert.throws(()=>evaluateSwissComparison(rows[0],answer(rows[0]),'unbound'),/kind_invalid/);
 });
+
+test('the Founder-approved today default stays accepted when no visit day is fixed',()=>{
+ const row=rows.find(r=>r.id==='r14-dev-context-0');
+ const score=evaluateSwissComparison(row,answer(row,f=>f.push({id:'default-date',key:'time.date',value:{date:row.reference.now.slice(0,10),operator:'EQ',timezone:'Europe/Zurich'},modality:'REQUIRED',basis:'INFERRED',subjectIds:[]})),'r14');
+ assert.equal(score.ok,true,JSON.stringify(score));
+});
