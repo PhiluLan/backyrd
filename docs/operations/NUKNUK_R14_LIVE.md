@@ -37,3 +37,29 @@ separate from an authenticated consumer-device App search-chain test.
 
 Training is paused by Founder instruction. Do not allocate another training Pod
 or launch another experiment until the Founder resumes training explicitly.
+
+## Verified activation
+
+Status: **ACTIVE**, 2026-12-01 13:20 UTC.
+Canonical native source: `5e06456aa5acc56b6de1421d79041aa6060b4abe`, [PR835](https://github.com/PhiluLan/backyrd/pull/835);
+CI risk gate and Product artifact certification: run46652908462, PASS.
+
+The authenticated public coffee/Bern probe passed in 7.77 seconds.
+A second public request through the production provider boundary correctly
+resolved Zug and90minutes from the current reference, in 9.13 seconds with exactly one
+model call. Independent readback confirmed the R14 model/hash, managed LaunchAgent
+and r12 profile. Exactly two runtime-setting digests changed; the other44 remained
+unchanged. The existing NukNuk personal cohort and Luna dialogue fallback remain
+in force. No authenticated consumer-device or complete recommendation-chain
+verification is claimed by these provider probes.
+
+The first start was rejected by the unchanged30-GiB disk reserve guard. The
+independent rollback restored and verified R13. After checking for inactive builds,
+only reproducible Xcode intermediate files were removed; source, final build
+products, data and models were retained. The second start passed with more than
+32GiB free. No resource threshold was weakened. R13 remains an available rollback.
+
+Training is now **PAUSED_BY_FOUNDER**. No owned training job is running and no
+new training allocation is authorized until explicit resumption. The operational
+control and full private activation receipts are under `.local/operations/` and
+`.local/r14-release-preparation/`; credentials and raw traces remain outside Git.
