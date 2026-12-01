@@ -19,9 +19,7 @@ import { AppText, HomeTypographyProvider, ProductText as Text, ProductTextInput 
 import { NuknukAvatar } from "@/components/NuknukAvatar";
 import { WohinWaitCard } from "@/components/WohinWaitCard";
 import { DecisionFeedbackCard } from "@/components/DecisionFeedbackCard";
-import { eventImageUrl } from "@/lib/events-v1";
-import { Image } from "expo-image";
-import { SpotArtwork } from "@/components/spot/SpotArtwork";
+import { DecisionResults } from "@/components/decision/DecisionResults";
 import { invokeDecisionProduct, recordDecisionProductInteraction } from "@/lib/decision/productDecision";
 import { createWohinRequest, wohinAvailability as availabilityText, visibleWohinCandidates, wohinConsiderations, wohinRecommendation, wohinClarificationQuery, wohinDiscoveryCategories, wohinDiscoveryDirections, wohinIsDiscoveryPlaceholder, wohinFollowUp, wohinLimitations, wohinPlaceMeta, wohinMessageKind, wohinOffTopicMessage } from "@/lib/decision/wohinModel";
 import { recordDecisionFailure, type DecisionFailurePhase } from "@/lib/decision/productDecisionDiagnostics";
@@ -72,32 +70,6 @@ async function withinIdentityDeadline<T>(operation: PromiseLike<T>): Promise<T> 
 }
 
 
-function DecisionResultCard({ candidate, recommendation, imageUrl, width, onOpen, onDetails }: {
-  candidate: DecisionProductCandidate; recommendation: string; imageUrl: string | null;
-  width: number; onOpen: () => void; onDetails: () => void;
-}) {
-  const { styles, color } = useWohinPresentation();
-  const provisional = candidate.tier === "UNCONFIRMED_FALLBACK" || candidate.actualAvailability === "unknown";
-  return <View style={[styles.resultCard, { width }]} testID="wohin-result-card">
-    <Pressable accessibilityRole="button" accessibilityLabel={`${candidate.presentation.name} entdecken`} onPress={onOpen} style={({ pressed }) => [styles.cardArtwork, { height: Math.round(width * 0.86) }, pressed && styles.pressed]}>
-      {candidate.presentation.event
-        ? imageUrl ? <Image source={{ uri: imageUrl }} style={StyleSheet.absoluteFill} contentFit="cover" /> : <View style={styles.eventArtwork}><Ionicons name="calendar-outline" size={50} color={color.pink} /></View>
-        : <SpotArtwork imageUrl={imageUrl} spotId={candidate.spotId} spotName={candidate.presentation.name} showFallbackName={false} attributionPosition="top" style={StyleSheet.absoluteFill} />}
-      <LinearGradient pointerEvents="none" colors={["transparent", "rgba(0,0,0,0.15)", "rgba(0,0,0,0.2)"]} style={StyleSheet.absoluteFill} />
-    </Pressable>
-    <View style={styles.photoCopy}>
-      <AppText role="caption" style={{ color: color.muted }}>{wohinPlaceMeta(candidate)}</AppText>
-      <AppText role="screenTitle" accessibilityRole="header" style={[styles.photoTitle, { color: color.text }]}>{candidate.presentation.name}</AppText>
-      <Pressable accessibilityRole="button" onPress={onOpen} style={[styles.cardOpen, { backgroundColor: color.text }]}><AppText role="label" style={{ color: color.background }}>{candidate.presentation.event ? "Event ansehen" : "Ort ansehen"}</AppText><Ionicons name="arrow-forward" size={18} color={color.background} /></Pressable>
-    </View>
-    <AppText role="body" style={styles.cardReason}>{recommendation}</AppText>
-    <Pressable accessibilityRole="button" accessibilityLabel={`Vor deinem Besuch bei ${candidate.presentation.name}`} onPress={onDetails} style={styles.cardNote}>
-      <Ionicons name={provisional ? "alert-circle-outline" : "information-circle-outline"} size={17} color={provisional ? color.warning : color.muted} />
-      <AppText role="caption" style={{ color: provisional ? color.warning : color.muted }}>{provisional ? "Vor Besuch klären" : "Gut zu wissen"}</AppText><Ionicons name="chevron-forward" size={14} color={color.muted} />
-    </Pressable>
-  </View>;
-}
-
 export default function WohinScreen() {
   return <HomeTypographyProvider><WohinExperience /></HomeTypographyProvider>;
 }
@@ -112,11 +84,10 @@ function WohinExperience() {
   const [offTopic, setOffTopic] = useState(false);
   const [newPlan, setNewPlan] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
+  const [composerExpanded, setComposerExpanded] = useState(false);
   const [selectedDetails, setSelectedDetails] = useState<DecisionProductCandidate | null>(null);
   const searchInputRef = useRef<React.ElementRef<typeof TextInput>>(null);
   const searchScrollRef = useRef<FlatList<DecisionProductCandidate>>(null);
-  const resultTop = useRef(0);
-  const revealResults = useRef(false);
   const { width: viewportWidth } = useWindowDimensions();
   const cardWidth = Math.max(240, Math.min(420, viewportWidth - 48));
   const [keyboardVisible, setKeyboardVisible] = useState(false);
@@ -145,6 +116,7 @@ function WohinExperience() {
   const [pendingSearch, setPendingSearch] = useState<{ message: string; isReply: boolean } | null>(null);
   const loading = pendingSearch !== null;
   const [response, setResponse] = useState<DecisionProductResponse | null>(null);
+  useEffect(() => setComposerExpanded(false), [response?.decisionId]);
   const [candidates, setCandidates] = useState<DecisionProductCandidate[]>([]);
   const [discovery, setDiscovery] = useState<DiscoverySpot[]>([]);
   const [discoveryLoading, setDiscoveryLoading] = useState(false);
@@ -340,7 +312,6 @@ function WohinExperience() {
       }
       responseRef.current = result;
       setResponse(result);
-      revealResults.current = true;
       setCandidates(visible);
       void saveRecentRequest(text, visible, true);
     } catch (cause) {
@@ -507,6 +478,7 @@ function WohinExperience() {
     : [];
 
   const showingResults = Boolean(response && candidates.length && !loading && !editing && !newPlan && !offTopic);
+  const showResultPresentation = showingResults && !composerExpanded;
   // Presentation state follows real request/UI events; it never drives Decision.
   const [welcomeGreeting, setWelcomeGreeting] = useState(false);
   const [acknowledged, setAcknowledged] = useState(false);
@@ -627,24 +599,20 @@ function WohinExperience() {
     selectIdea(entry.query, false);
   };
   const openHistory = () => { Keyboard.dismiss(); setHistoryOpen(true); void refreshHistory(); };
-  const scrollToResults = () => {
-    if (!revealResults.current || clarificationQuestion) return;
-    revealResults.current = false;
-    searchScrollRef.current?.scrollToOffset({ offset: conversation?.turns.length ? Math.max(0, resultTop.current - 220) : 0, animated: false });
-  };
   return <SafeAreaView style={styles.screen} edges={["top", "left", "right"]}>
     <Stack.Screen options={{ title: "Wohin", headerShown: false }} />
     <LinearGradient pointerEvents="none" colors={color.gradient} style={styles.ambient} />
-    <View style={styles.header}>
+    {!showResultPresentation ? <View style={styles.header}>
       {showNuknukCharacter ? <NuknukAvatar height={38} appearance="outline" /> : null}
       <View style={styles.headerCopy}><AppText role="cardTitle">Wohin<AppText role="cardTitle" tone="pink">?</AppText></AppText><AppText role="caption" tone="secondary">Mit NukNuk · {city ?? (identityReady ? "Deine Stadt" : "Stadt wird geladen")}</AppText></View>
       {!conversation && authenticated ? <Pressable accessibilityRole="button" accessibilityLabel="Letzte Anfragen öffnen" onPress={openHistory} style={styles.iconButton}><Ionicons name="time-outline" size={23} color={color.text} /></Pressable> : null}
+      {composerExpanded && showingResults ? <Pressable accessibilityRole="button" accessibilityLabel="Vorschläge ansehen" onPress={() => { setComposerExpanded(false); Keyboard.dismiss(); }} style={styles.iconButton}><Ionicons name="albums-outline" size={21} color={color.pink} /></Pressable> : null}
       {conversation ? <Pressable accessibilityRole="button" accessibilityLabel="Neue Suche" disabled={loading} onPress={startNewSearch} style={styles.iconButton}><Ionicons name="create-outline" size={21} color={loading ? color.muted : color.text} /></Pressable> : null}
-    </View>
+    </View> : null}
     <KeyboardAvoidingView style={styles.screenBody} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-      <FlatList
+      {showResultPresentation && response ? <DecisionResults key={response.decisionId} candidates={candidates} response={response} actorId={user?.id === verifiedActorId ? verifiedActorId : null} images={coverImages} onOpen={openSpot} onDetails={setSelectedDetails} onEdit={() => { setComposerExpanded(true); requestAnimationFrame(() => searchInputRef.current?.focus()); }} onVisible={onViewableItemsChanged} feedback={<DecisionFeedbackCard decisionId={response.decisionId} color={color} />} /> : <FlatList
         ref={searchScrollRef}
-        data={showingResults ? candidates : []}
+        data={[]}
         contentContainerStyle={styles.thread}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="interactive"
@@ -655,9 +623,8 @@ function WohinExperience() {
         onScroll={showNuknukCharacter ? event => { scrollMetrics.current.offset = event.nativeEvent.contentOffset.y; checkPresenceVisibility(); } : undefined}
         onLayout={showNuknukCharacter ? event => { scrollMetrics.current.height = event.nativeEvent.layout.height; checkPresenceVisibility(); } : undefined}
         keyExtractor={candidate => `${response?.decisionId}:${candidate.spotId}`}
-        onContentSizeChange={() => { if (showingResults) requestAnimationFrame(scrollToResults); }}
         ItemSeparatorComponent={() => <View style={{ height: 28 }} />}
-        ListHeaderComponent={<View style={styles.threadHeader} onLayout={event => { resultTop.current = event.nativeEvent.layout.height; if (showNuknukCharacter) setThreadWidth(event.nativeEvent.layout.width); }}>
+        ListHeaderComponent={<View style={styles.threadHeader} onLayout={event => { if (showNuknukCharacter) setThreadWidth(event.nativeEvent.layout.width); }}>
         {!conversation ? <View style={styles.welcome}>
           <View style={styles.welcomeHero} testID="wohin-welcome-hero" onLayout={showNuknukCharacter ? event => setHeroHeight(event.nativeEvent.layout.height) : undefined}>
             <View style={styles.welcomeCopy}>
@@ -683,18 +650,13 @@ function WohinExperience() {
           {conversationHistory}
           {searchProgress}
           {!loading && (clarificationQuestion || newPlan || offTopic) ? <View style={styles.assistantPresence} onLayout={showNuknukCharacter ? assistantLayout : undefined}>{conversationPrompt}</View> : null}
-          {editing ? <View style={styles.inlineActions}><AppText role="meta" tone="secondary">Unten kannst du deine Idee anpassen.</AppText><Pressable accessibilityRole="button" accessibilityLabel={candidates.length ? "Zurück zu deinen Vorschlägen" : "Zurück zum Gespräch"} onPress={() => { setEditing(false); Keyboard.dismiss(); }} style={styles.followUpButton}><AppText role="label" tone="pink">{candidates.length ? "Vorschläge behalten" : "Beim Gespräch bleiben"}</AppText></Pressable></View> : null}
+          {editing ? <View style={styles.inlineActions}><AppText role="meta" tone="secondary">Unten kannst du deine Idee anpassen.</AppText><Pressable accessibilityRole="button" accessibilityLabel={candidates.length ? "Zurück zu deinen Vorschlägen" : "Zurück zum Gespräch"} onPress={() => { setEditing(false); setComposerExpanded(false); Keyboard.dismiss(); }} style={styles.followUpButton}><AppText role="label" tone="pink">{candidates.length ? "Vorschläge behalten" : "Beim Gespräch bleiben"}</AppText></Pressable></View> : null}
         </>}
         {offTopic && !conversation ? conversationPrompt : null}
         {identityError ? <View style={styles.emptyState}><Text style={{ color: color.warning }}>Dein Profil konnte gerade nicht geprüft werden. Wohin ist vorübergehend nicht verfügbar.</Text><Pressable accessibilityRole="button" onPress={() => setIdentityAttempt(value => value + 1)} style={styles.followUpButton}><AppText role="label" tone="pink">Erneut prüfen</AppText></Pressable></View> : null}
         {identityReady && !identityError && !authenticated ? <AppText role="body" tone="secondary">Bitte melde dich an, um Wohin zu nutzen.</AppText> : null}
         {identityReady && !identityError && authenticated && !city ? <AppText role="body" tone="secondary">Deine Stadt fehlt noch im Profil. Ergänze sie, damit ich in deiner Nähe suchen kann.</AppText> : null}
         {error ? <View style={[styles.emptyState, styles.assistantPresence]} onLayout={showNuknukCharacter ? assistantLayout : undefined} accessibilityLiveRegion="polite"><AppText role="body" tone="error">{error}</AppText>{retryRequest ? <Pressable accessibilityRole="button" disabled={!canCompose} onPress={() => void run(retryRequest.request.naturalLanguage, retryRequest.request, retryRequest.conversation)} style={styles.followUpButton}><AppText role="label" tone="pink">Dieselbe Suche erneut versuchen</AppText></Pressable> : null}</View> : null}
-        {showingResults ? <View style={[styles.results, styles.assistantPresence]} onLayout={showNuknukCharacter ? assistantLayout : undefined}>
-          <AppText role="sectionTitle" accessibilityRole="header">Wie wär’s hier?</AppText>
-          <AppText role="meta" tone="secondary">{candidates.length === 1 ? "Eine Idee für dich." : `${candidates.length} Ideen für dich. Welche spricht dich an?`}</AppText>
-          {candidates.some(candidate => candidate.tier === "UNCONFIRMED_FALLBACK") ? <AppText role="meta" tone="secondary">Bei den markierten Orten sind noch Angaben offen. Die Hinweise stehen direkt am Vorschlag.</AppText> : null}
-        </View> : null}
         {followUp ? <View style={[styles.emptyState, !error && styles.assistantPresence]} onLayout={showNuknukCharacter && !error ? assistantLayout : undefined} accessibilityLiveRegion={followUp.isAlert ? "assertive" : "polite"} accessibilityRole={followUp.isAlert ? "alert" : undefined}>
           {followUp.isAlert ? <View style={styles.alertHeading}><Ionicons name="alert-circle-outline" size={20} color={color.warning} /><AppText role="bodyStrong">Noch nicht sicher bestätigt</AppText></View> : null}
           <AppText role="body">{followUp.message}</AppText>{followUpNotes.map(note => <AppText key={note} role="meta" tone="secondary">{note}</AppText>)}</View> : null}
@@ -710,13 +672,11 @@ function WohinExperience() {
         </View> : null}
         </View>}
         ListFooterComponent={<View style={styles.threadFooter}>
-          {showingResults && response?.decisionId ? <DecisionFeedbackCard key={response.decisionId} decisionId={response.decisionId} color={color} /> : null}
-          {showingResults ? <AppText role="body" tone="secondary">Noch nicht dein Ding? Sag mir unten einfach, was anders sein soll.</AppText> : null}
         {conversation && !loading && !editing ? <Pressable accessibilityRole="button" accessibilityLabel="Suche ändern" onPress={editQuery} style={styles.followUpButton}><AppText role="caption" tone="secondary">Ursprünglichen Wunsch bearbeiten</AppText></Pressable> : null}
         </View>}
-        renderItem={({ item: candidate }) => <DecisionResultCard candidate={candidate} width={cardWidth} recommendation={wohinRecommendation(candidate, response?.interpretation, false)} imageUrl={coverImages.has(candidate.spotId) ? coverImages.get(candidate.spotId)! : (candidate.presentation.event ? eventImageUrl(candidate.presentation.event.imageStoragePath) ?? candidate.presentation.imageUrl : candidate.presentation.imageUrl)} onOpen={() => openSpot(candidate)} onDetails={() => setSelectedDetails(candidate)} />}
-      />
-      <View style={[styles.dock, { paddingBottom: dockPadding }]} testID="wohin-composer-dock">
+        renderItem={() => null}
+      />}
+      <View style={[styles.dock, { paddingBottom: dockPadding }, showResultPresentation && { display: "none" }]} testID={showResultPresentation ? "wohin-chat-composer-hidden" : "wohin-composer-dock"}>
         {editing && conversation ? <AppText role="caption" tone="secondary" style={styles.editLabel}>Wunsch bearbeiten</AppText> : null}
         <View style={[styles.chatDock, keyboardVisible && styles.chatDockFocused]}>
           <View style={styles.inputColumn}>
@@ -806,15 +766,6 @@ const createStyles = (color: typeof darkColors) => StyleSheet.create({
   pressed: { opacity: 0.75 },
   assistantPresence: { paddingLeft: showNuknukCharacter ? 62 : 0, minHeight: showNuknukCharacter ? 76 : undefined },
   results: { gap: 12 },
-  resultCard: { gap: 12 },
-  cardArtwork: { borderRadius: 26, overflow: "hidden", backgroundColor: color.artwork },
-  eventArtwork: { flex: 1, alignItems: "center", justifyContent: "center" },
-  photoCopy: { padding: 16, backgroundColor: color.card, borderRadius: 20, gap: 8 },
-  photoMeta: { color: "#FFFFFF" },
-  photoTitle: { color: color.text, fontSize: 28, lineHeight: 32, letterSpacing: 0 },
-  cardOpen: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, minHeight: 48, borderRadius: 12, marginTop: 4 },
-  cardReason: { color: color.detailText, paddingHorizontal: 2 },
-  cardNote: { alignSelf: "flex-start", minHeight: 44, flexDirection: "row", alignItems: "center", gap: 7 },
   emptyState: { gap: 14 },
   followUpButton: { minHeight: 44, alignSelf: "flex-start", justifyContent: "center" },
   alertHeading: { flexDirection: "row", alignItems: "center", gap: 8 },
