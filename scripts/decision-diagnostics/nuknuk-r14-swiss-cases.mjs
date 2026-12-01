@@ -49,7 +49,7 @@ export function swissCases(split){
   }else if(family==='context'){
    query=wish+`; ${dev?'de Tag isch no nöd abgmacht':'wänn mer gönd isch no offe'}. Jetzt bini grad z ${city==='Bern'?'Luzern':'Bern'}, das isch nume min Standort.`;expected={noVisitTime:true};
   }else{
-   const same=i%2===0;query=(dev?`Suech mer z ${city}`:`Für ${city} wett i`)+` erscht e Usstellig und nachher ${same?'det am gliiche Ort':'a mene andere Ort'} ${g[0]}.`;
+   const same=i%2===0;query=(dev?`Suech mer z ${city}`:`Für ${city} wett i`)+` erscht e Usstellig und nachher ${same?'det am gliiche Ort ':''}${g[0]}.${same?'':' Für de zwöiti Teil derf de Ort au en andere sii.'}`;
    meaning={entities:[{id:'a1',kind:'ACTIVITY',label:'Ausstellung'},{id:'a2',kind:'ACTIVITY',label:g[0]}],facts:[F('place','location.destination',city),F('goal','experience.activity','exhibition','REQUIRED',['a1']),F('second',g[1],g[2],'REQUIRED',['a2'])],bindings:[{kind:'SEQUENCE',factIds:['goal','second']},...(same?[{kind:'SAME_PLACE',factIds:['goal','second']}]:[])]};expected={sequence:true,samePlace:same};
   }
   if(operation)meaning.facts.push(F('when','time.visit_intent',operation));

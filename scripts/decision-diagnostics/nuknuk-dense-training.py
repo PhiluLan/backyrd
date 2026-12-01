@@ -108,7 +108,7 @@ R14_KIND = 'NUKNUK_DENSE9B_R13_SWISS_CONTEXT_V1'
 R14_MLX = '90ac651c1a59bfbca6211cb75d027c22f2f8565bc493273a6e887d708364b4cc'
 R14_HF = '9564a484850f9190fafc75fa4faed3a58fd203f49f726c4f06e40f75ea001c98'
 R14_COUNTS = {'TRAIN':640,'DEV':96}
-R14_RECIPE = {**R13_RECIPE,'seed':20261209,'checkpointEvery':160}
+R14_RECIPE = {**R13_RECIPE,'epochs':1,'seed':20261209,'checkpointEvery':80}
 R14_DEV_FAMILIES = {f:8 for f in ('weekday','days','now','delay','duration','destination','temperature','booking','guidance','negated-delay','context','same-place')}
 
 SYMBOLIC_DEV_FAMILIES = {**{f:14 for f in ('now','next-weekday','plus-90','plus-120','days','month-next-year')},
@@ -1020,7 +1020,7 @@ def verify_symbolic(root, manifest):
 
 def r14_warmstart():
     return {'mlxSha256':R14_MLX,'hfSha256':R14_HF,'priorOptimizerUpdates':268,
-        'optimizerStateResumed':False,'repairRows':384,'processedExamples':1280,'updates':320}
+        'optimizerStateResumed':False,'repairRows':384,'processedExamples':640,'updates':160}
 
 
 def prepare_r14(args):
@@ -1075,7 +1075,7 @@ def verify_r14(root,manifest):
         or sum(r.get('provenance')=='R14_SWISS_CONTEXT_CONTRAST'for r in rows)!=384
         or sum(r.get('source')=='R14_R13_TRAIN_RETENTION'for r in rows)!=128
         or sum(r.get('source')=='R14_R10_TRAIN_REPLAY'for r in rows)!=128
-        or len(training_batches(rows,R14_RECIPE))!=320):raise ValueError('r14_train_only_sampler_changed')
+        or len(training_batches(rows,R14_RECIPE))!=160):raise ValueError('r14_train_only_sampler_changed')
     diagnostic_dev_rows([json.loads(s)for s in(root/'dev.jsonl').read_text().splitlines()],R14_KIND)
 
 

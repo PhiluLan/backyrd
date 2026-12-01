@@ -25,11 +25,17 @@ context without invented dates, and sequence/same-place binding. Replay preserve
 other constraints including group structure. Validate grammar and labels before
 training; declining DEV loss alone does not establish improved understanding.
 
-Recipe: 640 examples, two passes, 320 updates, gradient accumulation four,
-learning rate 5e-6, seed 20261209, checkpoints 160 and 320. Before allocation read
+Recipe: 640 examples, one pass, 160 updates, gradient accumulation four,
+learning rate 5e-6, seed 20261209, checkpoints 80 and 160. Before allocation read
 current prepaid credit and idle resources; reserve at least USD2, cap this round
 at USD6 including cleanup allowance, no auto-pay or persistent volume. Existing
 host and Pod deadline guards and owned-resource deletion remain mandatory.
 Evaluation must compare the exact parent and candidate with the same prompts,
 references, decoder and product rubric, and report regressions as well as gains.
 Any new Mac service interruption needs a bounded authorized window.
+
+An early first attempt was discarded after an authoring review found that the
+negative same-place phrase required a different place instead of merely permitting
+a location change. Revised wording explicitly permits switching. The restart uses
+one pass to bound combined costs and reduce repetition. Its cost ledger includes
+the discarded attempt; no weights from that attempt are reused or promoted.
