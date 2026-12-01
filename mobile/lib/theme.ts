@@ -3,17 +3,17 @@
 import { backyrdTheme } from "../theme/backyrd";
 
 export const colors = {
-  background: "#1D222B",
-  primary: "#F24D86",
-  accent: "#242B35",
-  highlight: "#2B323D",
+  background: backyrdTheme.color.background,
+  primary: backyrdTheme.color.pink,
+  accent: backyrdTheme.color.surface,
+  highlight: backyrdTheme.color.surfaceElevated,
   text: {
-    primary: "#F5F6F6",
-    secondary: "#B3BAC3",
-    muted: "#89929F",
+    primary: backyrdTheme.color.textPrimary,
+    secondary: backyrdTheme.color.textSecondary,
+    muted: backyrdTheme.color.textMuted,
   },
-  border: "#4A5361",
-  overlay: "rgba(17,21,29,0.72)",
+  border: backyrdTheme.color.border,
+  overlay: "rgba(0,0,0,0.6)",
 };
 
 export const spacing = {

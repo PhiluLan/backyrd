@@ -1,3 +1,4 @@
+import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "expo-router";
@@ -11,7 +12,7 @@ import type { LocationCoordinates } from "../lib/locationContext";
 import type { DiscoverySpot } from "../lib/spot-images";
 import type { SpotOpeningStatus } from "../lib/spot-opening-status";
 import { haversineKm } from "../lib/utils/haversine";
-import { backyrdTheme as theme } from "../theme/backyrd";
+import { backyrdTheme as theme, useBackyrdTheme } from "../theme/backyrd";
 
 /** The same place card and rail geometry for all Home discovery entry points. */
 export function HomeSpotRail({ spots, moods, moodCounts, location, label, openingStatuses, onVisibleArtworkReady, presentation = "flat" }: {
@@ -25,6 +26,7 @@ export function HomeSpotRail({ spots, moods, moodCounts, location, label, openin
   presentation?: "flat" | "depth";
 }) {
   const router = useRouter();
+  const { color } = useBackyrdTheme();
   const { width } = useWindowDimensions();
   const scrollX = useRef(new Animated.Value(0)).current;
   const [reduceMotion, setReduceMotion] = useState(true);
@@ -36,12 +38,12 @@ export function HomeSpotRail({ spots, moods, moodCounts, location, label, openin
     return () => { active = false; subscription.remove(); };
   }, [presentation]);
   const cardWidth = homeRailCardWidth(width, { minimum: 248, maximum: 356 });
-  const cardHeight = Math.round(cardWidth * 1.03);
-  const spotNameSize = Math.max(30, Math.min(38, Math.round(cardWidth * 0.108)));
+  const cardHeight = Math.round(cardWidth * 0.84);
+  const spotNameSize = Math.max(24, Math.min(28, Math.round(cardWidth * 0.085)));
   const spotNameMetrics = {
     fontSize: spotNameSize,
-    lineHeight: Math.round(spotNameSize * 1.03),
-    letterSpacing: -0.25,
+    lineHeight: Math.round(spotNameSize * 1.15),
+    letterSpacing: 0,
   };
   function meta(spot: DiscoverySpot) {
     if (location && spot.lat !== null && spot.lng !== null) {
@@ -64,16 +66,18 @@ export function HomeSpotRail({ spots, moods, moodCounts, location, label, openin
     } : undefined}><Pressable accessibilityRole="button"
       accessibilityLabel={`${spot.name} öffnen${moods[spot.id]?.length ? `. Moods: ${moods[spot.id].slice(0, 3).join(", ")}` : ""}${moodCountDescription(moodCounts[spot.id]) ? `. ${moodCountDescription(moodCounts[spot.id])}` : ""}`}
       key={spot.id} onPress={() => router.push(`/spot/${spot.id}` as never)}
-      style={({ pressed }) => [styles.card, { width: cardWidth, minHeight: cardHeight, paddingTop: theme.spacing.display * 2 }, pressed && styles.pressed]}>
-      <SpotArtwork imageUrl={spot.header_photo_url} priority={index < 2 ? "high" : "normal"} spotId={spot.id} spotName={spot.name} showFallbackName={false} style={StyleSheet.absoluteFill}
-        onArtworkReady={index < 2 && onVisibleArtworkReady ? () => onVisibleArtworkReady(spot.id) : undefined} />
-      <LinearGradient colors={["rgba(5,5,5,0.02)", "rgba(5,5,5,0.18)", "rgba(5,5,5,0.92)"]} locations={[0.2, 0.54, 1]} style={StyleSheet.absoluteFill} />
-      <OpeningStatusBadge status={openingStatuses[spot.id] ?? "unknown"} style={styles.statusPill} />
+      style={({ pressed }) => [styles.card, { width: cardWidth, backgroundColor: color.surface }, pressed && styles.pressed]}>
+      <View style={{ height: cardHeight, overflow: "hidden" }}>
+        <SpotArtwork imageUrl={spot.header_photo_url} priority={index < 2 ? "high" : "normal"} spotId={spot.id} spotName={spot.name} showFallbackName={false} style={StyleSheet.absoluteFill}
+          onArtworkReady={index < 2 && onVisibleArtworkReady ? () => onVisibleArtworkReady(spot.id) : undefined} />
+        <LinearGradient pointerEvents="none" colors={["transparent", "rgba(0,0,0,0.3)"]} locations={[0.6, 1]} style={StyleSheet.absoluteFill} />
+        <OpeningStatusBadge status={openingStatuses[spot.id] ?? "unknown"} style={styles.statusPill} />
+      </View>
       <View style={styles.cardContent}>
-        <LinearGradient pointerEvents="none" colors={["rgba(5,5,5,0)", "rgba(5,5,5,0.32)", "rgba(5,5,5,0.56)"]} locations={[0, 0.3, 1]} style={[StyleSheet.absoluteFill, styles.textScrim]} />
-        <AppText role="displayM" numberOfLines={2} style={[styles.name, spotNameMetrics]}>{spot.name}</AppText>
-        <MoodSignature labels={moods[spot.id] ?? []} moodCount={moodCounts[spot.id]} compact onImage singleLine />
-        <AppText role="meta" style={styles.meta}>{meta(spot)}</AppText>
+        <AppText role="cardTitle" numberOfLines={2} style={[spotNameMetrics, { color: color.textPrimary }]}>{spot.name}</AppText>
+        <MoodSignature labels={moods[spot.id] ?? []} moodCount={moodCounts[spot.id]} compact singleLine />
+        <AppText role="meta" tone="secondary" style={styles.meta}>{meta(spot)}</AppText>
+        <View style={[styles.openAction, { backgroundColor: color.textPrimary }]}><AppText role="label" style={{ color: color.background }}>Ort ansehen</AppText><Ionicons name="arrow-forward" size={16} color={color.background} /></View>
       </View>
     </Pressable></Animated.View>;
     })}
@@ -82,11 +86,10 @@ export function HomeSpotRail({ spots, moods, moodCounts, location, label, openin
 const styles = StyleSheet.create({
   cards: { paddingTop: theme.spacing.lg, paddingHorizontal: HOME_RAIL.horizontalInset, gap: HOME_RAIL.gap },
   depthCards: { paddingTop: 24, paddingBottom: 20 },
-  card: { overflow: "hidden", borderRadius: theme.radius.xl, justifyContent: "flex-end", backgroundColor: theme.color.surface },
-  cardContent: { paddingHorizontal: theme.spacing.lg, paddingBottom: theme.spacing.lg },
-  statusPill: { position: "absolute", top: theme.spacing.md, left: theme.spacing.md, maxWidth: "88%", zIndex: 1 },
-  textScrim: { top: -36 },
-  name: { color: "#FFFFFF" },
-  meta: { marginTop: 8, color: "rgba(246,240,232,0.78)" },
+  card: { overflow: "hidden", borderRadius: theme.radius.lg, justifyContent: "flex-end", backgroundColor: theme.color.surface },
+  cardContent: { padding: theme.spacing.md, gap: 4 },
+  statusPill: { position: "absolute", bottom: theme.spacing.sm, left: theme.spacing.sm, maxWidth: "88%", zIndex: 1 },
+  openAction: { minHeight: 44, marginTop: 8, borderRadius: 12, flexDirection: "row", gap: 8, alignItems: "center", justifyContent: "center" },
+  meta: { marginTop: 2, fontSize: 13, lineHeight: 19 },
   pressed: { opacity: 0.9, transform: [{ scale: theme.motion.pressScale }] },
 });

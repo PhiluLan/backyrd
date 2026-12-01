@@ -28,6 +28,7 @@ import { recordDecisionFailure, type DecisionFailurePhase } from "@/lib/decision
 import { deduplicatePhysicalDiscoverySpots, loadCanonicalSpotHeaders, loadDiscoverySpots, type DiscoverySpot } from "@/lib/spot-images";
 import { supabase } from "@/lib/supabase";
 import { userFacingError } from "@/lib/userFacingError";
+import appearanceColors from "@/theme/appearance-colors.json";
 import { backyrdTheme, usesFixedDarkAppearance } from "@/theme/backyrd";
 import { homeDaypart } from "@/lib/home-daypart";
 
@@ -42,25 +43,19 @@ type SearchConversation = {
   turns: { question: string | null; answer: string }[];
 };
 
-const darkColors = {
-  background: "#1D222B", card: "#242B35", text: "#F5F6F6", muted: "#B3BAC3",
-  border: "#4A5361", pink: "#F24D86", warning: "#F7C65C", onAccent: "#11151D",
-  gradient: ["#3A2936", "#252731", "#1D222B"] as readonly [string, string, string],
-  panel: "#242B35", tint: "#392E3A", dock: "#222934", dockBorder: "#4A5361",
-  disabled: "#303843", message: "#2B323D", prompt: "#2B323D",
-  focusBorder: "#8B4A65", subButton: "#2B323D", question: "#392E3A", artwork: "#303843",
-  detailText: "#DDE1E5", chat: "#1D222B", brief: "#242B35",
-};
-
-const lightColors: typeof darkColors = {
-  background: "#F5F7FA", card: "#F8F9FB", text: "#171B22", muted: "#65707B",
-  border: "#D6DCE3", pink: "#D63C70", warning: "#8C5700", onAccent: "#FFFFFF",
-  gradient: ["#F0E7ED", "#F8F9FB", "#F5F7FA"],
-  panel: "#F8F9FB", tint: "#F0E7ED", dock: "#F8F9FB", dockBorder: "#B8C1CC",
-  disabled: "#E7EAF0", message: "#FFFFFF", prompt: "#FFFFFF",
-  focusBorder: "#D39BB0", subButton: "#E7EAF0", question: "#F0E7ED", artwork: "#E7EAF0",
-  detailText: "#65707B", chat: "#F5F7FA", brief: "#F8F9FB",
-};
+function wohinColors(palette: typeof appearanceColors.dark) {
+  return {
+    background: palette.background, card: palette.surface, text: palette.textPrimary, muted: palette.textSecondary,
+    border: palette.border, pink: palette.pink, warning: palette.warning, onAccent: palette.onAccent,
+    gradient: [palette.background, palette.background, palette.background] as readonly [string, string, string],
+    panel: palette.surface, tint: palette.surfaceElevated, dock: palette.surface, dockBorder: palette.border,
+    disabled: palette.surfaceElevated, message: palette.surfaceElevated, prompt: palette.surface,
+    focusBorder: palette.pink, subButton: palette.surfaceElevated, question: palette.surface, artwork: palette.surface,
+    detailText: palette.textSecondary, chat: palette.background, brief: palette.surface,
+  };
+}
+const darkColors = wohinColors(appearanceColors.dark);
+const lightColors = wohinColors(appearanceColors.light);
 
 async function withinIdentityDeadline<T>(operation: PromiseLike<T>): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -88,13 +83,13 @@ function DecisionResultCard({ candidate, recommendation, imageUrl, width, onOpen
       {candidate.presentation.event
         ? imageUrl ? <Image source={{ uri: imageUrl }} style={StyleSheet.absoluteFill} contentFit="cover" /> : <View style={styles.eventArtwork}><Ionicons name="calendar-outline" size={50} color={color.pink} /></View>
         : <SpotArtwork imageUrl={imageUrl} spotId={candidate.spotId} spotName={candidate.presentation.name} showFallbackName={false} attributionPosition="top" style={StyleSheet.absoluteFill} />}
-      <LinearGradient pointerEvents="none" colors={["transparent", "rgba(0,0,0,0.15)", "rgba(0,0,0,0.9)"]} style={StyleSheet.absoluteFill} />
-      <View style={styles.photoCopy}>
-        <AppText role="caption" style={styles.photoMeta}>{wohinPlaceMeta(candidate)}</AppText>
-        <AppText role="screenTitle" accessibilityRole="header" style={styles.photoTitle}>{candidate.presentation.name}</AppText>
-        <View style={styles.cardOpen}><AppText role="label" style={styles.photoMeta}>{candidate.presentation.event ? "Event ansehen" : "Ort ansehen"}</AppText><Ionicons name="arrow-forward" style={{ transform: [{ rotate: "-45deg" }] }} size={19} color="#FFFFFF" /></View>
-      </View>
+      <LinearGradient pointerEvents="none" colors={["transparent", "rgba(0,0,0,0.15)", "rgba(0,0,0,0.2)"]} style={StyleSheet.absoluteFill} />
     </Pressable>
+    <View style={styles.photoCopy}>
+      <AppText role="caption" style={{ color: color.muted }}>{wohinPlaceMeta(candidate)}</AppText>
+      <AppText role="screenTitle" accessibilityRole="header" style={[styles.photoTitle, { color: color.text }]}>{candidate.presentation.name}</AppText>
+      <Pressable accessibilityRole="button" onPress={onOpen} style={[styles.cardOpen, { backgroundColor: color.text }]}><AppText role="label" style={{ color: color.background }}>{candidate.presentation.event ? "Event ansehen" : "Ort ansehen"}</AppText><Ionicons name="arrow-forward" size={18} color={color.background} /></Pressable>
+    </View>
     <AppText role="body" style={styles.cardReason}>{recommendation}</AppText>
     <Pressable accessibilityRole="button" accessibilityLabel={`Vor deinem Besuch bei ${candidate.presentation.name}`} onPress={onDetails} style={styles.cardNote}>
       <Ionicons name={provisional ? "alert-circle-outline" : "information-circle-outline"} size={17} color={provisional ? color.warning : color.muted} />
@@ -765,17 +760,17 @@ const createStyles = (color: typeof darkColors) => StyleSheet.create({
   screen: { flex: 1, backgroundColor: color.background },
   ambient: { position: "absolute", left: 0, right: 0, top: 0, height: 420 },
   screenBody: { flex: 1 },
-  header: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 24, paddingTop: 10, paddingBottom: 14 },
+  header: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 20, paddingTop: 8, paddingBottom: 12 },
   headerCopy: { flex: 1, gap: 3 },
   iconButton: { minWidth: 44, minHeight: 44, alignItems: "center", justifyContent: "center" },
-  thread: { flexGrow: 1, paddingHorizontal: 24, paddingTop: 20, paddingBottom: 20 },
+  thread: { flexGrow: 1, paddingHorizontal: 20, paddingTop: 12, paddingBottom: 20 },
   threadHeader: { gap: 24, paddingBottom: 24 },
   threadFooter: { gap: 16, paddingTop: 20 },
   welcome: { paddingTop: 8, paddingBottom: 24, gap: 32 },
   welcomeHero: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: showNuknukCharacter ? 168 : undefined },
   welcomeCopy: { flex: 1, gap: 16 },
   welcomeGreeting: { fontSize: 15, lineHeight: 22 },
-  welcomeTitle: { fontSize: 56, lineHeight: 58, letterSpacing: -2.2 },
+  welcomeTitle: { fontSize: 40, lineHeight: 44, letterSpacing: 0 },
   welcomeText: { fontSize: 17, lineHeight: 25 },
   welcomeCharacter: { width: 90, height: 168, alignItems: "center", justifyContent: "center" },
   characterGlow: { position: "absolute", width: 110, height: 146, borderRadius: 55, right: -10, top: 12, opacity: 0.8 },
@@ -800,7 +795,7 @@ const createStyles = (color: typeof darkColors) => StyleSheet.create({
   inlineActions: { gap: 6 },
   dock: { paddingHorizontal: 18, paddingTop: 10, backgroundColor: color.background },
   editLabel: { marginBottom: 7, paddingHorizontal: 10 },
-  chatDock: { minHeight: 56, flexDirection: "row", alignItems: "flex-end", gap: 10, backgroundColor: color.dock, borderWidth: StyleSheet.hairlineWidth, borderColor: color.dockBorder, borderRadius: 28, padding: 6 },
+  chatDock: { minHeight: 56, flexDirection: "row", alignItems: "flex-end", gap: 10, backgroundColor: color.dock, borderWidth: StyleSheet.hairlineWidth, borderColor: color.dockBorder, borderRadius: 18, padding: 6 },
   chatDockFocused: { borderColor: color.pink },
   inputColumn: { flex: 1 },
   inputText: { color: color.text, fontSize: 17, lineHeight: 24, paddingHorizontal: 12, paddingVertical: 10 },
@@ -814,17 +809,17 @@ const createStyles = (color: typeof darkColors) => StyleSheet.create({
   resultCard: { gap: 12 },
   cardArtwork: { borderRadius: 26, overflow: "hidden", backgroundColor: color.artwork },
   eventArtwork: { flex: 1, alignItems: "center", justifyContent: "center" },
-  photoCopy: { position: "absolute", left: 20, right: 20, bottom: 20, gap: 8 },
+  photoCopy: { padding: 16, backgroundColor: color.card, borderRadius: 20, gap: 8 },
   photoMeta: { color: "#FFFFFF" },
-  photoTitle: { color: "#FFFFFF", fontSize: 29, lineHeight: 33, letterSpacing: -0.7 },
-  cardOpen: { flexDirection: "row", alignItems: "center", gap: 6, paddingTop: 4 },
+  photoTitle: { color: color.text, fontSize: 28, lineHeight: 32, letterSpacing: 0 },
+  cardOpen: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, minHeight: 48, borderRadius: 12, marginTop: 4 },
   cardReason: { color: color.detailText, paddingHorizontal: 2 },
   cardNote: { alignSelf: "flex-start", minHeight: 44, flexDirection: "row", alignItems: "center", gap: 7 },
   emptyState: { gap: 14 },
   followUpButton: { minHeight: 44, alignSelf: "flex-start", justifyContent: "center" },
   alertHeading: { flexDirection: "row", alignItems: "center", gap: 8 },
   discoverySpot: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 60, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: color.border },
-  primaryButton: { minHeight: 52, paddingVertical: 12, paddingHorizontal: 18, borderRadius: 999, backgroundColor: color.pink, flexDirection: "row", gap: 8, alignItems: "center", justifyContent: "center" },
+  primaryButton: { minHeight: 52, paddingVertical: 12, paddingHorizontal: 18, borderRadius: 14, backgroundColor: color.pink, flexDirection: "row", gap: 8, alignItems: "center", justifyContent: "center" },
   primaryLabel: { color: color.onAccent, flexShrink: 1 },
   visitNote: { flexDirection: "row", alignItems: "flex-start", gap: 10 },
   querySummary: { flex: 1 },
