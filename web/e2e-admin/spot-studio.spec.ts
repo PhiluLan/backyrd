@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import {emptyExperienceProfile} from '@backyrd/world-knowledge-core';
 
 const spotId='41000000-0000-4000-8000-000000000001';
 async function mockAdmin(page:Page){
@@ -97,4 +98,39 @@ for(const failure of ['none','gallery','header'] as const)test(`Medienupload bes
   await expect(page.locator('.by-alert').getByText(failure==='gallery'?'Das Bild wurde hochgeladen, konnte aber nicht dem Spot zugeordnet werden. Es wird noch kein Erfolg bestätigt.':'Das Foto ist in der Galerie gespeichert, konnte aber nicht als Titelbild bestätigt werden. Bitte versuche die Auswahl erneut.',{exact:true})).toBeVisible();await expect(page.getByText(/Bilder und Verwaltungsangaben gespeichert/)).toHaveCount(0);expect(header).toBeNull();
  }
  expect(patches.some(patch=>typeof patch.header_photo_path==='string'&&!!patch.header_photo_path)).toBe(failure!=='gallery');
+});
+
+async function mockVoltaCommon(page:Page,empty=false){
+ await mockAdmin(page);
+ const conditions={weekdays:[],dayparts:[],event:null,validFrom:null,validUntil:null};
+ const service=(id:string,kind:string,name:string)=>({id,kind,name,areaIds:[],properties:[],prices:[],schedule:[],validFrom:null,validUntil:null});
+ const profile={...emptyExperienceProfile('EAT'),reviewed:true,offers:empty?[service('tour','GUIDED_TOUR','Führung')]:[service('tasting','TASTING','Degustation'),service('meal','FULL_MEAL','Essen (ohne Trennung nach Mahlzeit)'),service('snacks','APERITIF','Apéro / Snacks'),service('tour','GUIDED_TOUR','Führung')]};
+ const answers:Record<string,unknown>={'identity.name':{claimId:'name',knowledgeState:'KNOWN_VALUE',value:'Volta Bräu'},'classification.primary_category':{claimId:'category',knowledgeState:'KNOWN_VALUE',value:'EAT'},'classification.place_types':{claimId:'types',knowledgeState:'KNOWN_VALUE',value:['BAR','BREWERY','PUB','RESTAURANT']},'offering.cuisines':{claimId:'cuisines',knowledgeState:'UNKNOWN',value:null},'offering.food_specialities':{claimId:'dishes',knowledgeState:'KNOWN_VALUE',value:['BURGER','PIZZA','VEGETARIAN_DISHES']},'experience.profile':{claimId:'profile',knowledgeState:'KNOWN_VALUE',visibility:'PUBLIC',value:profile}};
+ let manifest:unknown=null;const submissions:Array<Record<string,unknown>>=[];
+ await page.route('**/rest/v1/spots?**',route=>route.fulfill({json:{id:spotId,name:'Volta Bräu',city:'Basel',status:'approved',category:'RESTAURANT',header_image_url:null,gallery_urls:[]}}));
+ await page.route('**/rest/v1/rpc/world_product_authoring_detail_v1',route=>route.fulfill({json:{contractVersion:'backyrd.world-knowledge.product-authoring-detail@1.0',spotId,name:'Volta Bräu',status:'approved',actor:{role:'ADMIN',entitlement:'ADMIN',allowedAttributeKeys:Object.keys(answers)},answers,openConflicts:[],manifest}}));
+ await page.route('**/rest/v1/rpc/world_product_save_and_publish_claim_v1',route=>{const body=route.request().postDataJSON() as Record<string,unknown>;submissions.push(body);answers[String(body.p_attribute_key)]={claimId:'saved-'+submissions.length,knowledgeState:body.p_knowledge_state,value:body.p_value,visibility:'PUBLIC'};manifest={manifestHash:'a'.repeat(64),worldSnapshot:{spotId,conflicts:[]}};return route.fulfill({json:{manifestHash:'a'.repeat(64)}});});
+ return{profile,conditions,submissions,answers};
+}
+
+for(const width of [390,1280])test(`Volta Bräu: freie Küchenrichtung direkt bei gemeinsamen Angaben bei ${width}px`,async({page},info)=>{
+ await page.setViewportSize({width,height:900});const fixture=await mockVoltaCommon(page);await page.goto(`/spots/${spotId}/edit`);
+ const field=page.locator('[id="wk-editor-offering.cuisines"]');const own=field.getByRole('group',{name:'Eigene Angaben: Küchenrichtungen',exact:true});
+ await expect(own.getByRole('textbox',{name:'Küchenrichtungen eigene Antwort',exact:true})).toBeVisible();await own.getByRole('button',{name:'Essen (ohne Trennung nach Mahlzeit)',exact:true}).click();
+ // An ordinary enum draft reset must not erase the separate own-text draft.
+ const canonical=page.locator('[id="field-offering.cuisines"]');await canonical.getByRole('button',{name:'Italienisch',exact:true}).click();await own.getByRole('textbox',{name:'Küchenrichtungen eigene Antwort',exact:true}).fill('Westfälische Brauhausküche');
+ await canonical.getByRole('button',{name:'Änderungen verwerfen',exact:true}).click();await expect(own.getByRole('textbox',{name:'Küchenrichtungen eigene Antwort',exact:true})).toBeEnabled();await expect(own.getByRole('textbox',{name:'Küchenrichtungen eigene Antwort',exact:true})).toHaveValue('Westfälische Brauhausküche');
+ await page.getByRole('navigation',{name:'Spot und Angebote'}).getByRole('button',{name:'Degustation',exact:true}).click();await expect(page.locator('.wk-open-form').getByRole('alert')).toContainText('Übernimm');
+ await own.getByRole('button',{name:'Antwort übernehmen',exact:true}).click();await page.getByRole('button',{name:'Angebotsangaben speichern',exact:true}).click();await expect(page.locator('.wk-open-form').getByRole('status').filter({hasText:/^Angebotsangaben gespeichert$/})).toBeVisible();
+ expect(fixture.submissions).toHaveLength(1);expect(fixture.submissions[0].p_attribute_key).toBe('experience.profile');const saved=fixture.submissions[0].p_value as typeof fixture.profile;
+ expect(saved.offers.find(o=>o.id==='meal')?.properties).toEqual([{key:'food.cuisine',label:null,state:'KNOWN',value:'Westfälische Brauhausküche',conditions:fixture.conditions}]);expect(saved.offers.filter(o=>o.id!=='meal')).toEqual(fixture.profile.offers.filter(o=>o.id!=='meal'));expect(fixture.answers['offering.cuisines']).toEqual({claimId:'cuisines',knowledgeState:'UNKNOWN',value:null});
+ await page.reload();await expect(own).toContainText('Westfälische Brauhausküche');await expect(own.getByRole('textbox',{name:'Küchenrichtungen eigene Antwort',exact:true})).toBeVisible();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);await page.screenshot({path:info.outputPath(`volta-common-cuisine-${width}.png`),fullPage:true});
+});
+
+test('Gemeinsame freie Antwort kann ausdrücklich mehreren Angeboten zugeordnet werden',async({page})=>{
+ const fixture=await mockVoltaCommon(page);await page.goto(`/spots/${spotId}/edit`);const own=page.getByRole('group',{name:'Eigene Angaben: Küchenrichtungen',exact:true});await own.getByRole('button',{name:'Für alle angezeigten Angebote',exact:true}).click();await own.getByRole('textbox',{name:'Küchenrichtungen eigene Antwort',exact:true}).fill('Regionale Brauhausküche');await own.getByRole('button',{name:'Antwort übernehmen',exact:true}).click();await page.getByRole('button',{name:'Angebotsangaben speichern',exact:true}).click();await expect.poll(()=>fixture.submissions.length).toBe(1);const saved=fixture.submissions[0].p_value as typeof fixture.profile;for(const id of ['tasting','meal','snacks'])expect(saved.offers.find(o=>o.id===id)?.properties).toHaveLength(1);expect(saved.offers.find(o=>o.id==='tour')?.properties).toEqual([]);
+});
+
+test('Ohne Essensangebot erzeugt erst die ausdrückliche Bestätigung ein Angebot für den freien Text',async({page})=>{
+ const fixture=await mockVoltaCommon(page,true);await page.goto(`/spots/${spotId}/edit`);const own=page.getByRole('group',{name:'Eigene Angaben: Küchenrichtungen',exact:true});await own.getByRole('button',{name:'Für ein neues Essensangebot',exact:true}).click();await own.getByRole('textbox',{name:'Küchenrichtungen eigene Antwort',exact:true}).fill('Brauhausküche');await own.getByRole('button',{name:'Antwort übernehmen',exact:true}).click();expect(fixture.submissions).toHaveLength(0);await page.getByRole('button',{name:'Angebotsangaben speichern',exact:true}).click();await expect.poll(()=>fixture.submissions.length).toBe(1);const saved=fixture.submissions[0].p_value as typeof fixture.profile;expect(saved.offers).toHaveLength(2);expect(saved.offers[0]).toEqual(fixture.profile.offers[0]);expect(saved.offers[1]).toMatchObject({kind:'FULL_MEAL',prices:[],schedule:[],properties:[{key:'food.cuisine',value:'Brauhausküche'}]});
 });

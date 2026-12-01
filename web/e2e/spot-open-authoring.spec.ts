@@ -118,3 +118,16 @@ test('Eigenes Angebot und Ausstellungsthema bleiben frei formuliert und nach Rel
  const saved=owner.submissions.at(-1)?.p_value as ExperienceProfile;expect(saved.offers[0].properties).toContainEqual({key:'experience.theme',label:null,state:'KNOWN',value:'Basler Alltagsgeschichte',conditions:c});expect(saved.offers[1].kind).toBe('OTHER');expect(saved.offers[1].properties).toContainEqual({key:'experience.activity',label:null,state:'KNOWN',value:'Mit Ton und Papier gestalten',conditions:c});
  await page.reload();await nav(page).getByRole('button',{name:'Bastelwerkstatt im Atelier',exact:true}).click();await expect(form(page).getByRole('textbox',{name:'Was kann man hier machen? Wert',exact:true})).toHaveValue('Mit Ton und Papier gestalten');
 });
+
+
+test('Gemeinsame Küchenrichtung: Owner speichert eigene Antwort am gewählten Angebot',async({page})=>{
+ const profile={...emptyExperienceProfile('RESTAURANT'),reviewed:true,offers:[offer('LUNCH','Mittagessen'),offer('DINNER','Abendessen')]};
+ const owner=await mockOwner(page,'OWNER_BASIC','VERIFIED_OWNER',{'classification.place_types':answer(['RESTAURANT']),'offering.cuisines':{claimId:'cuisine',knowledgeState:'UNKNOWN',visibility:'PUBLIC',value:null},'experience.profile':answer(profile)});
+ await open(page);const own=page.locator('[id="wk-editor-offering.cuisines"]').getByRole('group',{name:'Eigene Angaben: Küchenrichtungen',exact:true});
+ await expect(own.getByRole('textbox',{name:'Küchenrichtungen eigene Antwort',exact:true})).toBeVisible();
+ await own.getByRole('button',{name:'Abendessen',exact:true}).click();await own.getByRole('textbox').fill('Regionale Brauhausküche');await own.getByRole('button',{name:'Antwort übernehmen',exact:true}).click();
+ const fail=(route:Route)=>route.fulfill({status:503,json:{message:'temporarily unavailable'}});await page.route('**/rest/v1/rpc/world_product_save_and_publish_claim_v1',fail);await form(page).getByRole('button',{name:'Angebotsangaben speichern',exact:true}).click();await expect(form(page).getByRole('alert')).toBeVisible();await expect(own).toContainText('Regionale Brauhausküche');expect(owner.submissions).toHaveLength(0);await page.unroute('**/rest/v1/rpc/world_product_save_and_publish_claim_v1',fail);await form(page).getByRole('button',{name:'Angebotsangaben speichern',exact:true}).click();
+ await expect(form(page).getByRole('status').filter({hasText:/^Angebotsangaben gespeichert$/})).toBeVisible();
+ const saved=owner.submissions[0].p_value as ExperienceProfile;expect(saved.offers[0]).toEqual(profile.offers[0]);expect(saved.offers[1].properties).toEqual([{key:'food.cuisine',label:null,state:'KNOWN',value:'Regionale Brauhausküche',conditions:c}]);
+ await page.reload();await expect(own).toContainText('Regionale Brauhausküche');
+});
