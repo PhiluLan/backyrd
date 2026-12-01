@@ -1,0 +1,103 @@
+{
+  "contractVersion": "backyrd.librarian-meal-release-receipt@1",
+  "status": "PUBLISHED_AND_VERIFIED",
+  "verifiedAt": "2026-12-01T16:30:44.856Z",
+  "canonicalMainSha": "0591c1637f5a47f664d29bf04764fa02684be0e7",
+  "pullRequests": [
+    840,
+    841
+  ],
+  "mainRiskGateRunId": 46689733621,
+  "certificationRunId": 46689781720,
+  "deliveryTarget": "PRODUCT",
+  "manifestHash": "9c5f6e7838f9e5ceaadad8a743e6436706db6efee5f29c5ea2770959906c9bcd",
+  "artifact": {
+    "id": 15511755210,
+    "digest": "sha256:cf8ab9e3c27c957f5d4e118d4e3926816126431b50daa3be94e0c575a2c73a4b"
+  },
+  "deploymentRunId": 46691408873,
+  "auditHash": "176e85af4e36d1d1e77cfb03821a8e59cb1d444027bc0607c585221e82654173",
+  "planHash": "37755b7bdc9f56e489c91c5c5fd7133ecf436aed0a87c2a861467ef25d319950",
+  "matchingVersion": "backyrd.decision-vnext.librarian-matching@73",
+  "functions": [
+    {
+      "slug": "decision-admin-diagnostic",
+      "version": 99,
+      "verifyJwt": true,
+      "bundleHash": "ff16cd068675a86e332f023aba465928f93eb0b84473795e7b3cd8f652d11b77",
+      "sourceSetHash": "fb3a03e430ca2683b7fc4795b97124b99dc6df7c601cf26a38f3671b8bfa919a",
+      "deferredCandidateSourceSetHash": null
+    },
+    {
+      "slug": "decision-v13",
+      "version": 303,
+      "verifyJwt": true,
+      "bundleHash": "c0239f80374f56b59a1cc5c9a68b963fdcefd8c0e88b6165fc352290d3b24e19",
+      "sourceSetHash": "83308f5c1437a664f0abd1460358f83ec5195b4cded24f7b9fa660affb718977",
+      "deferredCandidateSourceSetHash": null
+    }
+  ],
+  "appliedMigrations": [],
+  "authDeployed": false,
+  "mobileOtaPublished": false,
+  "independentLiveListingMatchesAudit": true,
+  "liveCoreSource": {
+    "matchingVersion": 73,
+    "files": [
+      {
+        "name": "product-librarian-language.js",
+        "sha256": "702cbbad9731dc4095282eb8986921af0724e9d7bc6992ec233b9159424bc329",
+        "liveMatchesCertified": true
+      },
+      {
+        "name": "product-librarian-matching.js",
+        "sha256": "85d45a3f22587a63d9238216a955d6aa21fb1d9c7ad3fb7927757f450555fd8c",
+        "liveMatchesCertified": true
+      },
+      {
+        "name": "product-librarian-time.js",
+        "sha256": "36d301e338675bda5faeef77c97a07c539d8b14fb863cb119843b2f039796869",
+        "liveMatchesCertified": true
+      }
+    ]
+  },
+  "unauthenticatedProbes": [
+    {
+      "slug": "decision-v13",
+      "status": 401
+    },
+    {
+      "slug": "decision-admin-diagnostic",
+      "status": 401
+    }
+  ],
+  "localReplay": {
+    "sourceSha": "0591c1637f5a47f664d29bf04764fa02684be0e7",
+    "sourceDirty": false,
+    "mode": "SAVED_PRODUCTION_MEANING_CURRENT_CATALOG_LOCAL_REPLAY",
+    "catalogCount": 439,
+    "catalogHash": "d0e6f3b407cfdb6ad443a419964c3da50faf2fdba0e01a880aafbfcd23254ade",
+    "status": "AVAILABLE",
+    "selectedOfferIds": [
+      "la-dinner",
+      "k41-dinner",
+      "rebhaus-dinner",
+      "newbombay-dinner",
+      "buongiorno-pizza",
+      "nam-dinner",
+      "royal-dinner",
+      "schnabel-dinner"
+    ],
+    "boundaries": {
+      "productionExecution": false,
+      "modelInvoked": false,
+      "decisionPersisted": false,
+      "learningPersisted": false,
+      "spotDataChanged": false,
+      "personalization": "NEUTRAL"
+    }
+  },
+  "consumerAuthenticatedProductionInferenceVerified": false,
+  "physicalIphoneVerified": false,
+  "notes": "Only the two authenticated Decision functions were updated. Independent live metadata matches the immutable deployment audit; the three modified compiled core modules fetched from the deployed consumer function match the certified artifact byte-for-byte. The saved evening-meal meaning was replayed with 439 current canonical Spot projections, neutral personalization and no Production writes. This is not an authenticated consumer inference or physical-device acceptance. Historical SQL baseline and deferred Booking migrations are preserved."
+}
