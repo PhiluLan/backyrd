@@ -25,9 +25,9 @@ export function ExperienceReferences({profile, areaIds, existingAnswers}: {profi
   ];
   const count = spotClaims.length + sources.reduce((sum, source) => sum + source.properties.length, 0);
   if (!count) return null;
-  return <details className="wk-linked-knowledge">
-    <summary>Bereits erfasste Angaben ansehen ({count})</summary>
-    <p>Diese Angaben stammen vom Spot oder aus den zugeordneten Räumen. Du musst sie hier nicht nochmals eintragen. Eine Angabe zum Haupteingang bestätigt keinen stufenlosen Weg in jeden Raum.</p>
+  return <section className="wk-linked-knowledge">
+    <h4>Bereits bekannt</h4>
+    <p>Gemeinsame Angaben musst du nicht wiederholen. Zugang gilt nur für den jeweils beschriebenen Bereich.</p>
     {spotClaims.length > 0 && <section data-evidence-scope="SPOT"><h4>Spotprofil · ursprüngliche Angabe</h4><dl>{spotClaims.map(claim => <div key={claim.label}><dt>{claim.label}</dt><dd>{claim.value}{claim.validity&&<span> · Gültigkeit: {claim.validity}</span>}</dd></div>)}</dl></section>}
     {sources.filter(source => source.properties.length > 0).map((source,sourceIndex) => <section key={sourceIndex} data-evidence-scope={source.scope}>
       <h4>{source.scope === "AREA" ? "Zugeordneter Bereich" : "Gemeinsame Angaben"}: {source.name}</h4>
@@ -39,5 +39,5 @@ export function ExperienceReferences({profile, areaIds, existingAnswers}: {profi
         property.conditions.validUntil ? `bis ${property.conditions.validUntil}` : null,
       ].filter(Boolean).join(" · ")}</span>}</dd></div>)}</dl>
     </section>)}
-  </details>;
+  </section>;
 }

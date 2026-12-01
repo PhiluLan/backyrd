@@ -1,4 +1,4 @@
-import { AUTHORING_STEPS, EXPERIENCE_QUESTIONS, EXPERIENCE_TEMPLATES, emptyExperienceConditions, getAuthoringFieldsForContext, getExperienceQuestions, hasOfferModule, type ExperienceArea, type ExperienceCategory, type ExperienceProfile, type ExperienceProperty, type ExperienceQuestion, type ExperienceScope } from "@backyrd/world-knowledge-core/browser";
+import { AUTHORING_FIELDS, AUTHORING_STEPS, EXPERIENCE_QUESTIONS, EXPERIENCE_TEMPLATES, emptyExperienceConditions, getAuthoringFieldsForContext, getExperienceQuestions, type AuthoringField, type ExperienceArea, type ExperienceCategory, type ExperienceProfile, type ExperienceProperty, type ExperienceQuestion, type ExperienceScope } from "@backyrd/world-knowledge-core/browser";
 
 export type ExperienceWorkspace = "OFFERS" | "AREAS" | "SPOT";
 
@@ -81,32 +81,18 @@ export function getSpotCareSteps(category: unknown, guidance?: Parameters<typeof
   ] : [step]);
 }
 
-/** The first screen asks only what distinguishes this service. Other supported
- * details are added deliberately; all stored answers remain directly editable. */
+/** New cuisine/dish answers belong to actual offers. Historical common answers
+ * keep their original editor; roles without offer access retain the old inputs. */
+export function commonSpotAuthoringFields(category:unknown,guidance:Parameters<typeof getAuthoringFieldsForContext>[2],answers:Readonly<Record<string,unknown>>,allowedKeys:readonly string[]):AuthoringField[]{
+ const configured=getSpotCareSteps(category,guidance).flatMap(step=>step.id==="shared"?step.attributeKeys.flatMap(key=>AUTHORING_FIELDS.filter(field=>field.attributeKey===key)):getAuthoringFieldsForContext(step.id==="areas"?"discovery":step.id,category,guidance));
+ const stored=AUTHORING_FIELDS.filter(field=>Object.hasOwn(answers,field.attributeKey));
+ return [...new Map([...configured,...stored].filter(field=>field.attributeKey!=="experience.profile"&&allowedKeys.includes(field.attributeKey)&&(!allowedKeys.includes("experience.profile")||!["offering.cuisines","offering.food_specialities"].includes(field.attributeKey)||Object.hasOwn(answers,field.attributeKey))).map(field=>[field.attributeKey,field])).values()];
+}
+
+/** Open forms include every applicable question, without an arbitrary cap. */
 export function experienceQuestionSections(category: ExperienceCategory, scope: ExperienceScope, offerKind?: string, areaKind?: string, existingAnswers: Readonly<Record<string,unknown>> = {}) {
   const questions = getExperienceAuthoringQuestions(category, scope, offerKind, areaKind, existingAnswers);
-  const offerStarters = ["CAFE","DRINKS","APERITIF"].includes(offerKind??"")
-    ? ["food.drink","participation.booking",...(offerKind==="APERITIF"?["food.diet"]:[])]
-    : offerKind==="PRIVATE_CELEBRATION"?["experience.activity","participation.age_suitability","offer.capacity","time.duration"]
-    : hasOfferModule(offerKind??"","stay")?["stay.minimum_nights","stay.room_type","stay.maximum_occupancy","stay.meal_inclusion"]
-    : null;
-  const primaryKeys = new Set(scope === "AREA" ? ["location.setting", "amenity.step_free", "amenity.stroller", ...(areaKind === "POOL_AREA" ? ["offer.temperature"] : [])] : scope === "SPOT" ? questions.map(question => question.key) : offerStarters ?? [
-    "participation.booking", "participation.age_suitability", "participation.minimum_age",
-    ...(offerKind === "OTHER" ? ["experience.activity"] : []),
-    ...(hasOfferModule(offerKind ?? "", "instructed") ? ["participation.language", "participation.group_access", "time.duration", "offer.capacity"] : []),
-    ...(hasOfferModule(offerKind ?? "", "sport") ? ["sport.level", "sport.equipment", "sport.rental", "sport.induction", "participation.prerequisite"] : []),
-    ...(hasOfferModule(offerKind ?? "", "play") ? ["sport.level"] : []),
-    ...(offerKind === "PRIVATE_CELEBRATION" ? ["experience.activity", "offer.capacity", "time.duration"] : []),
-    ...(hasOfferModule(offerKind ?? "", "food") && offerKind !== "PRIVATE_CELEBRATION" ? ["food.diet", "food.meal_extent"] : []),
-    ...(hasOfferModule(offerKind ?? "", "stay") ? ["stay.check_in", "stay.check_out", "stay.minimum_nights", "stay.maximum_occupancy", "stay.meal_inclusion"] : []),
-  ]);
-  // Four relevant starters; all stored answers stay visible and every other
-  // supported question remains available through the explicit add picker.
-  const order=[...primaryKeys];
-  const primary=questions.filter(question=>primaryKeys.has(question.key));
-  if(scope==="OFFER")primary.sort((a,b)=>order.indexOf(a.key)-order.indexOf(b.key));
-  const shown=scope==="OFFER"?primary.filter(question=>question.key!=="participation.minimum_age").slice(0,4):primary;
-  return {primary:shown, additional:questions.filter(question=>!shown.some(item=>item.key===question.key))};
+  return {primary:questions,additional:[] as readonly ExperienceQuestion[]};
 }
 
 export function categoryOfferChoices(category: ExperienceCategory) {
@@ -118,7 +104,7 @@ export function categoryOfferChoices(category: ExperienceCategory) {
 }
 
 export type SimpleOfferSetting = "UNKNOWN" | "INDOOR" | "OUTDOOR" | "BOTH";
-const simpleArea = (area: ExperienceArea) => /^setting-(?:indoor|outdoor)(?:-\d+)?$/.test(area.id)
+export const isSimpleSettingArea = (area: ExperienceArea) => /^setting-(?:indoor|outdoor)(?:-\d+)?$/.test(area.id)
   && area.name === (area.kind === "INDOOR" ? "Innenbereich" : "Aussenbereich")
   && ["INDOOR", "OUTDOOR"].includes(area.kind) && area.properties.length === 1
   && area.properties[0]?.key === "location.setting" && area.properties[0].state === "KNOWN"
@@ -128,7 +114,7 @@ export function simpleOfferSetting(profile: ExperienceProfile, offerId: string):
   const offer = profile.offers.find(item => item.id === offerId);
   if (!offer) return null;
   const areas = offer.areaIds.map(id => profile.areas.find(area => area.id === id));
-  if (areas.some(area => !area || !simpleArea(area))) return null;
+  if (areas.some(area => !area || !isSimpleSettingArea(area))) return null;
   return areas.length === 0 ? "UNKNOWN" : areas.some(area => area?.kind === "INDOOR") && areas.some(area => area?.kind === "OUTDOOR") ? "BOTH" : areas[0]?.kind === "INDOOR" ? "INDOOR" : "OUTDOOR";
 }
 /** Explicit visitor-area answer, stored through the existing offer/area contract.
@@ -139,7 +125,7 @@ export function setSimpleOfferSetting(profile: ExperienceProfile, offerId: strin
   const areas = [...profile.areas];
   const kinds = setting === "BOTH" ? ["INDOOR", "OUTDOOR"] : setting === "UNKNOWN" ? [] : [setting];
   const ids = kinds.map(kind => {
-    const existing = areas.find(area => area.kind === kind && simpleArea(area));
+    const existing = areas.find(area => area.kind === kind && isSimpleSettingArea(area));
     if (existing) return existing.id;
     if (areas.length >= 30) throw new Error("experience_area_limit");
     const prefix = `setting-${kind.toLowerCase()}`;
