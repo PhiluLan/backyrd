@@ -212,3 +212,81 @@ The service controller requires the new R15-specific approval and exact R14 pare
 and restores the actual live R13 via its independent watcher. Previous R14 pause
 authority cannot authorize this run. No pause starts before closed GPU-resource
 and final-artifact admission. R15 remains a test candidate, never a public release.
+
+
+## Completed R15 result — 2026-12-01
+
+R15 completed all 640 TRAIN examples / 160 updates from exact R14 checkpoint160.
+The final MLX adapter is
+`76d790ed499e2f540da83ba97601c4a5342b30068447cd5a2425736b768a24b8`;
+HF is `5982eb363bc9071f2ce353755cda3251e98c996c5af439d5615c22eaa668e95c`.
+All 64 changed float32 factors are finite and exactly transposed between formats;
+adapter configuration is unchanged. The owned Pod was removed before Mac testing,
+and all nine preexisting resources remained unchanged. The round's cost guard
+passed; private account/cost receipts remain in ignored local evidence.
+
+Teacher-forced DEV loss improved from 0.0233779868 to 0.0093348152. Actual Mac
+free generation did **not** show an overall gain:
+
+| Identical paired scope | R14 | R15 | Improved | Regressed |
+| --- | --- | --- | --- | --- |
+| New synthetic TEST | 70/96 | 67/96 | 4 | 7 |
+| Exposed controls | 13/20 | 14/20 | 1 | 0 |
+| Combined | 83/116 (71.55%) | 81/116 (69.83%) | 5 | 7 |
+
+This is a new cohort, not the previous R13/R14 DEV comparison. Its percentages
+must not be compared directly with that earlier 98/116 result. The meaningful
+comparison is R14 versus R15 on these same frozen 116 inputs.
+
+All seven pass-to-fail regressions are optional-location-change cases where R15
+still names exhibition and coffee but generates duplicate `goal` fact IDs and
+`SEQUENCE[goal,goal]`. These references cannot be executed correctly. They are
+output-structure failures, not evidence that both activity words were lost.
+All 640 TRAIN targets were independently scanned after the run: no duplicate IDs
+or dangling fact/entity references were found. Why this output pattern emerged
+requires an ablation; no causal claim is established by the loss curve.
+
+Required same-place cases improve 6/8 to 8/8, but allowed location change falls 8/8
+to 1/8. The other improvements are one canonical warm-water mapping, one preferred
+spontaneous booking mapping, and the exposed guided-exhibition control 061.
+Weekdays stay 25/28 with the same three cases failing. All eight chüel cases still
+fail. Six other warm cases recognize warmth but weaken the requested constraint
+to PREFERRED. Time-boundary results remain 22/24: two explicit three-hour totals
+still become 60 minutes. The older controls still expose NOW, delay/duration,
+invented money, child-age and noise problems; control 086 changes failure mode
+rather than becoming correct.
+
+Mean native request times: R14 9.094s, R15 9.132s; median 8.731s versus 8.769s;
+p95 10.735s versus10.864s. All 232 measured requests returned HTTP200. Transport
+success does not waive invalid meaning contracts or duplicate references.
+These timings are model-only, not full App-chain latency, and model order is fixed.
+
+Technical semantic review retained every automatic decision. Passing sequences
+were checked for correct exhibition-before-coffee order, scoped activity/group
+facts were inspected, and optional noise / correct aggregate group counts were
+accepted under the inherited Founder rubric. No unexpected passing logic or
+extra hard condition was found. Every request-body hash and both output receipts
+were verified; both bodies differ only by model alias. The research and certified
+R13-release validators agree on every decoded answer for both models. This is not
+a claim that the latest remote production build was independently recertified.
+The twenty parent controls were byte-identical to their prior R14 outputs.
+
+The original live R13 was independently confirmed restored after 2352.014seconds
+(39m12s), within the authorized 50 minutes. Its adapter identity, original LaunchAgent,
+unchanged plist and public authentication boundary all passed. R15 was never
+publicly activated.
+
+**Decision: do not promote R15. Keep R13 live and retain R14 as the stronger parent
+for a future experiment.** Before another paid round, isolate ID/reference
+serialization from lexical/time repairs and verify a focused DEV gate. Do not
+silently rename ambiguous duplicate references or weaken validation to raise the
+score. These now-exposed TEST cases cannot remain fresh acceptance evidence if
+used to author subsequent corrections; reserve a new separate acceptance sample.
+No additional paid experiment was started after this result.
+
+Local evidence: `.local/r15-swiss/reviewed-comparison.json`, `human-review.json`,
+`request-body-integrity.json`, `training-id-reference-audit.json`, checkpoint and
+cost receipts, per-model responses, `public-restoration-check.json`, and
+`testbericht.html`. The readable report's 116 cards, five-improvement/seven-regression
+filters and mobile overflow check passed. This remains assistant technical review
+of a narrow synthetic catalogue, not independent native-speaker dialect coverage.
