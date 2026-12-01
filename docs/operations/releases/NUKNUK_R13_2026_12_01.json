@@ -1,0 +1,38 @@
+{
+  "schemaVersion": "nuknuk.r13-live-release@1",
+  "status": "ACTIVE",
+  "activatedAtEpoch": 1796113151.928847,
+  "sourceMainSha": "e08bc56e7b79cf5c8b46a48b7e993b329f6138c7",
+  "pr": 832,
+  "certificationRunId": 46603939034,
+  "deploymentRunId": 46605127436,
+  "manifestHash": "d62cf7443fbdd077b82e8f86eaeaf0b5b3235a3333292b49d2fb8d64ca28adb0",
+  "decisionFunctionVersion": 298,
+  "backendAudit": "PASS",
+  "model": "nuknuk-9b-r13",
+  "profile": "r12",
+  "mlxAdapterSha256": "90ac651c1a59bfbca6211cb75d027c22f2f8565bc493273a6e887d708364b4cc",
+  "hfAdapterSha256": "9564a484850f9190fafc75fa4faed3a58fd203f49f726c4f06e40f75ea001c98",
+  "modelAliasPinned": true,
+  "publicAuthenticatedSmokeSeconds": 7.672378834045958,
+  "modelMeaningValidated": {
+    "status": "PASS",
+    "understoodCity": "Bern",
+    "understoodOffer": "CAFE"
+  },
+  "unauthenticatedGatewayDenied": true,
+  "existingAudiencePreserved": true,
+  "dialogueFallback": "Luna",
+  "rollbackModel": "nuknuk-9b-r10",
+  "consumerDeviceEndToEndVerified": false,
+  "earlierDevVetoOverriddenByFounder": true,
+  "fresh100Comparison": {
+    "r10": 51,
+    "r13Automatic": 68,
+    "r13Reviewed": 69,
+    "r13Wins": 25,
+    "r13Regressions": 7
+  },
+  "launchAgentRestartFirstAttemptFailed": true,
+  "secondAttemptWaitsForUnregistration": true
+}

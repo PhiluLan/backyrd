@@ -309,3 +309,17 @@ contextual vocabulary and contrast examples, replay, and separated evaluation.
 The exposed 100 cases are now regression data, not a fresh acceptance set.
 Check current prepaid RunPod credit immediately before allocating compute and
 retain host/worker cost and cleanup guards. No automatic live candidate promotion.
+
+R13 activation completed on 2026-12-01 after PR832, exact-Main certification
+46603939034 and Production deployment 46605127436 (audit PASS). `decision-v13`
+version 298 is ACTIVE with JWT verification. The Mac service serves the pinned
+R13 adapter; the authenticated public café/Bern smoke passed in 7.67 seconds.
+This verifies public model transport and semantic boundary, not an authenticated
+consumer-device search. The existing cohort remains unchanged. See the
+[release receipt](releases/NUKNUK_R13_2026_12_01.json).
+
+The first macOS LaunchAgent registration attempt returned input/output error 5;
+the independent watcher restored R10 and its model metadata. The successful
+second attempt waited for complete LaunchAgent unregistration before bootstrap.
+Future service switches must wait for both service unregistration and model port
+release, retain independent restoration, and verify actual health after rollback.
