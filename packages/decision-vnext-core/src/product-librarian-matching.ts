@@ -527,7 +527,7 @@ function atom(request: LibrarianRequest, fact: LibrarianFact, world: ProductWorl
             // ordinary meal visit. Explicit collection requests keep that path.
             const collection = request.facts.some(f => f.modality === "REQUIRED" && f.value.kind === "TEXT"
                 && librarianConcept(f.value.text) === "takeaway");
-            const collectionOnly = [...offer.name.matchAll(/\b(?:zum mitnehmen|auf bestellung|catering)\b/giu)].some(match =>
+            const collectionOnly = [...offer.name.matchAll(/\b(?:zum mitnehmen|zum abholen|zum liefern|take[ -]?away|abholung|lieferservice|auf bestellung|catering)\b/giu)].some(match =>
                 !/\b(?:auch|kein|ohne|nicht)\s*$/iu.test(offer.name.slice(0, match.index)))
                 && !/\b(?:vor ort|im restaurant|zum hieressen)\b/iu.test(offer.name);
             if (!collection && collectionOnly) return;
