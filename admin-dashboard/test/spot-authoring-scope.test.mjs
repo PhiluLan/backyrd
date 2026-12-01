@@ -12,7 +12,12 @@ const runtime=new URL('../../packages/world-knowledge-core/dist/browser-runtime.
 const source=await readFile(new URL('../../packages/world-knowledge-authoring-ui/src/experience-authoring.ts',import.meta.url),'utf8');
 const path=join(dir,'scope.mjs');
 await writeFile(path,ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.ES2022,target:ts.ScriptTarget.ES2022}}).outputText.replaceAll('"@backyrd/world-knowledge-core/browser"',JSON.stringify(runtime)));
-const {getExperienceAuthoringQuestions,getSpotCareSteps,categoryOfferChoices,getExperienceCareQuestions,getExperienceAdditionalQuestions,experienceQuestionSections,simpleOfferSetting,setSimpleOfferSetting}=await import(pathToFileURL(path).href);
+const {commonSpotAuthoringFields,getExperienceAuthoringQuestions,getSpotCareSteps,categoryOfferChoices,getExperienceCareQuestions,getExperienceAdditionalQuestions,experienceQuestionSections,simpleOfferSetting,setSimpleOfferSetting}=await import(pathToFileURL(path).href);
+const matrixSource=await readFile(new URL('../../packages/world-knowledge-authoring-ui/src/question-matrix.ts',import.meta.url),'utf8');
+const matrixPath=join(dir,'matrix.mjs');
+await writeFile(matrixPath,ts.transpileModule(matrixSource,{compilerOptions:{module:ts.ModuleKind.ES2022,target:ts.ScriptTarget.ES2022}}).outputText.replaceAll("'@backyrd/world-knowledge-core/browser'",JSON.stringify(runtime)).replaceAll("'./experience-authoring'",JSON.stringify(pathToFileURL(path).href)));
+const {getOfferQuestionSections,SPOT_QUESTION_MATRIX}=await import(pathToFileURL(matrixPath).href);
+const offerKeys=(category,kind,props=[],food=false)=>getOfferQuestionSections(category,kind,props,food).flatMap(section=>section.questions.map(q=>q.key));
 const property=(key,value)=>({key,value,label:null,state:'KNOWN',conditions:emptyExperienceConditions()});
 const fixture=()=>({...emptyExperienceProfile('MUSEUM'),reviewed:true,properties:[],areas:[{id:'old-room',kind:'EXHIBITION',name:'Bestehender Ausstellungsraum',properties:[property('amenity.step_free',false)]}],offers:[{id:'visit',kind:'PERMANENT_EXHIBITION',name:'Sammlung',areaIds:[],properties:[property('custom.detail','Besondere Sammlung')].map(p=>({...p,label:'Sammlungshinweis'})),prices:[{label:'Eintritt',min:12,max:12,currency:'CHF',basis:'PER_PERSON',includes:'Eintritt',mandatoryFeesIncluded:true,minimumAge:null,maximumAge:null,conditions:emptyExperienceConditions()}],schedule:[{weekday:1,start:'10:00',end:'17:00'}],validFrom:null,validUntil:null},{id:'tour',kind:'GUIDED_TOUR',name:'Führung',areaIds:['old-room'],properties:[],prices:[],schedule:[],validFrom:null,validUntil:null}]});
 
@@ -56,13 +61,14 @@ test('category choices do not suggest private celebrations at a museum; existing
 
 test('room first screen includes setting and access; secondary details remain available',()=>{
  const sections=experienceQuestionSections('SPORT','AREA',undefined,'BOULDER_AREA');
- assert.deepEqual(sections.primary.map(q=>q.key),['location.setting','amenity.stroller','amenity.step_free']);
+ assert.ok(sections.primary.some(q=>q.key==='location.setting'));
+ assert.ok(sections.primary.some(q=>q.key==='amenity.stroller'));
  assert.ok(sections.primary.some(q=>q.key==='amenity.step_free'));
  assert.ok(!sections.primary.some(q=>q.key==='amenity.toilet'));
  const celebration=experienceQuestionSections('ACTIVITIES_PLAY','OFFER','PRIVATE_CELEBRATION');
  assert.ok(celebration.primary.some(q=>q.key==='participation.age_suitability'));
- assert.ok(!celebration.primary.some(q=>q.key==='food.cuisine'));
- assert.ok(celebration.additional.some(q=>q.key==='food.cuisine'));
+ assert.ok(!offerKeys('ACTIVITIES_PLAY','PRIVATE_CELEBRATION').includes('food.cuisine'));
+ assert.ok(offerKeys('ACTIVITIES_PLAY','PRIVATE_CELEBRATION',[],true).includes('food.cuisine'));
 });
 
 test('explicit indoor/outdoor answers retain prices, schedules, details, other offers and all existing rooms',()=>{
@@ -148,10 +154,10 @@ test('deliberate scoped exceptions start unknown and do not copy common facts or
  assert.equal(values[0].value,null);
 });
 
-test('offer starters are bounded without removing any supported follow-up or stored field',()=>{
+test('open offer forms retain every applicable field without an arbitrary four-question limit',()=>{
  for(const offer of OFFER_CATALOG){
   const sections=experienceQuestionSections('OTHER','OFFER',offer.kind);
-  assert.ok(sections.primary.length<=4,offer.kind);
+  assert.equal(sections.additional.length,0,offer.kind);
   const all=getExperienceAuthoringQuestions('OTHER','OFFER',offer.kind);
   assert.deepEqual([...sections.primary,...sections.additional].map(q=>q.key).sort(),all.map(q=>q.key).sort());
  }
@@ -160,10 +166,67 @@ test('offer starters are bounded without removing any supported follow-up or sto
 
 
 test('drink and stay starters ask about the actual experience instead of unrelated meal or entry forms',()=>{
- const drink=experienceQuestionSections('BAR','OFFER','DRINKS');
+ const drink={primary:getOfferQuestionSections('BAR','DRINKS',[]).flatMap(section=>section.questions)};
  assert.ok(drink.primary.some(q=>q.key==='food.drink'));
  assert.ok(!drink.primary.some(q=>q.key==='food.meal_extent'));
  const stay=experienceQuestionSections('STAY','OFFER','OVERNIGHT_STAY');
  assert.ok(stay.primary.some(q=>q.key==='stay.minimum_nights'));
  assert.ok(stay.primary.some(q=>q.key==='stay.room_type'));
+});
+
+test('matrix is complete and follows the offer rather than the enclosing spot category',()=>{
+ assert.equal(SPOT_QUESTION_MATRIX.length,EXPERIENCE_QUESTIONS.length);
+ assert.deepEqual(offerKeys('MUSEUM','CAFE'),offerKeys('RESTAURANT','CAFE'));
+ assert.ok(offerKeys('MUSEUM','CAFE').includes('food.drink'));
+ assert.ok(!offerKeys('MUSEUM','PERMANENT_EXHIBITION').includes('food.drink'));
+ assert.ok(offerKeys('MUSEUM','PERMANENT_EXHIBITION').length>4);
+ assert.ok(offerKeys('SPORT','BOWLING').includes('sport.level'));
+ assert.ok(offerKeys('STAY','OVERNIGHT_STAY').includes('stay.minimum_nights'));
+ for(const offer of OFFER_CATALOG){for(const q of EXPERIENCE_QUESTIONS.filter(q=>q.scopes.includes('OFFER'))){
+  const props=[property(q.key,q.control==='NUMBER'?4:q.control==='YES_NO'?false:'Bisherige Angabe')];
+  assert.ok(offerKeys('OTHER',offer.kind,props).includes(q.key),offer.kind+': '+q.key);
+ }}
+});
+
+test('common forms avoid new cuisine duplication without hiding historical or role-authorized knowledge',()=>{
+ const allowed=['experience.profile','identity.name','classification.primary_category','offering.cuisines','offering.food_specialities','hours.regular','hours.special','hours.kitchen','operation.price_options'];
+ const keys=(answers,permissions=allowed)=>commonSpotAuthoringFields('EAT',{placeTypes:['RESTAURANT']},answers,permissions).map(field=>field.attributeKey);
+ assert.ok(!keys({}).includes('offering.cuisines'));
+ assert.ok(keys({'offering.cuisines':{knowledgeState:'UNKNOWN',value:null}}).includes('offering.cuisines'));
+ assert.ok(keys({},allowed.filter(key=>key!=='experience.profile')).includes('offering.cuisines'));
+ for(const key of ['hours.regular','hours.special','hours.kitchen','operation.price_options'])assert.ok(keys({}).includes(key),key);
+ assert.equal(new Set(keys({})).size,keys({}).length);
+ assert.ok(!keys({'contact.website':{value:'https://example.test'}}).includes('contact.website'),'stored data cannot widen actor permissions');
+});
+
+const ownSource=await readFile(new URL('../../packages/world-knowledge-authoring-ui/src/own-answer.ts',import.meta.url),'utf8');
+const ownPath=join(dir,'own.mjs');
+await writeFile(ownPath,ts.transpileModule(ownSource,{compilerOptions:{module:ts.ModuleKind.ES2022,target:ts.ScriptTarget.ES2022}}).outputText.replaceAll("'@backyrd/world-knowledge-core/browser'",JSON.stringify(runtime)));
+const {addOwnExperienceAnswer}=await import(pathToFileURL(ownPath).href);
+const question=key=>EXPERIENCE_QUESTIONS.find(q=>q.key===key);
+
+test('own text is stored verbatim on its real question, not as an unscoped note',()=>{
+ const original=fixture();const text='Hausgemachte Holunderlimonade – nur auf Vorbestellung';
+ const props=addOwnExperienceAnswer([],question('food.drink'),text,true);
+ assert.deepEqual(props,[property('food.drink',text)]);
+ const profile={...original,offers:[{...original.offers[0],kind:'CAFE',properties:props}]};
+ assert.deepEqual(parseExperienceProfile(profile).offers[0].properties,props);
+ assert.equal(addOwnExperienceAnswer(props,question('food.drink'),text,true),props);
+});
+
+test('an individual single answer replaces only unconditional alternatives and preserves exceptions and other facts',()=>{
+ const conditional={...property('participation.booking','Erforderlich'),conditions:{...emptyExperienceConditions(),weekdays:[6]}};
+ const unrelated={...property('amenity.parking',false)};
+ const values=[property('participation.booking','Nicht erforderlich'),conditional,unrelated];
+ const next=addOwnExperienceAnswer(values,question('participation.booking'),'Nach telefonischer Absprache',false);
+ assert.deepEqual(next,[conditional,unrelated,property('participation.booking','Nach telefonischer Absprache')]);
+ assert.deepEqual(values[0],property('participation.booking','Nicht erforderlich'));
+});
+
+test('own answers cannot turn numbers, booleans, clocks or blank input into text facts',()=>{
+ for(const key of ['participation.minimum_age','amenity.step_free','stay.check_in'])assert.throws(()=>addOwnExperienceAnswer([],question(key),'beliebig',true));
+ for(const text of ['','   ','x'.repeat(1001)])assert.throws(()=>addOwnExperienceAnswer([],question('food.drink'),text,true));
+ const full=Array.from({length:100},(_,i)=>property('food.drink',String(i)));
+ assert.throws(()=>addOwnExperienceAnswer(full,question('food.drink'),'neu',true));
+ assert.equal(addOwnExperienceAnswer(full,question('food.drink'),'neu',false).length,1);
 });

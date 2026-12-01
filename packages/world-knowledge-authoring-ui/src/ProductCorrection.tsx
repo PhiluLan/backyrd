@@ -1,13 +1,12 @@
 "use client";
 import { authoringRpcErrorMessage } from "./authoring-rpc-errors";
 
-import { useCallback, useEffect, useRef, useState, type ComponentType } from "react";
+import { useCallback, useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
 import {
-  AUTHORING_FIELDS, formatPriceOptionsSummary, AUTHORING_STEPS, getAuthoringFieldsForContext,
-  validateAuthoringSubmission, parseDiscoveryProfile, parseExperienceProfile, evaluateAuthoringReadiness, type DiscoveryProfile, type AuthoringField,
+  AUTHORING_FIELDS, AUTHORING_STEPS, getAuthoringFieldsForContext,
+  validateAuthoringSubmission, parseDiscoveryProfile, evaluateAuthoringReadiness, type DiscoveryProfile, type AuthoringField,
 } from "@backyrd/world-knowledge-core/browser";
-import { sectionStatus } from "./section-status";
-import { getSpotCareSteps, SHARED_AUTHORING_STEPS, type ExperienceWorkspace } from "./experience-authoring";
+import { getSpotCareSteps, commonSpotAuthoringFields, type ExperienceWorkspace } from "./experience-authoring";
 import type { RpcResult, WorldAuthoringClient } from "./session";
 
 type Answer = {
@@ -109,6 +108,9 @@ export type ProductFieldInputProps = {
   onContinue?():void;
   experienceWorkspace?:ExperienceWorkspace;
   sharedFacilitiesManaged?:boolean;
+  commonContent?:ReactNode;
+  navigationBlocked?:boolean;
+  requestedField?:{key:string}|null;
   onPrepareDiscovery?(sourceText:string):Promise<DiscoveryProfile>;
   onSave(state: string, value: unknown, validUntil?: string): Promise<void>;
   onSaveCandidate?(value: readonly string[]): Promise<void>;
@@ -150,7 +152,6 @@ type CatalogBatch = {
   complete: boolean;
 };
 type SearchState = "LOADING" | "RESULTS" | "EMPTY" | "BACKEND_NOT_PUBLISHED" | "FORBIDDEN" | "UNAVAILABLE";
-type PresentationUse = { attributeKey:string; mobileVisible:boolean; webVisible:boolean; publicAllowed:boolean; engineAuthorization:"AUTHORIZED"|"EXPLANATION_ONLY" };
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const errorCode = (error: unknown) => error instanceof Error ? error.message : "";
@@ -170,32 +171,6 @@ const searchFailure = (error: unknown): SearchState => {
     : code === "WORLD_ADMIN_FORBIDDEN" || code === "admin_required" ? "FORBIDDEN" : "UNAVAILABLE";
 };
 const fieldLabel = (key: string) => AUTHORING_FIELDS.find((field) => field.attributeKey === key)?.label ?? "Betroffene Angabe";
-const valueLabel = (field: AuthoringField, value: unknown): string => {
-  if (value === null || value === undefined) return "Noch keine Angabe";
-  if (field.attributeKey === "operation.price_options") return formatPriceOptionsSummary(value);
-  if (typeof value === "boolean") return value ? "Ja" : "Nein";
-  if (typeof value === "string") return field.allowedValues.find((option) => option.value === value)?.label ?? value;
-  if (typeof value === "number") return new Intl.NumberFormat("de-CH").format(value);
-  if (Array.isArray(value)) return value.length ? value.map((entry) => typeof entry === "string"
-    ? field.allowedValues.find((option) => option.value === entry)?.label ?? entry : "strukturierte Angabe").join(", ") : "Keine Einträge";
-  return "Strukturierte Angabe";
-};
-
-const sectionCopy: Record<string, {title:string;description:string;icon:string}> = {
-    basics:{title:"Spotprofil",description:"Die wichtigsten Angaben zu diesem Ort.",icon:"01"},
-    classification:{title:"Spottyp & Kategorie",description:"Restaurant, Hotel, Zoo oder mehrere passende Ortstypen auswählen.",icon:"02"},
-    discovery:{title:"Angebote",description:"Was können Gäste hier erleben oder nutzen?",icon:"03"},
-    areas:{title:"Räume & Bereiche",description:"Innenräume und Aussenflächen beschreiben und den Angeboten zuordnen.",icon:"04"},
-    shared:{title:"Besuch & Ausstattung",description:"Alles, was für den gesamten Spot gilt.",icon:"05"},
-    hours:{title:"Öffnungszeiten",description:"Reguläre Öffnung, Feiertage und abweichende Küchenzeiten.",icon:"06"},
-    offering:{title:"Küche & Service",description:"Küchenrichtungen, Spezialitäten, Bedienung und Take-away.",icon:"07"},
-    context:{title:"Atmosphäre & Besuch",description:"Stimmung des Spots, Besuchsanlässe und typische Tageszeiten.",icon:"08"},
-    price:{title:"Allgemeine Preise & Zahlung",description:"Akzeptierte Zahlungsmittel und allgemeine Preisangaben.",icon:"09"},
-    objective:{title:"Platz & Reservierung",description:"Sitzplätze, Gruppengrössen, Reservierungen und Aufenthaltsregeln.",icon:"10"},
-    amenities:{title:"Ausstattung & Zugang",description:"Stufenloser Zugang, barrierefreie Einrichtungen, Haustiere und Altersregeln.",icon:"11"},
-    review:{title:"Gespeichertes Profil prüfen",description:"Gespeicherte Angaben ansehen und konkrete Prüfhinweise bearbeiten.",icon:"06"},
-  };
-
 /** Product authoring uses the same typed editors as the local Founder workflow,
  * but only server-authorized keys and the Product append-only RPCs. */
 export function WorldProductCorrection({ client, prepareDiscovery, search, addressPicker: AddressPicker, initialSpotId, surface = "ADMIN", FieldEditor }: ProductCorrectionProps & {
@@ -204,7 +179,6 @@ export function WorldProductCorrection({ client, prepareDiscovery, search, addre
   const [spotId, setSpotId] = useState("");
   const [detail, setDetail] = useState<Detail | null>(null);
   const [step, setStep] = useState(0);
-  const [sharedTab,setSharedTab] = useState("hours");
   const [sourceHelpOpen,setSourceHelpOpen]=useState(false);
   const [fieldTarget,setFieldTarget] = useState<{key:string}|null>(null);
   useEffect(() => {
@@ -249,7 +223,6 @@ export function WorldProductCorrection({ client, prepareDiscovery, search, addre
   const [catalogError, setCatalogError] = useState("");
   const [addressSelection, setAddressSelection] = useState<ProductAddressSelection | null>(null);
   const [spotPickerOpen, setSpotPickerOpen] = useState(true);
-  const [presentationUse, setPresentationUse] = useState<Record<string,PresentationUse>>({});
   const searchSequence = useRef(0);
   const loadSequence = useRef(0);
   const initialSpotLoaded = useRef(false);
@@ -290,16 +263,6 @@ export function WorldProductCorrection({ client, prepareDiscovery, search, addre
     setCatalogError("");
   }, [client, search, surface, initialSpotId]);
   useEffect(() => { void refreshCoverage(); }, [refreshCoverage]);
-  useEffect(() => {
-    let active = true;
-    if (surface === "OWNER") return;
-    void client.rpc<{fields:PresentationUse[]}>("admin_spot_presentation_policy_v1").then(({data,error}) => {
-      if (!active || error || !data || !Array.isArray(data.fields)) return;
-      setPresentationUse(Object.fromEntries(data.fields.map((field) => [field.attributeKey,field])));
-    });
-    return () => { active = false; };
-  }, [client, surface]);
-
   const bootstrapCatalog = async () => {
     if (!coverage?.authoringActive || catalogBusy) return;
     setCatalogBusy(true);
@@ -362,7 +325,6 @@ export function WorldProductCorrection({ client, prepareDiscovery, search, addre
       setDetail(loaded);
       setSpotId(id);
       setStep(0);
-      setSharedTab("hours");
       setAddressSelection(null);
     } catch (error) {
       if (sequence !== loadSequence.current) return;
@@ -483,17 +445,6 @@ export function WorldProductCorrection({ client, prepareDiscovery, search, addre
   };
   const primaryCategory = detail?.answers["classification.primary_category"]?.value;
   const guidance = {placeTypes: detail?.answers["classification.place_types"]?.value, onsiteOfferings: detail?.answers["offering.onsite"]?.value};
-  const profileSummary = (id:string):string|null => {
-    if (!["discovery","areas","shared"].includes(id)) return null;
-    const saved=detail?.answers["experience.profile"];
-    if (!saved || saved.knowledgeState === "UNKNOWN") return "Noch nicht erfasst";
-    try {
-      const profile=parseExperienceProfile(saved.value,false);
-      if(id === "discovery")return `${profile.offers.length} ${profile.offers.length === 1 ? "Angebot" : "Angebote"} gespeichert`;
-      if(id === "areas")return `${profile.areas.length} ${profile.areas.length === 1 ? "Raum / Bereich" : "Räume / Bereiche"} gespeichert`;
-      return `${new Set(profile.properties.map(property=>property.key)).size} gemeinsame Angaben gespeichert`;
-    } catch { return "Gespeichertes Profil prüfen"; }
-  };
   const careSteps = getSpotCareSteps(primaryCategory, guidance);
   const fieldsForStep = (id: string) => {
     if (id === "shared") return careSteps.find(item=>item.id===id)!.attributeKeys.flatMap(key=>AUTHORING_FIELDS.filter(field=>field.attributeKey===key));
@@ -501,11 +452,6 @@ export function WorldProductCorrection({ client, prepareDiscovery, search, addre
   };
   const visibleSteps = careSteps.filter(item=>item.id==="review"||!detail||fieldsForStep(item.id).some(field=>detail.actor.allowedAttributeKeys.includes(field.attributeKey))).sort((a,b)=>["discovery","areas","shared","basics","classification","review"].indexOf(a.id)-["discovery","areas","shared","basics","classification","review"].indexOf(b.id));
   const current = visibleSteps[Math.min(step,visibleSteps.length-1)]!;
-  const experienceWorkspace:ExperienceWorkspace = current.id === "areas" ? "AREAS" : current.id === "shared" ? "SPOT" : "OFFERS";
-  const proLocked = surface === "OWNER" && detail?.actor.role === "VERIFIED_OWNER" && detail.actor.entitlement === "OWNER_BASIC" && (current.id === "objective" || current.id === "amenities");
-  const fields = fieldsForStep(current.id)
-    .filter((field) => detail?.actor.allowedAttributeKeys.includes(field.attributeKey))
-    .map((field) => ({ ...field, allowedValues: field.allowedValues.filter((option) => option.state !== "NOT_CONFIGURED") }));
   const known = Object.values(detail?.answers ?? {}).filter((answer) => answer.knowledgeState !== "UNKNOWN").length;
   const unknown = Object.values(detail?.answers ?? {}).filter((answer) => answer.knowledgeState === "UNKNOWN").length;
   const unresolved = snapshotConflicts(detail).filter((conflict) => conflict.severity === "BLOCKING").length;
@@ -521,19 +467,20 @@ export function WorldProductCorrection({ client, prepareDiscovery, search, addre
     const index=visibleSteps.findIndex(item=>item.attributeKeys.includes(key));
     if(index<0)return;
     goToStep(index);
-    if(visibleSteps[index]?.id==="shared"){
-      const tab=SHARED_AUTHORING_STEPS.find(id=>getAuthoringFieldsForContext(id,primaryCategory,guidance).some(field=>field.attributeKey===key));
-      setSharedTab(tab??"special");
-    }
     setFieldTarget({key});
   };
-  const renderFieldGroups = (items: AuthoringField[]) => [...new Set(items.map((field) => field.group))].map((group) =>
+  const commonItems = commonSpotAuthoringFields(primaryCategory,guidance,detail?.answers??{},detail?.actor.allowedAttributeKeys??[]);
+  const profileField = AUTHORING_FIELDS.find(field=>field.attributeKey==="experience.profile"&&detail?.actor.allowedAttributeKeys.includes(field.attributeKey));
+  const renderFieldGroups = (items: AuthoringField[]): ReactNode => [...new Set(items.map((field) => field.group))].map((group) =>
     <section className="wk-group" key={group}><h3>{group}</h3>{items.filter((field) => field.group === group).map((field) => {
       const editor = <FieldEditor field={field} answer={detail?.answers[field.attributeKey]}
         existingAnswers={detail?.answers}
         onDraftChange={dirty=>markFieldDraft(field.attributeKey,dirty)}
         onContinue={()=>goToStep(visibleSteps.findIndex(item=>item.id===(current.id==="discovery"?"shared":current.id==="shared"?"basics":"review")),field.attributeKey)}
-        experienceWorkspace={experienceWorkspace}
+        experienceWorkspace="OFFERS"
+        commonContent={field.attributeKey==="experience.profile"?<><h2>Gemeinsame Spotangaben</h2><p>Einmal für den gesamten Spot. Abweichungen gehören zum jeweiligen Angebot.</p>{AddressPicker&&detail?.actor.role==="ADMIN"&&<section className="wk-address-assist"><h3>Adresse suchen</h3><AddressPicker disabled={busy} onSelect={setAddressSelection}/>{addressSelection&&<><p>{addressSelection.addressLine1}, {addressSelection.locality}</p><button type="button" disabled={busy} onClick={()=>void saveSelectedAddress()}>Adresse und Position speichern</button><button type="button" className="wk-secondary" onClick={()=>setAddressSelection(null)}>Auswahl verwerfen</button></>}</section>}{renderFieldGroups(commonItems)}</>:undefined}
+        navigationBlocked={Object.entries(fieldDrafts).some(([key,dirty])=>dirty&&key!=="experience.profile")}
+        requestedField={fieldTarget}
         sharedFacilitiesManaged={detail?.actor.allowedAttributeKeys.includes("amenity.features")}
         referenceValue={field.attributeKey === "hours.kitchen" ? detail?.answers["hours.regular"]?.value : undefined}
         disabled={busy}
@@ -541,29 +488,13 @@ export function WorldProductCorrection({ client, prepareDiscovery, search, addre
         onPrepareDiscovery={prepareDiscovery && detail ? (sourceText) => prepareDiscovery(detail.spotId, sourceText).then(draft => parseDiscoveryProfile(draft, false)) : undefined}
         onSave={(state, value, until) => saveField(field, state, value, until)}
         onError={(error) => { if (error) { setMessage(error); setMessageIsError(true); } }} />;
-      if(field.control==="DISCOVERY_PROFILE" && experienceWorkspace!=="OFFERS")return null;
       const heldAnswer=detail?.answers[field.attributeKey];
       const heldReview=field.attributeKey==="experience.profile"?<HeldExperienceReview key={heldAnswer?.claimId} answer={heldAnswer} role={detail?.actor.role} canWrite={!busy&&!!detail?.actor.allowedAttributeKeys.includes(field.attributeKey)} onConfirm={()=>saveField(field,heldAnswer!.knowledgeState,heldAnswer!.value)}/>:null;
       return <div className="wk-field-with-usage" id={`wk-editor-${field.attributeKey}`} tabIndex={-1} key={`${detail?.spotId}:${field.attributeKey}`}>
-        {surface === "ADMIN" && <details className="wk-field-usage-details"><summary>Verwendung in Backyrd</summary><div className="wk-field-usage" aria-label="Verwendung dieser Angabe">
-          <span className="decision">{presentationUse[field.attributeKey]?.engineAuthorization === "EXPLANATION_ONLY" ? "vNext: Erklärung" : "vNext: fachlich nutzbar"}</span>
-          <span className={presentationUse[field.attributeKey]?.mobileVisible ? "visible" : "hidden"}>App: {presentationUse[field.attributeKey]?.mobileVisible ? "sichtbar" : "ausgeblendet"}</span>
-          <span className={presentationUse[field.attributeKey]?.webVisible ? "visible" : "hidden"}>Browser: {presentationUse[field.attributeKey]?.webVisible ? "sichtbar" : "ausgeblendet"}</span>
-        </div></details>}
         {heldReview}
         {field.control === "DISCOVERY_PROFILE" ? <section className="wk-source-preparation" aria-label="KI-Ausfüllhilfe"><button type="button" className="wk-secondary" aria-expanded={sourceHelpOpen} onClick={()=>{if(!scopedDraftDirty)setSourceHelpOpen(!sourceHelpOpen);else{setMessage("Speichere oder verwirf zuerst deinen Entwurf.");setMessageIsError(false);}}}>Aus öffentlichem Text vorbereiten (optional)</button><div hidden={!sourceHelpOpen}>{sourceHelpOpen&&editor}</div></section> : editor}
       </div>;
     })}</section>);
-
-
-  const sharedPanels: Array<{id:string;title:string;items:AuthoringField[]}> = SHARED_AUTHORING_STEPS.map(id=>({id,title:({hours:"Zeiten",price:"Preise & Zahlung",offering:"Küche & Service",context:"Atmosphäre",objective:"Besuchsregeln",amenities:"Ausstattung & Zugang"} as Record<string,string>)[id],items:fields.filter(field=>getAuthoringFieldsForContext(id,primaryCategory,guidance).some(original=>original.attributeKey===field.attributeKey))})).filter(panel=>panel.items.length>0);
-  if(fields.some(field=>field.attributeKey==="experience.profile"))sharedPanels.push({id:"special",title:"Weitere Merkmale",items:fields.filter(field=>field.attributeKey==="experience.profile")});
-  const activeSharedTab=sharedPanels.some(panel=>panel.id===sharedTab)?sharedTab:sharedPanels[0]?.id;
-  const sharedContent = <div className="wk-shared-sections">
-    <p className="wk-care-hint">Einmal für den gesamten Spot. Unterschiede ergänzt du direkt beim jeweiligen Angebot.</p>
-    <nav className="wk-care-subnav" aria-label="Gemeinsame Angaben">{sharedPanels.map(panel=><button type="button" key={panel.id} aria-pressed={activeSharedTab===panel.id} onClick={()=>setSharedTab(panel.id)}>{panel.title}</button>)}</nav>
-    {sharedPanels.map(panel=><section key={panel.id} hidden={activeSharedTab!==panel.id} aria-label={panel.title}>{renderFieldGroups(panel.items)}</section>)}
-  </div>;
 
 
   return <div className="wk-app wk-product-app wk-studio wk-care">
@@ -601,45 +532,12 @@ export function WorldProductCorrection({ client, prepareDiscovery, search, addre
         </div>}
       </div> : <div className="wk-product-search"><label>Spot-ID<input className="wk-input" value={spotId} onChange={(event) => setSpotId(event.target.value)} /></label>
         <button type="button" disabled={busy} onClick={() => void selectSpot(spotId)}>Spot laden</button></div>}</div></details>}
-      {detail && <nav className="wk-care-nav" aria-label="Bereiche der Spot-Pflege">{[
-        {id:"discovery",label:"Angebote",hint:"Was Gäste erleben können",active:["discovery","areas"]},
-        {id:"shared",label:"Besuch & Ausstattung",hint:"Zeiten, Preise und Regeln",active:["shared"]},
-        {id:"basics",label:"Spotprofil",hint:"Name, Ort und Spottyp",active:["basics","classification"]},
-      ].map(item=>{const index=visibleSteps.findIndex(step=>step.id===item.id);return index<0?null:<button type="button" className={item.active.includes(current.id)?"selected":""} aria-current={item.active.includes(current.id)?"page":undefined} key={item.id} onClick={()=>goToStep(index)}><span>{item.label}<small>{item.hint}</small></span></button>;})}</nav>}
     </aside>
     <main className="wk-main">{!detail ? <section className="wk-panel"><h2>Spot auswählen</h2><p>Suche deinen Spot nach Namen und öffne sein Profil.</p></section>
-      : <section className="wk-panel"><div className="wk-step-title"><span>Spotprofil bearbeiten · {surface === "OWNER" && detail.actor.entitlement === "OWNER_BASIC" && (current.id === "objective" || current.id === "amenities") ? "Owner Pro" : profileSummary(current.id) ?? sectionStatus(fields,detail.answers,primaryCategory).primary}</span><h2>{sectionCopy[current.id]?.title??current.title}</h2><p>{sectionCopy[current.id]?.description??current.explanation}</p>
-        </div>
-        {["discovery","areas","basics","classification"].includes(current.id)&&<nav className="wk-care-subnav" aria-label={current.id==="discovery"||current.id==="areas"?"Angebote und Bereiche":"Profilangaben"}>{(current.id==="discovery"||current.id==="areas"?current.id==="discovery"?[{id:"areas",label:"Bereiche (optional)"}]:[{id:"discovery",label:"← Angebote"}]:[{id:"basics",label:"Grunddaten"},{id:"classification",label:"Art des Ortes"}]).map(item=>{const index=visibleSteps.findIndex(step=>step.id===item.id);return index<0?null:<button type="button" key={item.id} aria-pressed={current.id===item.id} onClick={()=>goToStep(index)}>{item.label}</button>;})}</nav>}
-        {unresolved > 0 && <div className="wk-error-summary" role="alert"><strong>{unresolved} {unresolved === 1 ? "Angabe" : "Angaben"} mit Widerspruch{surface === "ADMIN" ? " im World-Reader" : ""}</strong>
-          <p>Die betroffenen Angaben können korrigiert werden; bis zur Klärung werden sie nicht als gesichert ausgegeben.</p></div>}
-        {current.id === "basics" && AddressPicker && detail.actor.role === "ADMIN" && <div className="wk-address-assist"><h3>Adresse suchen statt Koordinaten eintippen</h3><p>Nutze die gleiche Adresssuche wie beim Anlegen eines Spots. Erst nach deiner Auswahl und Bestätigung werden Adresse, Ort und Position als World-Angaben gespeichert.</p><AddressPicker disabled={busy} onSelect={setAddressSelection} />{addressSelection && <div className="wk-address-selection"><strong>{addressSelection.addressLine1}, {addressSelection.locality}</strong><span>Position: {addressSelection.latitude.toFixed(6)}, {addressSelection.longitude.toFixed(6)}</span><button type="button" disabled={busy} onClick={() => void saveSelectedAddress()}>{busy ? "Adresse wird geprüft …" : "Adresse und Position speichern"}</button><button type="button" className="wk-secondary" disabled={busy} onClick={() => setAddressSelection(null)}>Auswahl verwerfen</button></div>}</div>}
-        {proLocked ? <section className="wk-pro-preview" aria-labelledby="wk-pro-preview-title">
-          <div className="wk-pro-preview-backdrop" aria-hidden="true"><span>{current.id === "objective" ? "Nutzungsmöglichkeiten" : "Ausstattung"}</span><i /><i /><i /></div>
-          <div className="wk-pro-preview-card"><span className="wk-pro-kicker">backyrd · Owner Pro</span>
-            <h3 id="wk-pro-preview-title">Mehr Tiefe für deinen Spot.</h3>
-            <p>{current.id === "objective" ? "Ergänze, was Gäste hier konkret unternehmen können und welche Möglichkeiten dein Spot bietet." : "Zeige Ausstattung, Zugänglichkeit und Einschränkungen so klar, wie Gäste sie vor dem Besuch brauchen."}</p>
-            <div className="wk-pro-price"><strong>CHF 39.–</strong><span>pro Monat · pro Spot · inkl. MWST</span></div>
-            <a className="wk-pro-cta" href={`/owner/billing?spot=${encodeURIComponent(detail.spotId)}`}>Owner Pro entdecken</a>
-            <small>Angaben werden weiterhin geprüft. Pro garantiert keine Platzierung in Empfehlungen.</small>
-          </div>
-        </section>
-        : current.id === "review" ? <div className="wk-review"><ProfileStatus detail={detail} onOpen={openField} />
-          <article><b>Bestätigt</b><strong>{known}</strong><span>gespeicherte Angaben</span></article>
-          <article><b>Bewusst unbekannt</b><strong>{unknown}</strong><span>weder Ja noch Nein</span></article>
-          <article><b>{surface === "OWNER" ? "Widersprüche" : "Reader-Konflikte"}</b><strong>{unresolved}</strong><span>fachlich zu prüfen</span></article>
-          <article><b>Prüfnotizen</b><strong>{reviewNotices}</strong><span>blockieren die Bearbeitung nicht</span></article>
-          <article><b>{surface === "OWNER" ? "Spot-Ansicht" : "Datenvorschau"}</b><strong>{detail.manifest ? "✓" : "—"}</strong><span>{detail.manifest ? "aktuell" : "noch nicht bestätigt"}</span></article>
-          <section className="wk-preview"><span className="wk-eyebrow">SPOT-PROFIL</span><h2>{detail.name}</h2>
-            <p>{typeof detail.answers["description.highlight"]?.value === "string" ? String(detail.answers["description.highlight"].value) : "Noch keine öffentliche Beschreibung."}</p>
-            <div className="wk-preview-grid">{["classification.primary_category", "purpose.primary_visit", "operation.price_level"].map((key) => {
-              const field = AUTHORING_FIELDS.find((item) => item.attributeKey === key);
-              return field ? <div key={key}><small>{field.label}</small><b>{detail.answers[key] ? valueLabel(field, detail.answers[key].value) : "Noch offen"}</b></div> : null;
-            })}</div></section>
-          <section className="wk-note"><strong>{detail.manifest ? "Spot-Ansicht aktuell" : "Spot-Ansicht noch nicht aktualisiert"}</strong>
-            <p>{detail.manifest ? "Jede gespeicherte Änderung wird mit dem aktuellen Spot-Wissen abgeglichen." : "Speichere eine Angabe. Danach wird die Spot-Ansicht geprüft."}</p></section>
-        </div> : current.id === "shared" ? sharedContent : fields.length ? <div className="wk-fields">{["offering","context","price","objective","amenities"].includes(current.id)&&<aside className="wk-scope-notice"><strong>Diese Angaben gelten für den gesamten Spot</strong><p>Gilt etwas nur für eine bestimmte Leistung oder einen Raum? Pflege es unter „Angebote“ oder „Räume & Bereiche“. Hier bleiben deine allgemeinen Angaben erhalten.</p></aside>}{renderFieldGroups(fields)}</div>
-          : <div className="wk-note"><strong>Für diesen Spot keine bearbeitbaren Angaben in diesem Bereich.</strong><p>Du kannst zum nächsten Bereich wechseln.</p></div>}
+      : <section className="wk-panel wk-open-panel">
+        {unresolved>0&&<p role="alert">{unresolved} Angaben mit Widerspruch. Sie werden bis zur Klärung nicht als gesichert ausgegeben.</p>}
+        {current.id==="review"&&<section className="wk-review"><button type="button" className="wk-secondary" onClick={()=>goToStep(0)}>Zurück zur Bearbeitung</button><ProfileStatus detail={detail} onOpen={openField}/><p>{known} gespeicherte Angaben · {unknown} bewusst unbekannt · {reviewNotices} Prüfnotizen</p></section>}
+        <div hidden={current.id==="review"}>{profileField?renderFieldGroups([profileField]):renderFieldGroups(commonItems)}</div>
       </section>}</main></div>
     {message && <div className={`wk-toast ${messageIsError ? "error" : "success"}`} role={messageIsError ? "alert" : "status"}>{message}
       <button type="button" aria-label="Meldung schließen" onClick={() => setMessage("")}>×</button></div>}

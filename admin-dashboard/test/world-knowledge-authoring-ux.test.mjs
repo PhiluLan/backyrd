@@ -89,7 +89,7 @@ test("product context, special hours and temporary state have low-friction, trut
   assert.match(editor, /Der normale, bis auf Weiteres geltende Betrieb steht bei den regulären Öffnungszeiten/);
   assert.match(product, /query\.trim\(\) \? 300 : 0/);
   assert.match(product, /wk-catalog-details/);
-  assert.match(product, /Angaben gespeichert/);
+  assert.match(product, /showSaveSuccess/);
 });
 
 test("Product World authoring is compact on mobile without hiding rules or optional knowledge", async () => {
@@ -101,10 +101,10 @@ test("Product World authoring is compact on mobile without hiding rules or optio
   assert.match(product, /wk-spot-picker/);
   assert.match(product, /open=\{spotPickerOpen\}/);
   assert.match(product, /setSpotPickerOpen\(event\.currentTarget\.open\)/);
-  assert.match(product, /wk-care-nav/);
+  assert.match(product, /commonContent=/);
   assert.doesNotMatch(product, /aria-label="Bereich auswählen"/);
   assert.doesNotMatch(product, /wk-optional-fields/);
-  assert.match(product, /renderFieldGroups\(fields\)/);
+  assert.match(product, /renderFieldGroups\(commonItems\)/);
   assert.match(styles, /wk-spot-picker:not\(\[open\]\) \.wk-spot-picker-content/);
   assert.match(styles, /wk-knowledge-buttons/);
   assert.match(editor, /Zeiten und Ausnahmen \(optional\)/);

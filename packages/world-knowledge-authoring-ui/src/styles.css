@@ -439,3 +439,41 @@
 .wk-care.wk-studio .wk-saved-fact small{display:block;color:#ffd0a3;margin-top:6px;font-size:12px}
 .wk-care.wk-studio .wk-saved-fact>button{flex:0 0 auto;min-height:44px;font-size:12px;padding:10px}
 .wk-care.wk-studio .wk-saved-fact-editor{border-bottom:1px solid var(--line);padding-bottom:16px}
+/* One navigation level: actual services and a complete open form. */
+.wk-care.wk-studio .wk-layout{display:block}
+.wk-care.wk-studio .wk-sidebar:empty{display:none}
+.wk-care.wk-studio .wk-open-panel{padding:0;background:transparent;border:0}
+.wk-care.wk-studio .wk-open-panel>.wk-group>h3{display:none}
+.wk-care.wk-studio .wk-open-editor{display:grid;grid-template-columns:220px minmax(0,1fr);gap:36px;align-items:start}
+.wk-care.wk-studio .wk-open-nav{position:sticky;top:24px;display:grid;gap:8px;min-width:0}
+.wk-care.wk-studio .wk-open-nav h3{font-size:12px;color:var(--muted);letter-spacing:.05em;text-transform:uppercase;margin:20px 12px 4px}
+.wk-care.wk-studio .wk-open-nav>button{text-align:left;background:transparent;border:1px solid transparent;color:var(--text);padding:12px 14px;min-height:44px;white-space:normal;overflow-wrap:anywhere}
+.wk-care.wk-studio .wk-open-nav>button[aria-current=page]{color:var(--pink);background:rgba(241,65,136,.09);border-color:rgba(241,65,136,.3)}
+.wk-care.wk-studio .wk-open-form{min-width:0;max-width:880px}
+.wk-care.wk-studio .wk-open-form h2{font-size:26px;line-height:1.25;margin:4px 0 20px}
+.wk-care.wk-studio .wk-open-form h3{font-size:18px;margin:0 0 16px}
+.wk-care.wk-studio .wk-open-form h4{font-size:15px;line-height:1.45}
+.wk-care.wk-studio .wk-open-section{padding:28px 0;border-top:1px solid var(--line);margin-top:24px;display:grid;gap:16px}
+.wk-care.wk-studio .wk-open-section .wk-experience-property{padding:16px 0;border:0;background:transparent}
+.wk-care.wk-studio .wk-open-form .wk-field-experience{padding:0;border:0;background:transparent}
+.wk-care.wk-studio .wk-open-form .wk-group{margin:0;padding:28px 0;border-bottom:1px solid var(--line)}
+.wk-care.wk-studio .wk-open-form .wk-experience-editor{margin:0;padding:0;border:0;min-width:0}
+.wk-care.wk-studio .wk-open-form .wk-experience-editor>legend{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.wk-care.wk-studio .wk-open-form .wk-linked-knowledge{padding:16px;border:1px solid var(--line);border-radius:16px;font-size:13px;margin:20px 0}
+.wk-care.wk-studio .wk-open-form .wk-linked-knowledge:has(>p:only-child){display:none}
+.wk-care.wk-studio .wk-open-form .wk-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.wk-care.wk-studio .wk-open-form .wk-choices{display:flex;flex-wrap:wrap;gap:8px}
+.wk-care.wk-studio .wk-open-form .wk-choices>button{min-height:44px;white-space:normal}
+.wk-care.wk-studio .wk-open-form label{display:grid;gap:8px}
+.wk-care.wk-studio .wk-open-form label:has(>input[type=checkbox]){display:flex;align-items:center;gap:10px}
+.wk-care.wk-studio .wk-open-form .wk-profile-savebar{position:sticky;top:12px;z-index:2;background:var(--panel);padding:16px;border:1px solid var(--line);border-radius:16px;margin-bottom:24px}
+@media(max-width:900px){.wk-care.wk-studio .wk-open-editor{grid-template-columns:180px minmax(0,1fr);gap:20px}}
+@media(max-width:640px){.wk-care.wk-studio .wk-open-editor{display:block}.wk-care.wk-studio .wk-open-nav{position:static;border-bottom:1px solid var(--line);padding-bottom:20px;margin-bottom:28px}.wk-care.wk-studio .wk-open-nav h3{margin-top:12px}.wk-care.wk-studio .wk-open-nav>button{padding:10px 12px}.wk-care.wk-studio .wk-open-form h2{font-size:24px}.wk-care.wk-studio .wk-open-form .wk-grid{grid-template-columns:1fr}.wk-care.wk-studio .wk-open-form .wk-profile-savebar{position:static}}
+.wk-care.wk-studio .wk-open-form .wk-profile-savebar{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+.wk-care.wk-studio .wk-open-form .wk-profile-savebar>span{flex:1 1 180px}
+.wk-care.wk-studio .wk-open-form .wk-profile-savebar>button{grid-area:auto;flex:0 1 auto;min-height:44px;margin:0}
+.wk-care.wk-studio .wk-own-answer{display:grid;gap:10px;margin:14px 0;padding-top:12px;max-width:680px}
+.wk-care.wk-studio .wk-own-answer label{font-size:13px;color:var(--muted)}
+.wk-care.wk-studio .wk-own-answer .wk-choices>button{font-size:13px;padding:9px 12px;min-height:44px}
+.wk-care.wk-studio .wk-own-answer p{margin:0;font-size:13px}
+.wk-care.wk-studio .wk-common-fields{border:0;margin:0;padding:0;min-width:0}

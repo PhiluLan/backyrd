@@ -11,15 +11,16 @@ test("Product spot care reuses the typed category-relevant World editor, not JSO
   ]);
   assert.match(product, /wk-app wk-product-app wk-studio/);
   assert.match(product, /visibleSteps = careSteps\.filter/);
-  assert.match(product, /aria-label="Bereiche der Spot-Pflege"/);
-  for(const label of ["Angebote","Besuch & Ausstattung","Spotprofil"])assert.ok(product.includes(`label:"${label}"`));
+  assert.match(product, /commonContent=/);
+  assert.match(product, /renderFieldGroups\(commonItems\)/);
+  assert.doesNotMatch(product, /wk-care-subnav/);
   assert.match(product, /getAuthoringFieldsForContext/);
   assert.match(product, /<FieldEditor/);
   assert.match(editor, /FieldEditor=\{FieldInput\}/);
   assert.doesNotMatch(product, /Wert als JSON|JSON\.parse\(valueText\)|<textarea/);
   assert.match(product, /classification\.primary_category/);
-  assert.match(product, /purpose\.primary_visit/);
-  assert.match(product, /operation\.price_level/);
+
+
 });
 
 test("Product edits remain append-only, role-scoped and reader-verified", async () => {

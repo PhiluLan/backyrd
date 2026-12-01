@@ -22,22 +22,20 @@ async function mockAdmin(page:Page){
 for(const width of [390,1280])test(`Admin bearbeitet Profil und Medien getrennt bei ${width}px`,async({page},testInfo)=>{
  await page.setViewportSize({width,height:900});await mockAdmin(page);
  await page.goto(`/spots/${spotId}/edit`);
- await expect(page.getByRole('heading',{name:'Was können Gäste hier machen?'})).toBeVisible();
+ await expect(page.getByRole('heading',{name:'Gemeinsame Spotangaben',exact:true})).toBeVisible();
  await expect(page.getByRole('heading',{name:'Beispielhotel',exact:true})).toHaveCount(1);
  await expect(page.locator('#spot-information')).toBeHidden();
  await expect(page.getByText('Veröffentlicht',{exact:true})).toBeVisible();
  await page.screenshot({path:testInfo.outputPath(`admin-home-${width}.png`),fullPage:true});
- const main=page.getByRole('navigation',{name:'Bereiche der Spot-Pflege'});
- await expect(main.getByRole('button')).toHaveCount(3);
+ const main=page.getByRole('navigation',{name:'Spot und Angebote'});
+ await expect(main.getByRole('button',{name:'Gemeinsame Spotangaben',exact:true})).toBeVisible();
  await expect(page.getByRole('combobox',{name:'Bereich auswählen'})).toHaveCount(0);
+ await main.getByRole('button',{name:'+ Angebot hinzufügen',exact:true}).click();
  await page.getByRole('button',{name:'+ Übernachtung',exact:true}).click();
  await page.getByLabel('Name des Angebots',{exact:true}).fill('Übernachten im Doppelzimmer');
- await expect(page.getByRole('heading',{name:'Preise (0)',exact:true})).toBeHidden();
- await page.getByRole('navigation',{name:'Angebot bearbeiten'}).getByRole('button',{name:'Preise',exact:true}).click();
  await expect(page.getByRole('heading',{name:'Preise (0)',exact:true})).toBeVisible();
- await page.getByRole('navigation',{name:'Angebot bearbeiten'}).getByRole('button',{name:'Zeiten',exact:true}).click();
  await expect(page.getByRole('heading',{name:'Wann ist dieses Angebot erhältlich?',exact:true})).toBeVisible();
- await page.getByRole('navigation',{name:'Angebot bearbeiten'}).getByRole('button',{name:'Merkmale',exact:true}).click();
+ await expect(page.getByRole('navigation',{name:'Angebot bearbeiten'})).toHaveCount(0);
  await page.getByRole('button',{name:'Bilder & Verwaltung',exact:true}).click();
  await expect(page.locator('#spot-understanding')).toBeHidden();
  await expect(page.locator('#spot-information')).toBeVisible();
