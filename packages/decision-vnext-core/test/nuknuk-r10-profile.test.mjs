@@ -3,19 +3,8 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { buildNuknukR10SearchRequest } from '../dist/nuknuk-r10-profile.js';
 import { buildNuknukCompactSearchRequest } from '../dist/nuknuk-understanding.js';
-import { selectProductNuknuk } from '../dist/product-nuknuk-provider.js';
 
-test('R10 routing preserves the existing audience and keeps untrained dialogue updates on Luna', () => {
-  const base = { provider: 'nuknuk-personal', actorUserId: 'tester', personalUserId: 'tester', searchProfile: 'r10', query: 'Ein Café in Zug.' };
-  assert.equal(selectProductNuknuk(base), true);
-  assert.equal(selectProductNuknuk({ ...base, actorUserId: 'other' }), false);
-  assert.equal(selectProductNuknuk({ ...base, provider: 'luna' }), false);
-  assert.equal(selectProductNuknuk({ ...base, provider: 'nuknuk', actorUserId: 'other' }), true);
-  for (const query of ['Ein Café in Zug. Ergänzung: Lieber morgen.', 'Ein Café.\nRückfrage: Wann möchtest du gehen?\nAntwort: Morgen.']) {
-    assert.equal(selectProductNuknuk({ ...base, query }), false);
-    assert.equal(selectProductNuknuk({ ...base, query, searchProfile: undefined }), true);
-  }
-});
+
 
 test('R10 profile reproduces the accepted Mac system prompt while using the current schema', () => {
   const input = { query: 'Ich hätte Lust auf Pizza in Zürich.', reference: { now: '2026-11-29T11:00:00Z', timezone: 'Europe/Zurich' } };

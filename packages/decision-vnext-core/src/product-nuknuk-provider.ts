@@ -1,29 +1,16 @@
-import { buildNuknukR12SearchRequest, validateNuknukR12Search } from './nuknuk-r12-profile.js';
+import { buildNuknukR12SearchRequest, validateNuknukR12Search, resolveNuknukR12Search } from './nuknuk-r12-profile.js';
 import { buildNuknukR10SearchRequest } from './nuknuk-r10-profile.js';
 import { buildNuknukCompactSearchRequest, validateCompactTurn, validateNuknukCompactSearch } from './nuknuk-understanding.js';
 import { DecisionProductError, type DecisionProductRuntimePorts } from './product-decision.js';
 import { assertExplicitContext } from './product-luna-provider.js';
 import { LibrarianContractError, type LibrarianRequest } from './product-luna-librarian.js';
-import { buildNuknukDialogueUpdate, mergeNuknukDialogueUpdate, splitNuknukDialogue } from './nuknuk-dialogue.js';
+import { applySimpleNuknukDialogue, buildNuknukDialogueUpdate, mergeNuknukDialogueUpdate, splitNuknukDialogue } from './nuknuk-dialogue.js';
 import { librarianConcept } from '@backyrd/world-knowledge-core';
 import { BASEL_DISCOVERY_LOCALITIES } from './product-librarian-geography.js';
 import { calculateNuknukTime } from './nuknuk-temporal.js';
 import type { LibrarianReference } from './product-luna-librarian.js';
 
 const MAX_RESPONSE_BYTES = 65_536;
-/** Select by the existing audience first, then by evaluated model capability.
- * R10 learned full requests, not the current atomic dialogue-change protocol. */
-export function selectProductNuknuk(input: {
-  readonly provider: 'luna' | 'nuknuk' | 'nuknuk-personal';
-  readonly actorUserId: string;
-  readonly personalUserId?: string | undefined;
-  readonly searchProfile?: 'r10' | 'r12' | undefined;
-  readonly query: string;
-}): boolean {
-  const eligible = input.provider === 'nuknuk'
-    || input.provider === 'nuknuk-personal' && input.actorUserId === input.personalUserId;
-  return eligible && !((input.searchProfile === 'r10' || input.searchProfile === 'r12') && splitNuknukDialogue(input.query));
-}
 const SIMPLE_SEARCH_TIMEOUT_MS = 6_000;
 type SimpleCriterion = readonly [key: string, modality: 'REQUIRED' | 'PREFERRED', value: string];
 
@@ -34,8 +21,8 @@ function simpleSearchCriteria(query: string, reference: LibrarianReference): Sim
   // Closed whole-sentence grammar: never consume an unknown suffix as a city
   // or silently discard diet, negation, company, weather or another activity.
   const cities = BASEL_DISCOVERY_LOCALITIES.join('|').toLocaleLowerCase('de-CH');
-  const meal = '(?<quality>lecker )?essen(?: gehen)?';
-  const when = '(?<day>heute|morgen|übermorgen)(?: (?<phase>abend))?';
+  const meal = '(?:(?<quality>lecker )?essen(?: gehen)?|(?<cafe>(?:ein )?caf[eé])|(?<coffee>(?:(?:ein|einen) )?kaffee(?: trinken)?))';
+  const when = '(?<day>heute|morgen|übermorgen)(?: (?<phase>morgen|vormittag|mittag|nachmittag|abend))?';
   const where = `in (?<city>${cities})`;
   const patterns = [
     `${meal}(?: ${when})?(?: ${where})?`, `${meal} ${where} ${when}`,
@@ -44,15 +31,18 @@ function simpleSearchCriteria(query: string, reference: LibrarianReference): Sim
   ];
   const mealMatch = patterns.map(pattern => new RegExp(`^${pattern}$`, 'u').exec(text)).find(Boolean);
   if (mealMatch?.groups) {
-    const {quality, day, phase, city} = mealMatch.groups;
-    criteria.push(['food.meal', 'REQUIRED', 'meal']);
+    const {quality, day, phase, city, cafe, coffee} = mealMatch.groups;
+    criteria.push(cafe ? ['offer.kind','REQUIRED','cafe'] : coffee ? ['food.drink','REQUIRED','coffee'] : ['food.meal','REQUIRED','meal']);
     if (quality) criteria.push(['food.quality', 'PREFERRED', 'lecker']);
     if (city) criteria.push(['location.destination', 'REQUIRED', city]);
     if (day) {
       const days = day === 'heute' ? 0 : day === 'morgen' ? 1 : 2;
       criteria.push(['time.date', 'REQUIRED', calculateNuknukTime({kind:'DAYS_FROM_TODAY', days}, reference).date]);
     }
-    if (phase) criteria.push(['time.day_phase', 'REQUIRED', 'EVENING']);
+    if (phase) {
+      const phases: Record<string,string> = {morgen:'MORNING',vormittag:'MORNING',mittag:'MIDDAY',nachmittag:'AFTERNOON',abend:'EVENING',nacht:'NIGHT'};
+      criteria.push(['time.day_phase', 'REQUIRED', phases[phase]!]);
+    }
     return criteria;
   }
   const drinks = /^(?:(gemütlich) )?(?:(?:et)?was )?trinken(?: gehen)?( in basel)?$/u.exec(text);
@@ -171,6 +161,7 @@ export function createDecisionProductNuknukProvider(input: {
   readonly fastSimpleSearch?: boolean;
   readonly onModelCall?: (mode: 'full' | 'dialogue' | 'simple') => void;
   readonly onDialogue?: () => void;
+  readonly onModelTiming?: (timing: {queueMs: number | null; inferenceMs: number | null}) => void;
 }): NonNullable<DecisionProductRuntimePorts['understand']> {
   const endpoint = new URL(input.endpoint);
   if (endpoint.protocol !== 'https:' || endpoint.username || endpoint.password || endpoint.search || endpoint.hash
@@ -209,8 +200,15 @@ export function createDecisionProductNuknukProvider(input: {
           response_format: { type: 'json_schema', json_schema: { name: routing ? 'backyrd_dialogue_route' : 'nuknuk_compact_search', strict: true, schema: prompt.outputSchema } },
         }),
       });
+      const milliseconds = (name: string) => {
+        const raw = response.headers.get(name);
+        return raw !== null && /^\d{1,8}$/u.test(raw) ? Number(raw) : null;
+      };
+      try { input.onModelTiming?.({queueMs:milliseconds('x-nuknuk-queue-ms'),inferenceMs:milliseconds('x-nuknuk-inference-ms')}); } catch { /* Observability must not change a Decision. */ }
       if (!response.ok) {
         void response.body?.cancel().catch(() => undefined);
+        if (response.status === 429) throw new DecisionProductError('DECISION_NUKNUK_BUSY', 429, 'NukNuk bearbeitet gerade andere Anfragen. Bitte versuche es in einem Moment erneut.');
+        if (response.status === 504) throw new DecisionProductError('REQUEST_TIMEOUT', 504, 'Die Auswertung hat zu lange gedauert. Bitte versuche es erneut.');
         throw new Error('product_nuknuk_unavailable');
       }
       const raw = await readModelResponse(response) as { model?: unknown; choices?: { finish_reason?: unknown; message?: { content?: unknown; refusal?: unknown } }[] } | null;
@@ -222,7 +220,7 @@ export function createDecisionProductNuknukProvider(input: {
       return choice.message.content;
     }
     const dialogue = splitNuknukDialogue(query);
-    if ((input.searchProfile === 'r10' || input.searchProfile === 'r12') && dialogue) {
+    if (input.searchProfile === 'r10' && dialogue) {
       throw new DecisionProductError('DECISION_NUKNUK_UNRESOLVED', 422, 'Diese Dialogänderung benötigt den bestehenden Dialogdienst.');
     }
     if (dialogue) input.onDialogue?.();
@@ -245,9 +243,10 @@ export function createDecisionProductNuknukProvider(input: {
       input.searchProfile === 'r12'
         ? validateNuknukR12Search(JSON.parse(content) as unknown, { query:original, reference }).search
         : validateNuknukCompactSearch(JSON.parse(content) as unknown, { query:original, reference });
-    const simpleCriteria = input.fastSimpleSearch && !dialogue && !Object.values(explicit).some(v => v != null && (!Array.isArray(v) || v.length > 0))
+    const simpleCriteria = input.fastSimpleSearch && (!dialogue || input.searchProfile === 'r12') && !Object.values(explicit).some(v => v != null && (!Array.isArray(v) || v.length > 0))
       && !request.alternativeRequested && !request.previouslyPresentedCandidateIds.length && !request.rejectedCandidateIds.length
       ? simpleSearchCriteria(original, reference) : null;
+    let simpleResult: ReturnType<typeof validateNuknukCompactSearch> | undefined;
     if (simpleCriteria) {
       try {
         // The entire accepted grammar is anchored above. Building this tiny,
@@ -258,17 +257,18 @@ export function createDecisionProductNuknukProvider(input: {
         if (simple.requestState === 'EXECUTABLE' && simple.plan && !simple.clarification && !simple.clarificationIssue
           && matchesSimpleCriteria(simple.plan, simpleCriteria)) {
           assertExplicitContext(request, simple.plan);
-          return simple.plan;
+          if (!dialogue) return simple.plan;
+          simpleResult = simple;
         }
       } catch {
         signal.throwIfAborted();
       }
     }
-    const raw = await complete(prompt, userInput);
+    const raw = simpleResult ? null : await complete(prompt, userInput);
     let result;
     try {
       try {
-        result = interpret(raw);
+        result = simpleResult ?? interpret(raw!);
       } catch (error) {
         if (!input.repairCompactMeaning) throw error;
         const defect = error instanceof Error && error.message === 'nuknuk_source_age_not_retained'
@@ -290,13 +290,21 @@ export function createDecisionProductNuknukProvider(input: {
         result = interpret(await complete(repairPrompt, userInput));
       }
       if (dialogue && 'searchMeaning' in result) {
-        const update = buildNuknukDialogueUpdate(prompt, result.searchMeaning, dialogue.turns);
-        const changes: unknown = JSON.parse(await complete(update, update.input));
-        const newMeaning = mergeNuknukDialogueUpdate(result.searchMeaning, changes, dialogue.turns);
-        result = validateCompactTurn(newMeaning, {query,reference}, dialogue.turns.map(turn=>turn.answer).join('\n'));
+        const strict = input.searchProfile === 'r12';
+        const simpleUpdate = strict ? applySimpleNuknukDialogue(result.searchMeaning, dialogue.turns) : null;
+        let newMeaning: unknown;
+        if (simpleUpdate) newMeaning = simpleUpdate;
+        else {
+          const update = buildNuknukDialogueUpdate(prompt, result.searchMeaning, dialogue.turns, strict);
+          const changes: unknown = JSON.parse(await complete(update, update.input));
+          newMeaning = mergeNuknukDialogueUpdate(result.searchMeaning, changes, dialogue.turns, strict);
+        }
+        const resolved = input.searchProfile === 'r12' ? resolveNuknukR12Search(newMeaning, {query,reference}).raw : newMeaning;
+        result = validateCompactTurn(resolved, {query,reference}, dialogue.turns.map(turn=>turn.answer).join('\n'));
       }
       if (result.plan) assertExplicitContext(request, result.plan);
-    } catch {
+    } catch (error) {
+      if (error instanceof DecisionProductError) throw error;
       throw new DecisionProductError('DECISION_NUKNUK_UNRESOLVED', 422, 'Ich konnte deinen Suchwunsch noch nicht sicher verstehen. Kannst du ihn etwas konkreter beschreiben?');
     }
     if (result.requestState !== 'EXECUTABLE' || !result.plan) {

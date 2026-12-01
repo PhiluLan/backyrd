@@ -59,15 +59,28 @@ def physical_footprint(pid):
     return usage.phys_footprint
 
 
+class HostProbeFailure(OSError):
+    def __init__(self, probe, failure_type):
+        super().__init__('nuknuk_host_probe_unavailable')
+        self.probe, self.failure_type = probe, failure_type
+
+
+def host_output(probe, arguments, timeout):
+    try:
+        return subprocess.check_output(arguments, text=True, timeout=timeout)
+    except (OSError, subprocess.SubprocessError) as error:
+        raise HostProbeFailure(probe, type(error).__name__) from None
+
+
 def read_host(model_pid=None, disk_paths=()):
-    pressure = int(subprocess.check_output(
-        ["/usr/sbin/sysctl", "-n", "kern.memorystatus_vm_pressure_level"], text=True, timeout=1).strip())
-    swap = subprocess.check_output(["/usr/sbin/sysctl", "-n", "vm.swapusage"], text=True, timeout=1)
+    pressure = int(host_output("memory_pressure",
+        ["/usr/sbin/sysctl", "-n", "kern.memorystatus_vm_pressure_level"], 1).strip())
+    swap = host_output("swap", ["/usr/sbin/sysctl", "-n", "vm.swapusage"], 1)
     match = re.search(r"used\s*=\s*([\d.]+)M", swap)
     if not match:
         raise ValueError("nuknuk_host_swap_unreadable")
-    process_text = subprocess.check_output(
-        ["/bin/ps", "-axo", "pid=,ppid=,pgid=,rss=,comm="], text=True, timeout=1)
+    process_text = host_output("process_list",
+        ["/bin/ps", "-axo", "pid=,ppid=,pgid=,rss=,comm="], 1)
     processes = {}
     for line in process_text.splitlines():
         fields = line.split(None, 4)
@@ -108,14 +121,19 @@ def read_host(model_pid=None, disk_paths=()):
                 docker_footprint_fallbacks += 1
     # top MEM uses the OS memory ledger, rather than ps RSS. Store bounded
     # process names and figures only (no argv/user content) for attribution.
-    top = subprocess.check_output(["/usr/bin/top", "-l", "1", "-o", "mem", "-n", "8",
-                                   "-stats", "pid,command,mem,cmprs"], text=True, timeout=2)
+    # Attribution is optional; critical pressure/swap/footprints above remain mandatory.
+    top_unavailable = False
+    try:
+        top = host_output("top_attribution", ["/usr/bin/top", "-l", "1", "-o", "mem", "-n", "8",
+                         "-stats", "pid,command,mem,cmprs"], 2)
+    except HostProbeFailure:
+        top, top_unavailable = "", True
     return {"pressure": pressure, "swapUsedBytes": int(float(match[1]) * 1024 ** 2),
             "diskFreeBytes": min(shutil.disk_usage(p).free for p in (Path.cwd(), *disk_paths)),
             "modelRssBytes": own_rss, "modelPhysicalFootprintBytes": own_footprint,
             "dockerRssBytes": docker_rss, "dockerPhysicalFootprintBytes": docker_footprint,
             "dockerFootprintFallbackPids": docker_footprint_fallbacks,
-            "topMemorySnapshot": top[-4000:], "dockerRunning": docker_footprint > 0}
+            "topMemorySnapshot": top[-4000:], "topMemorySnapshotUnavailable": top_unavailable, "dockerRunning": docker_footprint > 0}
 
 
 def stop_reason(sample, initial, warnings=0):
@@ -236,6 +254,7 @@ def supervise_locked(module, arguments, receipt, *, persistent_serving=False):
     samples = deque(maxlen=60) if persistent_serving else []
     last_recorded = None
     warning_samples = 0
+    monitor_failure = None
     started = time.monotonic()
     def interrupted(_signum, _frame):
         raise KeyboardInterrupt
@@ -299,7 +318,9 @@ def supervise_locked(module, arguments, receipt, *, persistent_serving=False):
                 os.write(write_fd, b".")
     except KeyboardInterrupt:
         reason = "SUPERVISOR_INTERRUPTED"
-    except (OSError, ValueError, subprocess.SubprocessError):
+    except (OSError, ValueError, subprocess.SubprocessError) as error:
+        monitor_failure = {"probe": error.probe if isinstance(error, HostProbeFailure) else "monitor_or_journal",
+                           "failureType": type(error).__name__ if not isinstance(error, HostProbeFailure) else error.failure_type}
         reason = reason or "HOST_MONITOR_OR_JOURNAL_UNAVAILABLE"
     finally:
         # Keep cleanup protected from a second Ctrl-C/SIGTERM.
@@ -329,14 +350,14 @@ def supervise_locked(module, arguments, receipt, *, persistent_serving=False):
             json.dump({"version": 5, "module": module, "pid": process.pid if process else None,
                        "allocatorGuidelineGiB": 24, "cacheLimitMiB": 256,
                        "wiredResidencyBudgetGiB": None if module == "backyrd.nuknuk-memory-probe" else 24,
-                       "status": status, "returncode": process.returncode if process else None,
+                       "status": status, "monitorFailure": monitor_failure, "returncode": process.returncode if process else None,
                        "pollSeconds": POLL_SECONDS, "heartbeatTimeoutSeconds": HEARTBEAT_SECONDS,
                        "samples": list(samples)}, file, indent=2)
             file.flush()
             os.fsync(file.fileno())
     except OSError:
         reason = reason or "RESOURCE_RECEIPT_UNAVAILABLE"
-    print(json.dumps({"resourceGuard": "STOPPED", "status": reason or status}), flush=True)
+    print(json.dumps({"resourceGuard": "STOPPED", "status": reason or status, "monitorFailure": monitor_failure}), flush=True)
     return 75 if reason else (process.returncode if process else 75)
 
 

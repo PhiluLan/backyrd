@@ -1,4 +1,4 @@
-import {createDecisionProductLunaProvider} from './product-luna-provider.js';
+import {createDecisionProductNuknukProvider} from './product-nuknuk-provider.js';
 import type {LunaMeaningOutput} from './product-luna-librarian.js';
 import type {LunaMeaningIssue} from './product-luna-meaning-contract.js';
 import {contentHash} from './canonical.js';
@@ -6,6 +6,8 @@ import {contentHash} from './canonical.js';
 export function createInternalMeaningPreviewHandler(input:{
     readonly authorize:(token:string)=>boolean;
     readonly apiKey:string;
+    readonly endpoint:string;
+    readonly model:string;
     readonly codeIdentity:Readonly<Record<string,string>>;
     readonly fetchImpl?:typeof fetch;
     readonly now?:()=>Date;
@@ -34,18 +36,17 @@ export function createInternalMeaningPreviewHandler(input:{
         let modelCalls=0;const providerResponses:{readonly status:number}[]=[];const usages:unknown[]=[];const translationAttempts:{readonly output:LunaMeaningOutput;readonly issues:readonly LunaMeaningIssue[]}[]=[];
         try{
             let usage:unknown=null;
-            const provider=createDecisionProductLunaProvider({apiKey:input.apiKey,onProviderResponse:attempt=>providerResponses.push(attempt),onTranslationAttempt:attempt=>translationAttempts.push(attempt),now:()=>new Date(reference.now),fetchImpl:async(url,options)=>{
-                modelCalls++;if(modelCalls>3)throw Error('internal_model_call_limit');
-                if(url!=='https://api.openai.com/v1/responses')throw Error('internal_provider_destination_invalid');
-                const response=await (input.fetchImpl??fetch)(url,options);
-                if(response.ok){const payload:unknown=await response.clone().json();if(payload&&typeof payload==='object'&&'usage'in payload){usage=payload.usage;usages.push(usage);}}
-                return response;
-            }});
+            const provider=createDecisionProductNuknukProvider({endpoint:input.endpoint,model:input.model,
+                apiKey:input.apiKey,searchProfile:'r12',fastSimpleSearch:true,now:()=>new Date(reference.now),
+                onModelCall:()=>{modelCalls++;},fetchImpl:async(url,options)=>{
+                    const response=await (input.fetchImpl??fetch)(url,options);
+                    providerResponses.push({status:response.status});return response;
+                }});
             const meaning=await provider(productRequest,actor,controller.signal);
             if(controller.signal.aborted)return reply(504,{error:'internal_model_timeout'});
             return reply(200,{contractVersion:'backyrd.internal-meaning-preview@1',query:value.query,reference,meaning,usage,usages,modelCalls,translationAttempts,providerResponses,modelMs:performance.now()-started,codeIdentity:input.codeIdentity,
                 boundaries:{providerKeyExposed:false,productionSearchExecuted:false,spotDataChanged:false,learningPersisted:false}});
-        }catch(error){return reply(controller.signal.aborted?504:503,{error:controller.signal.aborted?'internal_model_timeout':error instanceof Error&&error.message==='product_luna_understanding_unresolved'?'internal_understanding_unresolved':'internal_model_unavailable',modelCalls,translationAttempts,providerResponses,failureCode:error instanceof Error&&/^product_luna_[a-z_]+$/.test(error.message)?error.message:'internal_provider_failure',codeIdentity:input.codeIdentity});}
+        }catch(error){return reply(controller.signal.aborted?504:503,{error:controller.signal.aborted?'internal_model_timeout':error instanceof Error&&error.message==='DECISION_NUKNUK_UNRESOLVED'?'internal_understanding_unresolved':'internal_model_unavailable',modelCalls,translationAttempts,providerResponses,failureCode:error instanceof Error&&/^product_nuknuk_[a-z_]+$/.test(error.message)?error.message:'internal_provider_failure',codeIdentity:input.codeIdentity});}
         finally{clearTimeout(timer);controller.abort();}
     };
 }

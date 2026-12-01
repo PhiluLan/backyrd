@@ -86,6 +86,17 @@ test("ranking, presentation, reasons and limitations are strict", () => {
   assert.throws(() => validateDecisionProductResponse({ ...response(), limitations: [""] }, request), /decision_limitations_invalid/);
 });
 
+test("capacity errors survive transport without becoming a clarification", async () => {
+  const envelope = { contractVersion: "backyrd.decision-vnext.product-error@1.0", status: "UNAVAILABLE",
+    legacyFallbackUsed: false, error: { code: "DECISION_NUKNUK_BUSY", message: "Bitte kurz warten." } };
+  const failure = decisionProductInputFailure(envelope);
+  assert.equal(failure.code, "decision_nuknuk_busy");
+  assert.ok(!(failure instanceof DecisionProductClarification));
+  await assert.rejects(() => executeDecisionProductSingleRoute({ binding, request, invoke: async () => { throw failure; } }),
+    cause => cause.code === "decision_nuknuk_busy");
+  assert.equal(decisionProductInputFailure({ ...envelope, legacyFallbackUsed: true }), null);
+});
+
 test("alternative and contextual reject bind to the same Product request", () => {
   const alternative = { ...request, requestId: "request-23456789", idempotencyKey: "idem-23456789", alternativeRequested: true, previouslyPresentedCandidateIds: [candidate.spotId] };
   assert.equal(validateDecisionProductResponse(response(alternative), alternative).alternative.requested, true);

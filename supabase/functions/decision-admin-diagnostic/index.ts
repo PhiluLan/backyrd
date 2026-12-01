@@ -3,7 +3,7 @@ import type { NuknukActivityOverview } from '../../../packages/decision-vnext-co
 import {checkAdminNuknukStatus} from '../../../packages/decision-vnext-core/dist/admin-nuknuk-status.js';
 import {createAdminDiagnosticHandler,resolveAdminDiagnosticCase,DIAGNOSTIC_REFERENCE} from '../../../packages/decision-vnext-core/dist/admin-diagnostic.js';
 import {createDecisionProductProductionPorts,createDecisionProductRpcEvaluationProvider,createDecisionProductRpcInteractionAuthorityProvider,createDecisionProductRpcLearningPort,type DecisionProductRpcClient,type DecisionProductProductionConfiguration} from '../../../packages/decision-vnext-core/dist/product-decision-production-adapter.js';
-import {createDecisionProductLunaProvider} from '../../../packages/decision-vnext-core/dist/product-luna-provider.js';
+import {createDecisionProductNuknukProvider} from '../../../packages/decision-vnext-core/dist/product-nuknuk-provider.js';
 import {buildDecisionProductExecution} from '../../../packages/decision-vnext-core/dist/product-decision.js';
 import {DecisionProductEvaluationSchema} from '../../../packages/decision-vnext-core/dist/product-v1-contracts.js';
 import type {LibrarianSearchResult} from '../../../packages/decision-vnext-core/dist/product-librarian-matching.js';
@@ -22,6 +22,7 @@ Deno.serve(async(request:Request)=>{
   const config=configuration();
   let capturedContext:Record<string,unknown>|null=null;
   let usage:unknown=null;
+  let modelCalls=0;
   let reference:{now:string;timezone:'Europe/Zurich'}=DIAGNOSTIC_REFERENCE;
   let searchTrace:LibrarianSearchResult|null=null;
   const rpc:DecisionProductRpcClient={async rpc(name,parameters,signal){
@@ -33,13 +34,11 @@ Deno.serve(async(request:Request)=>{
    return {data:result.data,error:result.error?{message:'diagnostic_rpc_unavailable'}:null};
   }};
   const evaluationProvider=createDecisionProductRpcEvaluationProvider(rpc,{meaningRequired:true,onSearch:(result)=>{searchTrace=result;}});
-  const ports=createDecisionProductProductionPorts({rpc,configuration:config,evaluationProvider,interactionAuthority:createDecisionProductRpcInteractionAuthorityProvider(rpc),learningPort:createDecisionProductRpcLearningPort(rpc,config.identity),authClient:{async getUser(token,signal){const r=await service.auth.getUser(token);if(signal.aborted)return {user:null,error:{message:'aborted'}};return {user:r.data.user?{id:r.data.user.id,role:r.data.user.role,is_anonymous:r.data.user.is_anonymous,banned_until:r.data.user.banned_until}:null,error:r.error?{message:'invalid_session'}:null};}},understandingProvider:(request, actor, signal)=>createDecisionProductLunaProvider({apiKey:required('OPENAI_API_KEY'),now:()=>new Date(reference.now),fetchImpl:async(url,options)=>{
-   if(url!=='https://api.openai.com/v1/responses')throw Error('diagnostic_provider_destination_invalid');
-   const response=await fetch(url,options);
-   const payload:unknown=await response.json();
-   if(payload&&typeof payload==='object'&&!Array.isArray(payload)&&'usage'in payload)usage=payload.usage;
-   return new Response(JSON.stringify(payload),{status:response.status,headers:{'content-type':'application/json'}});
-  }})(request, actor, signal)});
+  const ports=createDecisionProductProductionPorts({rpc,configuration:config,evaluationProvider,interactionAuthority:createDecisionProductRpcInteractionAuthorityProvider(rpc),learningPort:createDecisionProductRpcLearningPort(rpc,config.identity),authClient:{async getUser(token,signal){const r=await service.auth.getUser(token);if(signal.aborted)return {user:null,error:{message:'aborted'}};return {user:r.data.user?{id:r.data.user.id,role:r.data.user.role,is_anonymous:r.data.user.is_anonymous,banned_until:r.data.user.banned_until}:null,error:r.error?{message:'invalid_session'}:null};}},understandingProvider:(request, actor, signal)=>createDecisionProductNuknukProvider({
+    endpoint:required('BACKYRD_NUKNUK_ENDPOINT'),apiKey:required('BACKYRD_NUKNUK_API_KEY'),
+    model:required('BACKYRD_NUKNUK_MODEL'),searchProfile:'r12',fastSimpleSearch:true,
+    now:()=>new Date(reference.now),onModelCall:()=>{modelCalls++;},
+  })(request, actor, signal)});
   const handler=createAdminDiagnosticHandler({authenticate:(token,signal)=>ports.auth.authenticate(token,signal),isAdmin:async(token,signal)=>{
    // Authorization is checked using the caller's verified session, never a service-role assertion.
    const caller=createClient(url,required('SUPABASE_ANON_KEY'),{auth:{persistSession:false,autoRefreshToken:false},global:{headers:{Authorization:`Bearer ${token}`}}});
@@ -50,7 +49,7 @@ Deno.serve(async(request:Request)=>{
    if(error || !data || typeof data !== 'object' || !Array.isArray(data.recent)) throw Error('nuknuk_activity_unavailable');
    return data as NuknukActivityOverview;
   },nuknukStatus:(check,signal)=>checkAdminNuknukStatus({
-    provider:Deno.env.get('BACKYRD_DECISION_UNDERSTANDING_PROVIDER')??'luna',
+    provider:'nuknuk',
     aiEnabled:Deno.env.get('BACKYRD_DECISION_AI_INTENT_ENABLED')==='true',
     personalUser:Deno.env.get('BACKYRD_NUKNUK_PERSONAL_USER_ID'),
     endpoint:Deno.env.get('BACKYRD_NUKNUK_ENDPOINT'),
@@ -83,7 +82,7 @@ Deno.serve(async(request:Request)=>{
    if(search.ranked.length+search.excluded.length+search.unresolved.length!==evaluation.candidates.length)throw Error('diagnostic_candidate_trace_mismatch');
    const projection=execution.response.personalization;
    await ports.control.assertBoundary('FINAL_OUTPUT',signal);
-   return {contractVersion:'backyrd.admin-decision-diagnostic@1.0',caseIndex:index,query:productRequest.naturalLanguage,reference,request:productRequest,meaning,search,response:execution.response,projection,usage,timings:{modelMs,evaluationMs,rankingMs,totalDiagnosticMs:performance.now()-started},runtime:{sourceSetHash:config.identity.sourceSetHash,evaluatorVersion:evaluation.evaluatorVersion,catalogProfiles:context.worldSnapshots.length,eventOccurrences:Array.isArray(context.eventOccurrences)?context.eventOccurrences.length:0,evaluatedCandidates:evaluation.candidates.length},boundaries:{adminAuthorized:true,learningPersisted:false,decisionPersisted:false,spotDataChanged:false,searchObservedWithoutRepeat:true,authenticationExecuted:true,adminTestQuotaApplied:false}};
+   return {contractVersion:'backyrd.admin-decision-diagnostic@1.0',caseIndex:index,query:productRequest.naturalLanguage,reference,request:productRequest,meaning,search,response:execution.response,projection,usage,timings:{modelMs,evaluationMs,rankingMs,totalDiagnosticMs:performance.now()-started},runtime:{provider:'nuknuk',model:required('BACKYRD_NUKNUK_MODEL'),modelCalls,sourceSetHash:config.identity.sourceSetHash,evaluatorVersion:evaluation.evaluatorVersion,catalogProfiles:context.worldSnapshots.length,eventOccurrences:Array.isArray(context.eventOccurrences)?context.eventOccurrences.length:0,evaluatedCandidates:evaluation.candidates.length},boundaries:{adminAuthorized:true,learningPersisted:false,decisionPersisted:false,spotDataChanged:false,searchObservedWithoutRepeat:true,authenticationExecuted:true,adminTestQuotaApplied:false}};
   }});
   return await handler(request);
  }catch{return new Response(JSON.stringify({error:'diagnostic_configuration_unavailable'}),{status:503,headers:{'content-type':'application/json','cache-control':'no-store'}});}

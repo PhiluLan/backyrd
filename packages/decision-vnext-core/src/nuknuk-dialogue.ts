@@ -32,7 +32,36 @@ export function splitNuknukDialogue(query: string): {original:string; turns:Turn
   return original && turns.every(turn=>turn.answer) ? {original,turns} : null;
 }
 
-export function buildNuknukDialogueUpdate(prompt: Prompt, previous: LunaMeaningOutput, turns: Turn[]): Prompt {
+/** Closed short answers only. Preserve every unrelated fact and relation. */
+export function applySimpleNuknukDialogue(previous: LunaMeaningOutput, turns: Turn[]): unknown | null {
+  let current = previous;
+  for (const turn of turns) {
+    const answer = turn.answer.normalize('NFC').trim().toLocaleLowerCase('de-CH').replace(/[.!]$/u, '');
+    const activities = current.entities.filter(entity => entity.kind === 'ACTIVITY');
+    const goals = current.facts.filter(fact => ['experience.activity','offer.kind','food.meal','food.drink'].includes(fact.key)
+      && ['REQUIRED','PREFERRED'].includes(fact.modality));
+    if (activities.length > 1 || goals.length !== 1 || current.bindings.length || current.weatherConditions.length
+      || current.logic && current.logic.kind !== 'ALL') return null;
+    let key: 'food.diet' | 'offer.area', text: string;
+    if (/^(?:bitte )?vegan(?: bitte)?$/u.test(answer) && goals[0]!.key === 'food.meal') { key = 'food.diet'; text = 'vegan'; }
+    else if (/^(?:bitte )?(?:drinnen|innen)(?: bitte)?$/u.test(answer)) { key = 'offer.area'; text = 'indoor'; }
+    else if (/^(?:bitte )?(?:draussen|draußen)(?: bitte)?$/u.test(answer)) { key = 'offer.area'; text = 'outdoor'; }
+    else return null;
+    const existing = current.facts.filter(fact => fact.key === key);
+    if (existing.length > 1 || key === 'food.diet' && existing.some(fact => !('text' in fact.value) || fact.value.text !== text)) return null;
+    const occupied = new Set([...current.entities,...current.facts,...current.extensions,...current.weatherConditions].map(row=>row.id));
+    let suffix = 1; while (occupied.has('answer'+suffix)) suffix++;
+    const prior = existing[0];
+    const fact = {id:prior?.id ?? 'answer'+suffix,key,value:{text},modality:'REQUIRED' as const,basis:'EXPLICIT' as const,
+      subjectIds:prior?.subjectIds ?? goals[0]!.subjectIds};
+    current = {...current,facts:[...current.facts.filter(row=>row.id!==prior?.id),fact]};
+    // Explicit ALL logic needs the newly introduced criterion as a child.
+    if (!prior && current.logic?.kind === 'ALL') current = {...current,logic:{...current.logic,children:[...current.logic.children,{kind:'FACT',factId:fact.id}]}};
+  }
+  return {meaning:current};
+}
+
+export function buildNuknukDialogueUpdate(prompt: Prompt, previous: LunaMeaningOutput, turns: Turn[], preserveFamilies = false): Prompt {
   const {properties} = prompt.outputSchema;
   if (!properties || typeof properties !== 'object' || !('meaning' in properties) || !('clarification' in properties)) {
     throw Error('nuknuk_dialogue_schema_invalid');
@@ -42,7 +71,9 @@ export function buildNuknukDialogueUpdate(prompt: Prompt, previous: LunaMeaningO
   const editableIds = ids.filter(id => !protectedFactIds.has(id));
   // Source hints describe the first wish. The checked previous meaning now
   // carries those facts; later answers may explicitly replace them.
-  const instructions = prompt.instructions.replace(/\nORIGINALGEBUNDENE (?:GELDGRENZE|AKTIVITÄTSABLEHNUNGEN):[\s\S]*$/u, '');
+  const stripped = prompt.instructions.replace(/\nORIGINALGEBUNDENE (?:GELDGRENZE|AKTIVITÄTSABLEHNUNGEN):[\s\S]*$/u, '');
+  const temporalPolicy = prompt.instructions.indexOf('\nR12 BESUCHSZEIT');
+  const instructions = stripped + (stripped !== prompt.instructions && temporalPolicy >= 0 ? prompt.instructions.slice(temporalPolicy) : '');
   return {
     ...prompt,
     instructions:instructions + `
@@ -59,7 +90,16 @@ Keine frühere Angabe nur deshalb aufheben, weil sie nicht wiederholt wird. Kein
 Ohne Suchänderung changes:[] ausgeben. Keine bereits beantwortete Rückfrage wiederholen.
 protectedFactIds sind ausdrücklich beibehaltene Zeitangaben: nicht ändern oder neu datieren.
 Relative Tage beziehen sich weiterhin auf NORMALIZATION_REFERENCE, niemals auf einen vorherigen Besuchstag.
-`,
+` + (preserveFamilies ? `
+DIALOGAKTUALISIERUNG_R12. Behalte alle unveränderten Angaben. Ändere eine bestehende Fakten-ID
+nur mit derselben key-Familie. Neue Bedingungen ausschliesslich in additions, mit neuen IDs.
+Beispiel Antwort «Vegan bitte»: changes:[], additions:{facts:[neuer food.diet-Fakt]}.
+Beispiel Antwort «Drinnen»: changes:[], additions:{facts:[neuer offer.area-Fakt]}.
+Nicht mehr nötige Bedingungen mit NOT_REQUIRED derselben Familie ausdrücken, nicht ersatzlos löschen.
+Die neue Ernährungsbedingung ersetzt niemals food.meal; der Innenbereich ersetzt niemals den Ort.
+Bei «höchstens 50 statt 30 Franken» ändere nur die bisherige budget.maximum-ID; Zeiten bleiben.
+Jede Änderung braucht ein wörtliches quote aus turns.answer. Keine alten Fakten als neue Bedingungen wiederholen.
+` : ''),
     input:JSON.stringify({previousMeaning:previous,turns,protectedFactIds:[...protectedFactIds]}),
     outputSchema:{
       ...prompt.outputSchema, properties:{
@@ -135,8 +175,17 @@ function isTimingFlexibilityOnly(quote: string): boolean {
   return /^(?:wann (?:ich|wir) (?:hingehe[n]?|vorbeikomme[n]?|losgehe[n]?),? (?:kann ich|können wir) (?:später|nach dem Programm) (?:entscheiden|festlegen)|(?:die Uhrzeit|den Termin|das Datum) (?:kann ich|können wir) (?:später|nach dem Programm) (?:entscheiden|festlegen))[.!]?$/iu.test(text);
 }
 
-export function mergeNuknukDialogueUpdate(previous: LunaMeaningOutput, raw: unknown, turns: Turn[]): unknown {
+export function mergeNuknukDialogueUpdate(previous: LunaMeaningOutput, raw: unknown, turns: Turn[], preserveFamilies = false): unknown {
   const update = updateSchema.parse(normalizeAtomicUpdate(raw));
+  if (preserveFamilies) {
+    if (update.removeFactIds.some(id=>!update.meaning.facts.some(row=>row && typeof row==='object' && 'id' in row && row.id===id)
+        && !(update.meaning.extensions??[]).some(row=>row && typeof row==='object' && 'id' in row && row.id===id))) throw Error('nuknuk_dialogue_family_removed');
+    for (const row of update.meaning.facts) {
+      if (!row || typeof row !== 'object' || !('id' in row) || !('key' in row)) throw Error('nuknuk_dialogue_change_invalid');
+      const prior = previous.facts.find(fact=>fact.id===row.id);
+      if (prior && prior.key !== row.key) throw Error('nuknuk_dialogue_family_changed');
+    }
+  }
   const protectedIds = retainedTimingIds(previous, turns);
   const protectedFacts = previous.facts.filter(f => protectedIds.has(f.id));
   if (update.removeFactIds.some(id => protectedIds.has(id)) || update.meaning.facts.some(f =>

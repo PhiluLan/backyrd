@@ -27,12 +27,7 @@ test('R12 has no root intent list and retains the original canonical fact altern
 });
 
 
-test('R12 remains opt-in with the same personal audience and dialogue boundary',async()=>{
- const {selectProductNuknuk}=await import('../dist/product-nuknuk-provider.js');
- const base={provider:'nuknuk-personal',actorUserId:'tester',personalUserId:'tester',searchProfile:'r12',query:input.query};
- assert.equal(selectProductNuknuk(base),true);assert.equal(selectProductNuknuk({...base,actorUserId:'other'}),false);
- assert.equal(selectProductNuknuk({...base,query:'Ein Café in Zug. Ergänzung: Lieber morgen.'}),false);
-});
+
 
 
 test('another appointment date in context does not override the desired visit',()=>{

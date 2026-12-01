@@ -97,7 +97,7 @@ const observation = {
     { stage: 'INTERPRETATION', operationMs: 940, controlBeforeMs: 50, controlAfterMs: 10 },
     { stage: 'EVALUATION', operationMs: 120, controlBeforeMs: 15, controlAfterMs: 5 },
   ],
-  calls: ['simple', 'full'], elapsedMs: 1340.75, dialogue: false,
+  calls: ['simple', 'full'], modelDurationMs:940, elapsedMs: 1340.75, dialogue: false,
 };
 
 test('provisional results and a question are reported together without copying request or spot data', () => {
