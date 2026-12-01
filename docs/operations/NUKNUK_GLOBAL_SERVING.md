@@ -19,6 +19,9 @@ or expired admission returns HTTP 429, fixed code MODEL_BUSY and Retry-After: 2.
 Consumer transport preserves this as DECISION_NUKNUK_BUSY; updated clients show
 an availability message rather than asking users to reformulate their wish.
 Older clients retain their generic unavailable recovery path. No hidden retries.
+Routing also stops on availability errors. Network/HTTP failures or invalid
+provider envelopes during an atomic update remain unavailable responses; they
+are never relabeled as an unclear user request.
 
 Disconnected waiting clients are removed; upstream work receives an abort signal.
 The native generator checks client disconnect and its remaining time budget at

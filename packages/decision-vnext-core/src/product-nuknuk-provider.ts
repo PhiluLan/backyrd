@@ -186,8 +186,15 @@ export function createDecisionProductNuknukProvider(input: {
       const instructions = input.includePurposeInstructions && mode === 'full' && !prompt.instructions.includes("DIALOGAKTUALISIERUNG_")
         ? baseInstructions + "\n" + purposeInstructions : baseInstructions;
       const requestSignal = mode === 'simple' ? AbortSignal.any([signal,AbortSignal.timeout(SIMPLE_SEARCH_TIMEOUT_MS)]) : signal;
+      const unavailable = () => new DecisionProductError('DECISION_UNAVAILABLE', 503, 'NukNuk ist momentan nicht verfügbar. Bitte versuche es später erneut.');
+      const transportFailure = () => {
+        signal.throwIfAborted();
+        if (requestSignal.aborted) return new DecisionProductError('REQUEST_TIMEOUT', 504, 'Die Auswertung hat zu lange gedauert. Bitte versuche es erneut.');
+        return unavailable();
+      };
       input.onModelCall?.(mode);
-      const response = await fetchImpl(endpoint, {
+      let response: Response;
+      try { response = await fetchImpl(endpoint, {
         method: 'POST', redirect: 'error', signal: requestSignal, cache: 'no-store',
         headers: { authorization: `Bearer ${input.apiKey}`, 'content-type': 'application/json' },
         body: JSON.stringify({
@@ -199,7 +206,7 @@ export function createDecisionProductNuknukProvider(input: {
           ],
           response_format: { type: 'json_schema', json_schema: { name: routing ? 'backyrd_dialogue_route' : 'nuknuk_compact_search', strict: true, schema: prompt.outputSchema } },
         }),
-      });
+      }); } catch { throw transportFailure(); }
       const milliseconds = (name: string) => {
         const raw = response.headers.get(name);
         return raw !== null && /^\d{1,8}$/u.test(raw) ? Number(raw) : null;
@@ -209,13 +216,14 @@ export function createDecisionProductNuknukProvider(input: {
         void response.body?.cancel().catch(() => undefined);
         if (response.status === 429) throw new DecisionProductError('DECISION_NUKNUK_BUSY', 429, 'NukNuk bearbeitet gerade andere Anfragen. Bitte versuche es in einem Moment erneut.');
         if (response.status === 504) throw new DecisionProductError('REQUEST_TIMEOUT', 504, 'Die Auswertung hat zu lange gedauert. Bitte versuche es erneut.');
-        throw new Error('product_nuknuk_unavailable');
+        throw unavailable();
       }
-      const raw = await readModelResponse(response) as { model?: unknown; choices?: { finish_reason?: unknown; message?: { content?: unknown; refusal?: unknown } }[] } | null;
+      let raw: { model?: unknown; choices?: { finish_reason?: unknown; message?: { content?: unknown; refusal?: unknown } }[] } | null;
+      try { raw = await readModelResponse(response) as typeof raw; } catch { throw transportFailure(); }
       requestSignal.throwIfAborted();
       const choice = Array.isArray(raw?.choices) && raw.choices.length === 1 ? raw.choices[0] : undefined;
       if (raw?.model !== input.model || choice?.finish_reason !== 'stop' || choice.message?.refusal || typeof choice.message?.content !== 'string') {
-        throw new Error('product_nuknuk_response_invalid');
+        throw unavailable();
       }
       return choice.message.content;
     }
@@ -227,7 +235,11 @@ export function createDecisionProductNuknukProvider(input: {
     const latestTurn = dialogue?.turns.at(-1);
     if (input.routeDialogue && dialogue && latestTurn) {
       const route = await classifyNuknukDialogue(dialogue.original, latestTurn.answer,
-        (prompt, userInput) => complete(prompt, userInput, 'dialogue'), input.clarifyDialogue).catch(() => null);
+        (prompt, userInput) => complete(prompt, userInput, 'dialogue'), input.clarifyDialogue).catch(error => {
+          if (error instanceof DecisionProductError) throw error;
+          signal.throwIfAborted();
+          return null;
+        });
       signal.throwIfAborted();
       if (route === 'NEW_SEARCH') {
         throw new DecisionProductError('DECISION_NUKNUK_NEW_PLAN', 422, 'Möchtest du für den neuen Plan suchen?');

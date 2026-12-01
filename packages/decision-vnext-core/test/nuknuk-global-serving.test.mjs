@@ -58,6 +58,23 @@ test('context-prefetch duration is not recorded as native model generation time'
  assert.equal(summarizeNuknukActivity({...base,calls:['full'],modelDurationMs:1200}).model_ms,1200);
 });
 
+test('routing overload and atomic transport failures remain availability errors without further inference',async()=>{
+ for(const routing of [true,false]) for(const failure of ['busy','http','network','envelope']){
+  let calls=0;
+  const understand=createDecisionProductNuknukProvider({...options,routeDialogue:routing,fetchImpl:async()=>{
+   calls++;
+   if(failure==='network')throw new TypeError('synthetic network failure');
+   if(failure==='envelope')return Response.json({model:'wrong-model',choices:[]});
+   return Response.json({error:{code:'MODEL_BUSY'}},{status:failure==='busy'?429:502});
+  }});
+  // The deterministic base requires no call, so without routing the failure
+  // occurs specifically while completing the atomic update.
+  await assert.rejects(understand(input('Essen gehen heute Abend in Basel. Ergänzung: Auch WLAN ist wichtig.'),{},new AbortController().signal),
+   e=>e.code===(failure==='busy'?'DECISION_NUKNUK_BUSY':'DECISION_UNAVAILABLE')&&e.status===(failure==='busy'?429:503));
+  assert.equal(calls,1);
+ }
+});
+
 test('Admin R14 model test uses the same structured protocol and handles capacity separately from broken replies',async()=>{
  const {checkAdminNuknukStatus}=await import('../dist/admin-nuknuk-status.js');
  const config={provider:'nuknuk',aiEnabled:true,endpoint:options.endpoint,apiKey:options.apiKey,model:options.model};
