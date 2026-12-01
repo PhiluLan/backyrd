@@ -1,0 +1,63 @@
+{
+  "release": "mobile-cupertino-ota-2026-12-01",
+  "status": "PUBLISHED_VERIFIED_DELIVERY",
+  "sourceMainSha": "7914772305efa2d67f09761161739f6fd109ab8c",
+  "implementationPullRequest": 838,
+  "mainRiskGate": {
+    "runId": 46664871226,
+    "attempt": 2,
+    "status": "SUCCESS",
+    "note": "Initial attempt did not observe the candidate impression within the test window; unchanged PR and separate exact-Main certification passed the full journey. Only failed Main jobs were rerun; no invariant was relaxed."
+  },
+  "certification": {
+    "runId": 46664952939,
+    "deliveryTarget": "IOS_OTA",
+    "manifestHash": "315a106bd7489cf1d6a429b1dbf6eab588dc8c469d96d070c647b51170a823a5",
+    "artifactId": 15497355590,
+    "artifactDigest": "sha256:0aeb6c8d1eaf59dbaabbd92b0c9056c5cf6b1ef21301a8c258029be3d0be15c5",
+    "archiveAndAllFileHashesVerified": true
+  },
+  "publication": {
+    "publishedAt": "2026-12-01T14:28:29.360Z",
+    "verifiedAt": "2026-12-01T14:32:12.940Z",
+    "channel": "production",
+    "platform": "ios",
+    "runtimeVersion": "1.1.2",
+    "groupId": "38bd0a10-4e9e-4d9f-a86b-58407c363229",
+    "updateId": "01a23201-d030-77d0-ac4e-0ef766e6c003",
+    "hermesSha256": "8fbcc75ed6b3e18329fd7802da6cf3d01b2961e8ba65d777987f8d0dcc28645c",
+    "servedBundleMatchesCertifiedArtifact": true,
+    "productionPublicConfigurationVerified": true,
+    "assets": 52,
+    "publishedWithoutRebundling": true
+  },
+  "compatibility": {
+    "appVersion": "1.1.2",
+    "knownCompatibleTestFlightBuild": "64",
+    "nativeBundleIdentifier": "com.philipplanger.backyrd",
+    "physicalIphoneVerified": false,
+    "deviceObservation": "Previously paired iPhone unavailable during publication; no on-device acceptance claimed.",
+    "olderRuntimeOtasPublished": false,
+    "androidOtaPublished": false
+  },
+  "scope": {
+    "backendDeployed": false,
+    "migrationsApplied": false,
+    "productionDataModified": false,
+    "productionChannelMappingChanged": false
+  },
+  "rollback": {
+    "strategy": "ROLL_BACK_TO_EMBEDDED",
+    "runtimeVersion": "1.1.2",
+    "executed": false,
+    "priorCompatibleOta": false,
+    "prePublicationManifestStatus": 204
+  },
+  "probe": {
+    "protocol": "Expo Updates v1 multipart manifest and extensions.assetRequestHeaders",
+    "officialSpecification": "https://docs.expo.dev/technical-specs/expo-updates-1/#extensions-body",
+    "manifestStatus": 200,
+    "assetStatus": 200,
+    "note": "Initial raw CDN probe omitted per-asset authorization from the extensions part and returned 403. The native-compatible protocol download passed; no app/server setting was changed to bypass authorization."
+  }
+}
