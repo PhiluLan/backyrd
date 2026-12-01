@@ -1,0 +1,63 @@
+{
+  "release": "decision-result-views-ota-2026-12-01",
+  "status": "PUBLISHED_VERIFIED_DELIVERY",
+  "sourceMainSha": "a5c9baf9353cf29db294a5e65214a38648639559",
+  "implementationPullRequest": 845,
+  "mainRiskGate": {
+    "runId": 46716338143,
+    "status": "SUCCESS"
+  },
+  "certification": {
+    "workflow": "CI / Risk Gate v2",
+    "runId": 46716338143,
+    "mode": "POST_MERGE_MAIN",
+    "deliveryTarget": "IOS_OTA",
+    "manifestHash": "16362d0be0f024c13c8f9dbd38b254bcbba1387d1584b20fd67b6312d9f8d92b",
+    "artifactId": 15526730258,
+    "artifactDigest": "sha256:de39a24ed31199a381c258a87e82ca28036f53e8df4d2bfa803ca9558c36ad8e",
+    "archiveAndAllFileHashesVerified": true
+  },
+  "publication": {
+    "publishedAt": "2026-12-01T18:43:37.531Z",
+    "verifiedAt": "2026-12-01T18:44:34.663273+00:00",
+    "channel": "production",
+    "platform": "ios",
+    "runtimeVersion": "1.1.2",
+    "groupId": "aa0c40aa-e190-4138-b450-59b6215e3a5a",
+    "updateId": "01a232eb-65bb-79ae-adb9-28a0f4eb2c3d",
+    "hermesSha256": "3f43f3a09b90561e924f7e93c2848908dfaecc68c864ece78389c27669c5c936",
+    "servedBundleMatchesCertifiedArtifact": true,
+    "productionPublicConfigurationVerified": true,
+    "publishedWithoutRebundling": true
+  },
+  "compatibility": {
+    "appVersion": "1.1.2",
+    "knownCompatibleTestFlightBuild": "64",
+    "nativeBundleIdentifier": "com.philipplanger.backyrd",
+    "nativeConfigurationAndDependenciesUnchangedSincePriorOta": true,
+    "physicalIphoneVerified": false,
+    "deviceObservation": "No physical-iPhone acceptance performed; exported-app touch/compact-view testing and actual OTA manifest/bundle delivery verified.",
+    "olderRuntimeOtasPublished": false,
+    "androidOtaPublished": false
+  },
+  "scope": {
+    "ui": "Full-screen horizontal Spot gallery and selectable vertical card list, current opening status, Moods, public review counts and favorites.",
+    "backendDeployed": false,
+    "migrationsApplied": false,
+    "modelOrRankingChanged": false,
+    "productionChannelMappingChanged": false
+  },
+  "rollback": {
+    "strategy": "REPUBLISH_PREVIOUS_VERIFIED_GROUP",
+    "previousGroupId": "38bd0a10-4e9e-4d9f-a86b-58407c363229",
+    "previousUpdateId": "01a23201-d030-77d0-ac4e-0ef766e6c003",
+    "previousSourceMainSha": "7914772305efa2d67f09761161739f6fd109ab8c",
+    "runtimeVersion": "1.1.2",
+    "executed": false
+  },
+  "probe": {
+    "protocol": "Expo Updates v1 multipart manifest with extensions.assetRequestHeaders",
+    "manifestStatus": 200,
+    "assetStatus": 200
+  }
+}
