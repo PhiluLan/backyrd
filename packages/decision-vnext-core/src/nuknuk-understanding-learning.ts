@@ -177,7 +177,7 @@ function serverTargetJson(value: unknown): string {
 
 /** llguidance's strict grammar uses schema property order. Reorder V6 wire
  * objects only; never alter the reviewed meaning or historical serialization. */
-function orderForSchema(value: unknown, rawSchema: unknown, root: unknown): unknown {
+export function orderForSchema(value: unknown, rawSchema: unknown, root: unknown): unknown {
   const object = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === 'object' && !Array.isArray(v);
   if (!object(rawSchema)) return value;
   const resolve = (node: Record<string, unknown>): Record<string, unknown> => {
@@ -192,6 +192,7 @@ function orderForSchema(value: unknown, rawSchema: unknown, root: unknown): unkn
     if (!object(candidate)) return true;
     const node = resolve(candidate);
     if (Array.isArray(node.anyOf)) return node.anyOf.some(branch => accepts(v, branch));
+    if (Object.hasOwn(node, 'const') && JSON.stringify(node.const) !== JSON.stringify(v)) return false;
     if (Array.isArray(node.enum) && !node.enum.some(entry => JSON.stringify(entry) === JSON.stringify(v))) return false;
     const type = v === null ? 'null' : Array.isArray(v) ? 'array' : typeof v;
     if (typeof node.type === 'string' && node.type !== type && !(node.type === 'integer' && typeof v === 'number' && Number.isInteger(v))) return false;
