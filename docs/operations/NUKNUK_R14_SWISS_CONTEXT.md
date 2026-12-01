@@ -73,3 +73,23 @@ The existing R10/R13 comparison permissions do not authorize this interruption.
 The independent watcher restores the actual live R13 identity and unchanged
 LaunchAgent. The candidate is never publicly activated. No comparison was run
 merely by preparing these files; quality remains unmeasured until execution.
+
+## Completed GPU result — 2026-12-01
+
+The corrected run completed all 160 updates / 640 training examples. The final
+MLX adapter is `b585b6cf18d6b6fdad63838ded18336d0c9dcacb52ab89e689b153c163db9edb`;
+HF is `1da303dd31ee840abd1a14030151c8b62b1f31c03a312743f3e48046e68c1189`.
+Admission verified the exact live-R13 parent, 64 changed finite float32 factors,
+exact HF/MLX transpose, unchanged adapter configuration and closed owned resources.
+The discarded first attempt was not used as a parent.
+
+Observed account debit at the post-run check: USD4.4026144527; conservative total
+including both attempts: USD4.7096998160, below the USD6 round cap. Displayed credit
+was USD5.2354447196; provider billing can settle later. Both owned Pods were removed,
+the nine preexisting stopped Pods were unchanged, and no hourly compute remained.
+R13 remained healthy on the Mac after training.
+
+Teacher-forced DEV mean loss changed from 0.0238041091 to 0.0103346403. This is a
+training diagnostic, not an understanding percentage. The R14 candidate has no
+Mac free-generation score yet and is not live. A new interruption approval is
+required to execute the prepared paired comparison; no old window was reused.
