@@ -518,7 +518,7 @@ function atom(request: LibrarianRequest, fact: LibrarianFact, world: ProductWorl
             const explicitMeal = extents.includes("meal") || offer.properties.some(p => p.key === "experience.activity"
                 && p.state === "KNOWN" && typeof p.value === "string"
                 && librarianConcept(p.value) === "meal" && librarianConditions(p.conditions, visit) === "MET");
-            if (!explicitMeal && (extents.includes("snacks") || offer.kind === "GASTRONOMY")) return;
+            if (extents.includes("snacks") && !extents.includes("meal") || offer.kind === "GASTRONOMY" && !explicitMeal) return;
             // A dedicated takeaway/order/catering offer cannot establish an
             // ordinary meal visit. Explicit collection requests keep that path.
             const collection = request.facts.some(f => f.modality === "REQUIRED" && f.value.kind === "TEXT"

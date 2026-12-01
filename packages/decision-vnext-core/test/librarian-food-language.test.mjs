@@ -654,3 +654,8 @@ test('the recorded Basel evening meaning rejects the reported bakery and short-h
  assert.deepEqual(result.ranked.map(c=>c.spotId),[catalog[2].decisionProjection.spotId]);
  assert.deepEqual(result.ranked[0].offerIds,['dinner']);
 });
+
+test('an explicitly snack-only extent wins over a generic eating activity',()=>{
+ const p=offer('food','GASTRONOMY',['inside'],[prop('food.meal_extent','Snacks'),prop('experience.activity','essen gehen')]);
+ assert.equal(search(request([fact('meal','food.meal','meal')]),[binding(91,profile([p]))]).ranked.length,0);
+});
