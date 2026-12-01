@@ -4,7 +4,7 @@ import { pathToFileURL } from 'node:url';
 
 export function createNuknukGateway({ apiKey, model = 'nuknuk-9b-r10', fetchImpl = fetch }) {
   if (typeof apiKey !== 'string' || apiKey.trim().length < 20) throw Error('nuknuk_gateway_key_invalid');
-  if (!['nuknuk-9b-r10', 'nuknuk-9b-r13'].includes(model)) throw Error('nuknuk_gateway_model_invalid');
+  if (!['nuknuk-9b-r10', 'nuknuk-9b-r13', 'nuknuk-9b-r14'].includes(model)) throw Error('nuknuk_gateway_model_invalid');
   const expected = Buffer.from(`Bearer ${apiKey}`);
   return createServer(async (request, response) => {
     response.setHeader('cache-control', 'no-store');
