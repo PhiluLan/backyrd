@@ -439,7 +439,7 @@ try {
       let fiber=key?node[key]:null;const viewability=[],refs=[];
       for(let depth=0;fiber&&depth<80;depth++,fiber=fiber.return){
         const instance=fiber.stateNode;
-        if(instance?._viewabilityTuples)viewability.push({metrics:instance._scrollMetrics,cells:instance.state?.cellsAroundViewport,
+        if(instance?._viewabilityTuples)viewability.push({frame0:instance._getFrameMetrics(0,instance.props),computed:instance._viewabilityTuples.map(t=>t.viewabilityHelper.computeViewableItems(instance.props,instance._scrollMetrics.offset,instance._scrollMetrics.visibleLength,instance._getFrameMetrics,instance.state.cellsAroundViewport)),metrics:instance._scrollMetrics,cells:instance.state?.cellsAroundViewport,
           helpers:instance._viewabilityTuples.map(t=>({indices:t.viewabilityHelper._viewableIndices,items:[...t.viewabilityHelper._viewableItems.keys()],timers:t.viewabilityHelper._timers.size}))});
         let hook=fiber.memoizedState;
         for(let i=0;hook&&i<100;i++,hook=hook.next){const current=hook.memoizedState?.current;
