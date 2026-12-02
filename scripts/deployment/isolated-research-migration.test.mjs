@@ -408,3 +408,28 @@ test('failure diagnosis release binds exact SQL, prior activity, restore and bot
  assert.throws(()=>nuknukFailureAppliedReceipt(state,p=>readFileSync(join(root,p)),()=>false));
  assert.deepEqual(scopeNuknukActivityMigrations({...request,pending:deferred,appliedNuknukFailure:receipt}).pendingMigrations,[]);
 });
+
+test('Mood learning release binds only its SQL, verified prior release, restore and two authenticated runtimes',async()=>{
+ const {MOOD_LEARNING_SCOPE,MOOD_LEARNING_MIGRATION:migration,scopeNuknukActivityMigrations,moodLearningAppliedReceipt}=await import('./isolated-research-migration.mjs');
+ const functions=['decision-admin-diagnostic','decision-v13'];
+ const proof={runId:2,artifactId:3,artifactDigest:'sha256:'+'a'.repeat(64)};
+ const scope={contractVersion:MOOD_LEARNING_SCOPE,executionAuthorized:false,baseSha:base,migrations:[migration],deferredMigrations:deferred,functions,backupRunId:1,restoreDrill:proof};
+ const request={pending:[...deferred,migration],scope,baseSha:base,deployFunctions:functions,authDeploy:false,retiredFunctions:[],appliedNuknukFailure:{verified:true}};
+ assert.deepEqual(scopeNuknukActivityMigrations(request).pendingMigrations,[migration]);
+ for(const patch of [{pending:[migration]},{pending:[...request.pending,target]},{pending:[...deferred,{...migration,sha256:'b'.repeat(64)}]},{authDeploy:true},{retiredFunctions:['old']},{deployFunctions:[...functions,'generate-data-export']},{deployFunctions:[]},{appliedNuknukFailure:null},{scope:{...scope,restoreDrill:null}},{scope:{...scope,executionAuthorized:true}}])assert.throws(()=>scopeNuknukActivityMigrations({...request,...patch}));
+ const root=new URL('../..',import.meta.url).pathname;
+ const receipt={status:'APPLIED_AND_VERIFIED',migration,sourceSha:'b'.repeat(40),deploymentRunId:1,manifestHash:'c'.repeat(64)};
+ assert.equal(moodLearningAppliedReceipt({supabase:{moodUserLearningRelease:receipt}},p=>readFileSync(join(root,p)),()=>true),receipt);
+ assert.throws(()=>moodLearningAppliedReceipt({supabase:{moodUserLearningRelease:receipt}},p=>readFileSync(join(root,p)),()=>false));
+ assert.deepEqual(scopeNuknukActivityMigrations({...request,pending:deferred,appliedMoodLearning:receipt}).pendingMigrations,[]);
+ const output=mkdtempSync(join(tmpdir(),'backyrd-mood-release-'));
+ prepareResearchMigrationWorkspace({...scopeNuknukActivityMigrations(request),baseSha:base,deployFunctions:functions,authConfig:null,appliedNuknukFailure:request.appliedNuknukFailure},root,output);
+ assert.equal(readFileSync(join(output,migration.path),'utf8'),readFileSync(join(root,migration.path),'utf8'));
+ for(const item of deferred)assert.equal(existsSync(join(output,item.path)),false);
+});
+
+test('Mood learning release uses the existing protected backup and restore workflow branch',()=>{
+ const source=readFileSync(new URL('../../.github/workflows/supabase-production.yml',import.meta.url),'utf8');
+ assert.match(source,/IN\("backyrd\.mood-user-learning-delivery-scope@1\.0",/);
+ assert.match(source,/verifyNuknukActivityRestore/);
+});

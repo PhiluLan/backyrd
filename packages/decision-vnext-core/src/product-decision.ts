@@ -84,6 +84,7 @@ function vector(candidate: DecisionProductCandidateAssessment, projection: Relev
     primaryVisitPurposeState: candidate.primaryVisitPurpose.state,
     actualAvailability: candidate.actualAvailability.status,
     userRelevance: userRelevance(candidate, projection),
+    communityMoodFit: candidate.communityMood?.fit ?? 0,
     contextFit: {
       secondaryIntentConfirmed: candidate.secondaryIntentCoverage.state === "CONFIRMED",
       visitSituationConfirmed: candidate.visitSituation.state === "CONFIRMED",
@@ -120,6 +121,7 @@ function rankingChecks(left: CandidateForRanking, right: CandidateForRanking): r
     [compareNumber(a.contextFit.matchedSoftPreferenceCount, b.contextFit.matchedSoftPreferenceCount), "weiterer bestätigter Kontextmerkmale"],
     [compareBoolean(a.contextFit.atmosphereConfirmed, b.contextFit.atmosphereConfirmed), "der bestätigten Atmosphäre"],
     [compareBoolean(a.contextFit.typicalDaypartConfirmed, b.contextFit.typicalDaypartConfirmed), "der bestätigten Tageszeit"],
+    [compareNumber(a.communityMoodFit ?? 0, b.communityMoodFit ?? 0), "der gemeinschaftlich beschriebenen Passung zur gewünschten Atmosphäre"],
     [compareNumber(userRelevanceScore(a.userRelevance.state), userRelevanceScore(b.userRelevance.state)), "der consentgebundenen persönlichen Passung"],
     [compareNumber(a.userRelevance.confidence, b.userRelevance.confidence), "der Stärke der consentgebundenen persönlichen Evidenz"],
     [compareBoolean(a.worldEvidence.conflictFree, b.worldEvidence.conflictFree), "weniger widersprüchlicher World-Angaben"],
@@ -190,7 +192,7 @@ function materializeCandidate(candidate: RankedCandidate): RankableCandidate {
   const assessment = candidate.assessment;
   const reasons: ProductReason[] = [
     ...assessment.reasons.map((item) => ({ code: item.reasonCode, domain: reasonDomain(item.domain), sourceHash: item.sourceHash, statement: item.statementDe, confirmed: item.confirmed })),
-    { code: "product-ranking-policy-v8", domain: "RANKING", sourceHash: DECISION_PRODUCT_RANKING_POLICY.policyHash, statement: "Zuerst zählen belegte Eignung und der Wunsch für diesen Moment; persönliche Vorlieben kommen danach.", confirmed: true },
+    { code: "product-ranking-policy-v9", domain: "RANKING", sourceHash: DECISION_PRODUCT_RANKING_POLICY.policyHash, statement: "Zuerst zählen belegte Eignung und der Wunsch für diesen Moment; persönliche Vorlieben kommen danach.", confirmed: true },
     ...(candidate.comparativeReason ? [candidate.comparativeReason] : []),
   ];
   return DecisionProductCandidateSchema.parse(withContentHash({
@@ -222,7 +224,7 @@ export function buildDecisionProductExecution(input: DecisionProductBuildInput):
   for (const candidate of evaluation.candidates) assertContentHash(candidate as unknown as Record<string, unknown>, "assessmentHash");
   const projection = parseRelevantUserProjection(input.projection);
   if (evaluation.userProjectionHash !== projection.projectionHash) throw new Error("product_decision_projection_binding_invalid");
-  if (projection.decisionId !== decisionId || (projection.status === "ACTIVE" && projection.subjectBindingHash !== input.actor.subjectBindingHash)) throw new Error("product_decision_projection_subject_invalid");
+  if (projection.decisionId !== decisionId || (canLearnFromProjection(projection) && projection.subjectBindingHash !== input.actor.subjectBindingHash)) throw new Error("product_decision_projection_subject_invalid");
   if (evaluation.interpretation.targetCity !== input.authority.authorizedCity) throw new Error("product_decision_location_binding_invalid");
   if (projection.boundaries.eligibilityAuthority || projection.boundaries.rankingAuthority) throw new Error("product_decision_user_authority_forbidden");
   const learningEvents = buildDecisionLearningEvents({ request, projection, sessionId: input.actor.sessionId, decisionId, contextHash: evaluation.interpretation.interpretationHash, occurredAt: input.authority.serverTime });
@@ -312,8 +314,8 @@ export function buildDecisionProductExecution(input: DecisionProductBuildInput):
       reject: { candidateIds: request.rejectedCandidateIds, contextualOnly: true as const, worldFactProduced: false as const },
       personalization: { state: projection.status, neutralReason: projection.neutralReason, projectionHash: projection.projectionHash },
       learning: {
-        mode: projection.status === "ACTIVE" ? "CONSENT_BOUND_EVENTS" as const : "DISABLED_NEUTRAL" as const,
-        acknowledgement: projection.status === "ACTIVE" ? "CONSENT_BOUND_IDEMPOTENT" as const : "NOT_APPLICABLE_NEUTRAL" as const,
+        mode: canLearnFromProjection(projection) ? "CONSENT_BOUND_EVENTS" as const : "DISABLED_NEUTRAL" as const,
+        acknowledgement: canLearnFromProjection(projection) ? "CONSENT_BOUND_IDEMPOTENT" as const : "NOT_APPLICABLE_NEUTRAL" as const,
         eventCount: learningEvents.length,
         rawTextIncluded: false as const,
       },
@@ -326,11 +328,18 @@ export function buildDecisionProductExecution(input: DecisionProductBuildInput):
   throw new Error("product_decision_response_budget_exceeded");
 }
 
+// Knowledge and consent are distinct: a consented cold start must be able to
+// collect its first evidence while ranking remains neutral. The canonical RPC
+// rechecks current consent and binds every event to the sealed actor/Decision.
+function canLearnFromProjection(projection: RelevantUserProjection): boolean {
+  return projection.status === "ACTIVE" || projection.neutralReason === "COLD_START";
+}
+
 export function buildDecisionLearningEvents(input: {
   readonly request: DecisionProductRequest; readonly projection: RelevantUserProjection; readonly sessionId: string;
   readonly decisionId: string; readonly contextHash: string; readonly occurredAt: string;
 }): readonly ProductDecisionLearningInput[] {
-  if (input.projection.status !== "ACTIVE") return deepFreeze([]);
+  if (!canLearnFromProjection(input.projection)) return deepFreeze([]);
   const specs: Array<{ eventType: ProductDecisionLearningInput["eventType"]; candidateId: string | null; spotId: string | null }> = [
     { eventType: "decision_requested", candidateId: null, spotId: null },
   ];

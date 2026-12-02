@@ -141,7 +141,7 @@ test('server adapter uses one existing authorized catalog read and preserves the
  const rpc={async rpc(name,parameters,signal){calls.push({name,parameters,aborted:signal.aborted});return{error:null,data:{contractVersion:'backyrd.decision-vnext.product-runtime-context@1.0',authorizedCity:'Basel',authorizedLocalities:BASEL_DISCOVERY_LOCALITIES,serverTime:authority.now,worldSnapshots:[zoo()]}};}};
  const provider=createDecisionProductLibrarianRpcEvaluationProvider(rpc,identity),q=request([fact('zoo','offer.kind','Zoo')]);
  const result=await provider.evaluate({request:q,actor,authorizedCity:'Basel',signal:new AbortController().signal});
- assert.equal(result.ranked[0].status,'CONFIRMED');assert.equal(calls.length,1);assert.equal(calls[0].name,'backyrd_decision_vnext_product_context_v7');
+ assert.equal(result.ranked[0].status,'CONFIRMED');assert.equal(calls.length,1);assert.equal(calls[0].name,'backyrd_decision_vnext_product_context_v8');
  assert.equal(calls[0].parameters.p_auth_user_id,actor.userId);assert.equal(calls[0].parameters.p_source_set_hash,identity.sourceSetHash);assert.equal(JSON.stringify(calls).includes(q.source.sourceText),false);
 });
 test('server adapter rejects cancellation and malformed authority before catalog access',async()=>{

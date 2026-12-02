@@ -27,7 +27,7 @@ export async function exercise({text,meaning,catalog,explicit={targetCity:'Basel
       return typeof locality === 'string' && localitySet.has(localityKey(locality));
     }) : catalog;
     const scopedEvents = useResolvedTargetCity ? eventOccurrences.filter(event => typeof event.city === 'string' && localitySet.has(localityKey(event.city))) : eventOccurrences;
-    assert.equal(name,regional ? 'backyrd_decision_vnext_product_context_v7' : request.includeEvents===true ? 'backyrd_decision_vnext_product_context_v6' : 'backyrd_decision_vnext_product_context_v5');
+    assert.equal(name,'backyrd_decision_vnext_product_context_v8');
     assert.equal(parameters.p_auth_user_id,actor.userId);
     assert.equal(JSON.stringify(parameters).includes(text),false);
     return {error:null,data:{contractVersion:'backyrd.decision-vnext.product-runtime-context@1.0',status:'NO_CONSENT',consent:null,snapshot:null,authorizedCity:city,authorizedLocalities,serverTime:runtimeAuthority.now,worldSnapshots,...(request.includeEvents === true ? {eventOccurrences:scopedEvents} : {})}};
