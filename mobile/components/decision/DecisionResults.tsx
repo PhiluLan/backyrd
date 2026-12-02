@@ -97,7 +97,6 @@ export function DecisionResults({ candidates, response, actorId, images, onOpen,
         </> : <>
           <Pressable accessibilityRole="button" accessibilityLabel={`${candidate.presentation.name} öffnen`} onPress={() => onOpen(candidate)} style={s.listImage}>{artwork}</Pressable>{copy}</>}
         {!event ? <View pointerEvents="box-none" style={[s.opening, isSwipe && { top: 88 }]}>
-          <AppText role="caption" style={s.now}>Jetzt</AppText>
           <OpeningStatusBadge status={status} />
         </View> : null}
         {favorite}
@@ -145,7 +144,7 @@ const s = StyleSheet.create({
   viewport: { flex: 1, minHeight: 0 }, card: { borderRadius: 28, overflow: "hidden" }, list: { paddingHorizontal: 20, paddingBottom: 12 }, listShell: { marginBottom: 20 }, listImage: { height: 230 },
   captionContent: { flexGrow: 1, justifyContent: "flex-end" }, copy: { gap: 8 }, overlayCopy: { padding: 20 }, listCopy: { padding: 20 }, evidence: { gap: 3 },
   open: { minHeight: 50, borderRadius: 16, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 12, paddingHorizontal: 16, marginTop: 6 },
-  note: { minHeight: 44, flexDirection: "row", alignItems: "center", gap: 6 }, opening: { position: "absolute", top: 16, left: 16, maxWidth: "74%", gap: 4, padding: 8, borderRadius: 16, backgroundColor: "rgba(10,10,14,0.82)" }, now: { color: "#FFFFFF", fontSize: 11, lineHeight: 14 },
+  note: { minHeight: 44, flexDirection: "row", alignItems: "center", gap: 6 }, opening: { position: "absolute", top: 16, left: 16, maxWidth: "74%", gap: 4, padding: 8, borderRadius: 16, backgroundColor: "rgba(10,10,14,0.82)" },
   heart: { position: "absolute", right: 14, top: 20, width: 48, height: 48, borderRadius: 24, alignItems: "center", justifyContent: "center" },
   event: { alignItems: "center", justifyContent: "center" }, footer: { paddingTop: 6, paddingHorizontal: 20, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }, footerAction: { minHeight: 44, flexDirection: "row", alignItems: "center", gap: 6 }, arrows: { flexDirection: "row" }, arrow: { minWidth: 44, minHeight: 44, alignItems: "center", justifyContent: "center" },
   backdrop: { flex: 1, justifyContent: "flex-end", backgroundColor: "rgba(0,0,0,0.65)" }, feedback: { maxHeight: "80%", borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 20 }, feedbackTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 12 },
