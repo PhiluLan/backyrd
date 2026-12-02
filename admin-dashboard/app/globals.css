@@ -1803,7 +1803,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 
 /* Admin workspace: stable primary navigation, contextual tasks, calm readable surfaces. */
 .bi-contextNav { display:flex; flex-direction:column; gap:3px; margin:3px 0 12px 23px; padding-left:13px; border-left:1px solid rgba(255,255,255,.12); }
-.bi-contextNav a { color:#b7bac4; font-size:13px; line-height:1.4; padding:10px 9px; min-height:40px; text-decoration:none; border-radius:9px; }
+.bi-contextNav a { color:#b7bac4; font-size:13px; line-height:1.4; padding:10px 9px; min-height:44px; text-decoration:none; border-radius:9px; }
 .bi-contextNav a:hover,.bi-contextNav a.selected { color:#fff; background:rgba(255,255,255,.065); }
 .bi-contextNav a.selected { box-shadow:inset 2px 0 #ff4f8b; }
 .admin-workspaceShortcuts { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:14px; margin:0 0 28px; }

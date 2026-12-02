@@ -47,7 +47,7 @@ export function spotListQuery(filter: SpotListFilter, preset: string): string {
 /** The category filter needs the complete catalogue, not a silently capped first
  * RPC page. Abort honestly on an incomplete/changing list instead of showing a
  * misleading zero-result count. Normal catalogues require one request. */
-export async function loadAllSpotPages<T extends { spots: { spot_id: string }[]; summary: { spots: number } }>(read: (offset: number) => Promise<T>): Promise<T> {
+export async function loadAllSpotPages<T extends { spots: { spot_id: string }[]; summary: { spots: number }; metricsVersion?: unknown }>(read: (offset: number) => Promise<T>): Promise<T> {
   const first = await read(0);
   const total = first?.summary?.spots;
   const failure = "Die Spotübersicht konnte nicht vollständig geladen werden. Bitte aktualisiere die Seite.";
@@ -63,7 +63,7 @@ export async function loadAllSpotPages<T extends { spots: { spot_id: string }[];
   accept(spots);
   while (spots.length < total) {
     const next = await read(spots.length);
-    if (next?.summary?.spots !== total || !Array.isArray(next.spots) || next.spots.length === 0) throw new Error(failure);
+    if (next?.metricsVersion !== first.metricsVersion || next?.summary?.spots !== total || !Array.isArray(next.spots) || next.spots.length === 0) throw new Error(failure);
     accept(next.spots);
     spots.push(...next.spots);
   }
