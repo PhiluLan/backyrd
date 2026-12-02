@@ -161,7 +161,7 @@ export function planBulkSpot(detail: ProfileDetail, header: string | null, chang
 } {
     const answer = change.kind === 'FIELD' ? detail.answers[change.attributeKey] : undefined;
     const expected = { claimId: answer?.claimId ?? null, categoryClaimId: detail.answers['classification.primary_category']?.claimId ?? null, manifestHash: detail.manifest?.manifestHash ?? null, header };
-    const base = { expected, before: change.kind === 'FIELD' ? answer?.visibility === 'PUBLIC' ? text(answer.value,change.kind==='FIELD'?change.attributeKey:undefined) : answer ? 'Zur Prüfung zurückgehalten' : 'Keine Angabe' : header ?? 'Kein Titelbild', after: change.kind === 'FIELD' ? text(change.value,change.attributeKey) : change.placeholder ? 'Gemeinsames Platzhalterbild' : 'Gemeinsames Titelbild' };
+    const base = { expected, before: change.kind === 'FIELD' ? answer?.visibility === 'PUBLIC' ? text(answer.value,change.kind==='FIELD'?change.attributeKey:undefined) : answer ? 'Zur Prüfung zurückgehalten' : 'Keine Angabe' : header ? imageKind(header)==='placeholder'?'Platzhalter vorhanden':'Titelbild vorhanden' : 'Kein Titelbild', after: change.kind === 'FIELD' ? text(change.value,change.attributeKey) : change.placeholder ? 'Gemeinsames Platzhalterbild' : 'Gemeinsames Titelbild' };
     if (change.kind === 'FIELD') {
         if (!applicableBulkField(detail, change.attributeKey))
             return { ...base, action: 'SKIP', reason: 'Diese Frage passt nicht zum aktuellen Spotprofil.' };

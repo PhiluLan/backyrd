@@ -11,7 +11,7 @@ async function setup(page:Page){
  const mutations:string[]=[];let retried=false;
  await page.route('**/api/admin/spot-profile-operations',async r=>{const body=r.request().postDataJSON();
   if(body.action==='status')return r.fulfill({json:{rows:ids.map((id,i)=>({id,name:names[i],city:'Basel',status:'approved',category:'EAT',placeTypes:[i===2?'CAFE':'RESTAURANT'],available:i!==3,profile:i===3?null:{state:'available',label:i===0?'Vollständig beantwortet':'Angaben offen',completeness:{completed:i===0?10:5,total:10,percent:i===0?100:50,sections:[]}},missing:i===0||i===3?[]:[{key:'hours.regular',label:'Öffnungszeiten'}],image:i===0?'chosen':i===2?'placeholder':'missing',checkedAt:new Date().toISOString()}))}});
-  if(body.action==='preview')return r.fulfill({json:{rows:body.ids.map((id:string)=>({id,name:names[ids.indexOf(id)],action:'APPLY',reason:'Fehlende Angabe wird ergänzt.',before:'Keine Angabe',after:'10',token:id}))}});
+  if(body.action==='preview')return r.fulfill({json:{rows:body.ids.map((id:string)=>({id,name:names[ids.indexOf(id)],action:body.change.kind==='IMAGE'&&id===ids[0]?'SKIP':'APPLY',reason:body.change.kind==='IMAGE'&&id===ids[0]?'Vorhandenes Titelbild bleibt erhalten.':'Fehlende Angabe wird ergänzt.',before:'Keine Angabe',after:'10',token:id}))}});
   if(body.action==='apply'){mutations.push(body.token);if(body.token===ids[1]&&!retried){retried=true;return r.fulfill({status:503,json:{error:'Verbindung unterbrochen'}});}return r.fulfill({json:{status:'APPLIED',replayed:false}});}
   return r.abort();
  });return mutations;
@@ -46,4 +46,18 @@ test('Lückenfilter und Bilder unterscheiden sich von Vollständigkeit',async({p
  await page.getByRole('combobox',{name:'Fehlende Angabe hinzufügen',exact:true}).selectOption('hours.regular');await expect(page.getByRole('checkbox')).toHaveCount(2);
  await page.getByRole('combobox',{name:'Titelbild',exact:true}).selectOption('placeholder');await expect(page.getByRole('checkbox',{name:'Café offen auswählen'})).toBeVisible();await expect(page.getByRole('checkbox')).toHaveCount(1);
  await page.getByRole('checkbox',{name:'Café offen auswählen'}).check();await page.getByRole('combobox',{name:'Titelbild',exact:true}).selectOption('missing');await expect(page.getByText('1 davon außerhalb des Filters')).toBeVisible();
+});
+
+test('Gemeinsamer Platzhalter: ein Upload, sichere Standardwahl, keine Änderung ohne Speichern',async({page})=>{
+ const writes=await setup(page);let uploads=0;const changes:unknown[]=[];
+ page.on('request',r=>{if(r.url().includes('/api/admin/spot-profile-operations')){const b=r.postDataJSON();if(b.action==='preview')changes.push(b.change);}});
+ await page.route('**/storage/v1/object/spot-photos/**',r=>{uploads++;return r.fulfill({json:{Key:'synthetic-upload'}});});
+ await page.goto('/spots/profile-status');await expect(page.getByText('4 von 4 Profilen geprüft · 3 auswertbar.')).toBeVisible();
+ await page.getByRole('combobox',{name:'Ortstyp',exact:true}).selectOption('RESTAURANT');
+ await page.getByRole('button',{name:'Alle 2 passenden auswählen',exact:true}).click();await page.getByRole('button',{name:'Gemeinsam bearbeiten',exact:true}).click();
+ await page.locator('input[type=file]').setInputFiles({name:'placeholder.png',mimeType:'image/png',buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl6xuEAAAAASUVORK5CYII=','base64')});
+ await page.getByRole('button',{name:'Änderungen zuerst ansehen',exact:true}).click();
+ await expect(page.getByText('Vorhandenes Titelbild bleibt erhalten.',{exact:true})).toBeVisible();expect(uploads).toBe(1);expect(writes).toEqual([]);
+ expect(changes[0]).toMatchObject({kind:'IMAGE',placeholder:true,mode:'MISSING'});
+ await page.getByRole('button',{name:'Änderungen zuerst ansehen',exact:true}).click();await expect(page.getByText('Vorschau bereit. Noch kein Spot wurde verändert.')).toBeVisible();expect(uploads).toBe(1);expect(writes).toEqual([]);
 });
