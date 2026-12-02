@@ -388,3 +388,23 @@ test('Decision product feedback release permits exactly the bounded SQL after th
  assert.deepEqual(scopeAnalyticsPageviewsMigrations(request).pendingMigrations,[migration]);
  for(const patch of [{appliedDecisionContextTimeout:null},{authDeploy:true},{deployFunctions:['decision-v13']},{pending:[...request.pending,target]},{scope:{...request.scope,migrations:[{...migration,sha256:'f'.repeat(64)}]}}])assert.throws(()=>scopeAnalyticsPageviewsMigrations({...request,...patch}));
 });
+
+test('failure diagnosis release binds exact SQL, prior activity, restore and both runtimes; excludes Booking', async () => {
+ const {NUKNUK_FAILURE_SCOPE,NUKNUK_FAILURE_MIGRATION:migration,scopeNuknukActivityMigrations,nuknukFailureAppliedReceipt}=await import('./isolated-research-migration.mjs');
+ const functions=['decision-admin-diagnostic','decision-v13'];
+ const restoreDrill={runId:2,artifactId:3,artifactDigest:'sha256:'+'a'.repeat(64)};
+ const scope={contractVersion:NUKNUK_FAILURE_SCOPE,executionAuthorized:false,baseSha:base,migrations:[migration],deferredMigrations:deferred,functions,backupRunId:1,restoreDrill};
+ const request={pending:[...deferred,migration],scope,baseSha:base,deployFunctions:functions,authDeploy:false,retiredFunctions:[],appliedNuknukActivity:{verified:true}};
+ assert.deepEqual(scopeNuknukActivityMigrations(request).pendingMigrations,[migration]);
+ for(const patch of [{pending:[...request.pending,target]},{pending:[...deferred,{...migration,sha256:'b'.repeat(64)}]},{pending:[migration]},{authDeploy:true},{retiredFunctions:['old']},{deployFunctions:[...functions,'weather-context']},{deployFunctions:[]},{appliedNuknukActivity:null},{scope:{...scope,restoreDrill:null}},{scope:{...scope,executionAuthorized:true}},{scope:{...scope,baseSha:'b'.repeat(40)}},{scope:{...scope,deferredMigrations:[]}}])assert.throws(()=>scopeNuknukActivityMigrations({...request,...patch}));
+ const root=new URL('../..',import.meta.url).pathname;
+ const output=mkdtempSync(join(tmpdir(),'backyrd-failure-release-'));
+ prepareResearchMigrationWorkspace({...scopeNuknukActivityMigrations(request),baseSha:base,deployFunctions:functions,authConfig:null,appliedNuknukActivity:request.appliedNuknukActivity},root,output);
+ assert.equal(readFileSync(join(output,migration.path),'utf8'),readFileSync(join(root,migration.path),'utf8'));
+ for(const item of deferred)assert.equal(existsSync(join(output,item.path)),false);
+ const receipt={status:'APPLIED_AND_VERIFIED',migration,sourceSha:'b'.repeat(40),deploymentRunId:1,manifestHash:'c'.repeat(64)};
+ const state={supabase:{nuknukFailureDiagnosticsRelease:receipt}};
+ assert.equal(nuknukFailureAppliedReceipt(state,p=>readFileSync(join(root,p)),()=>true),receipt);
+ assert.throws(()=>nuknukFailureAppliedReceipt(state,p=>readFileSync(join(root,p)),()=>false));
+ assert.deepEqual(scopeNuknukActivityMigrations({...request,pending:deferred,appliedNuknukFailure:receipt}).pendingMigrations,[]);
+});
