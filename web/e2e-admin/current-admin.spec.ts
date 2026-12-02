@@ -20,8 +20,11 @@ for(const width of [390,1280])test(`Aktueller Überblick und klare Arbeitsbereic
  await page.route('**/rest/v1/rpc/founder_live_product_overview_v2',route=>{calls.push('current');return fail?route.fulfill({status:503,json:{message:'fixture unavailable'}}):route.fulfill({json:overview()});});
  await page.route('**/rest/v1/rpc/admin_founder_overview_v1',route=>{calls.push('legacy');return route.abort();});
  await page.goto('/dashboard');await expect(page.getByRole('heading',{name:'Dein Überblick'})).toBeVisible();
- await expect(page.getByText('Technisch abgeschlossene Decisions · 24 h',{exact:true})).toBeVisible();
- await expect(page.getByRole('region',{name:'Deine Arbeitsbereiche'})).toBeVisible();
+ await expect(page.getByText('Technisch abgeschlossene Decisions · 24 h',{exact:true})).toHaveCount(0);
+ await expect(page.getByRole('link',{name:/Bilder ergänzen/})).toHaveAttribute('href','/spots/profile-status?image=missing');
+ await expect(page.getByRole('link',{name:/Profilangaben ergänzen/})).toHaveAttribute('href','/spots/profile-status?state=missing');
+ await expect(page.getByRole('link',{name:/Neue Spots prüfen/})).toHaveAttribute('href','/spots?status=pending');
+ await expect(page.getByRole('region',{name:'Deine nächsten Schritte'})).toBeVisible();
  await expect(page.getByRole('link',{name:/Launch-Archiv/})).toHaveCount(0);
  await expect(page.getByText('Recommendation Funnel',{exact:true})).toHaveCount(0);
  const nav=width<700?page.getByRole('navigation',{name:'Mobile Admin-Navigation',exact:true}):page.getByRole('navigation',{name:'Admin-Navigation',exact:true});
@@ -46,4 +49,16 @@ test('Nutzerkennzahlen akzeptieren nur den aktuellen Datenvertrag',async({page})
  await page.route('**/rest/v1/rpc/admin_users_intelligence_v1',route=>route.fulfill({json:{...(current?{metricsVersion:'current-product@1.0',generatedAt:new Date().toISOString()}:{}),summary:{registered:1,active:1,activated:1,sessions:2},total:1,users:[{user_id:adminId,display_name:'Aktueller Testnutzer',email:'fixture@invalid',registered_at:new Date().toISOString(),last_active_at:null,sessions:2,screen_views:3,spot_opens:1,decisions:7,reviews:0,activated:true}]}}));
  await page.goto('/users');await expect(page.getByText(/Historische Kennzahlen werden hier nicht/)).toBeVisible();await expect(page.getByText('Aktueller Testnutzer',{exact:true})).toHaveCount(0);
  current=true;await page.reload();await expect(page.getByText('Aktueller Testnutzer',{exact:true})).toBeVisible();await expect(page.getByLabel('Datenquelle und Messabdeckung')).toContainText('gemessene vNext');
+});
+
+for(const width of [390,1280])test(`Spotliste zeigt gewählte Angaben nach erneutem Öffnen bei ${width}px`,async({page})=>{
+ await page.setViewportSize({width,height:1000});await admin(page);
+ await page.route('**/rest/v1/rpc/admin_spots_intelligence_v1',r=>r.fulfill({json:{metricsVersion:'current-product@1.0',generatedAt:new Date().toISOString(),categorySource:'WORLD_AUTHORING_CURRENT_V1',summary:{spots:1,viewed:1,partner_spots:0,views:7},spots:[{spot_id:adminId,name:'Beispielspot',city:'Basel',status:'pending',partner:false,primary_category:'EAT',views:7,decision_opens:2,reviews:1}]}}));
+ await page.route('**/rest/v1/rpc/world_product_authoring_detail_v1',r=>r.fulfill({status:503,json:{}}));
+ await page.goto('/spots?status=pending');await expect(page.getByRole('checkbox',{name:'Aufrufe',exact:true})).not.toBeChecked();
+ await page.getByRole('checkbox',{name:'Aufrufe',exact:true}).check();await page.getByRole('checkbox',{name:'Profilstand',exact:true}).uncheck();
+ await page.reload();await expect(page.getByRole('checkbox',{name:'Aufrufe',exact:true})).toBeChecked();await expect(page.getByRole('checkbox',{name:'Profilstand',exact:true})).not.toBeChecked();
+ await expect(page.getByRole('combobox',{name:'Status filtern',exact:true})).toHaveValue('pending');
+ if(width>800){await expect(page.getByRole('columnheader',{name:'Aufrufe',exact:true})).toBeVisible();await expect(page.getByRole('columnheader',{name:'Profilstand',exact:true})).toHaveCount(0);}
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
 });

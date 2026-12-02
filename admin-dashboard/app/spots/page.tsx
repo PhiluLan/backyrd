@@ -3,6 +3,7 @@
 import { hasCurrentAdminMetrics } from "@/lib/currentAdminMetrics";
 import { CurrentMetricsNotice } from "@/components/intelligence/CurrentMetricsNotice";
 import Link from "next/link";
+import { useAdminWorkspacePreferences } from "@/lib/adminWorkspacePreferences";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { AdminPageHeader, EmptyState, ErrorState, FilterBar, LoadingState, StatusBadge } from "@/components/admin/AdminUi";
@@ -19,9 +20,15 @@ type Spot = { spot_id:string; name:string; city:string|null; status:string|null;
 type Response = { categorySource?: "WORLD_AUTHORING_CURRENT_V1"; summary:{ spots:number; viewed:number; partner_spots:number; views:number }; spots:Spot[] };
 
 const statusLabels: Record<string, string> = { approved: "Freigegeben", pending: "In Prüfung", archived: "Archiviert", rejected: "Abgelehnt" };
+const LIST_COLUMNS = [['status','Status'],['profile','Profilstand'],['views','Aufrufe'],['decisions','Decision-Öffnungen'],['reviews','Reviews']] as const;
+const DEFAULT_LIST_COLUMNS = ['status','profile'];
+function parseListColumns(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string' && LIST_COLUMNS.some(([key])=>key===v)) : DEFAULT_LIST_COLUMNS;
+}
 const presetValues: Preset[] = ["today", "yesterday", "week", "last_week", "month", "last_month", "year", "last_year"];
 
 export default function SpotsPage() {
+  const columns = useAdminWorkspacePreferences("spot-catalogue-columns", DEFAULT_LIST_COLUMNS, parseListColumns);
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
@@ -83,6 +90,7 @@ export default function SpotsPage() {
   const visibleRows=useMemo(()=>rows.slice(activePage*pageSize,(activePage+1)*pageSize),[rows,activePage]);
   const profileKey=`${visibleRows.map(spot=>spot.spot_id).join(",")}:${profileRevision}`;
   useEffect(() => {
+    if (!columns.value.includes("profile")) return;
     let cancelled=false, cursor=0;
     // Only the visible page is read, with four requests in flight at most.
     const worker=async()=>{
@@ -99,7 +107,7 @@ export default function SpotsPage() {
     };
     void Promise.all(Array.from({length:Math.min(4,visibleRows.length)},()=>worker()));
     return ()=>{cancelled=true;};
-  },[visibleRows,profileKey]);
+  },[visibleRows,profileKey,columns.value]);
   const profileCell = (spot: Spot) => {
     const entry = profiles[spot.spot_id];
     const profile = entry?.key === profileKey ? entry.status : undefined;
@@ -128,10 +136,11 @@ export default function SpotsPage() {
             <CategoryFilter value={category} counts={counts} disabled={!categoriesAvailable || loading} onChange={value => { setCategory(value); setPage(0); }} />
             {(search || status !== "all" || category !== "all") ? <button type="button" className="admin-clearButton" onClick={() => { setSearch(""); setStatus("all"); setCategory("all"); setPage(0); }}>Filter löschen</button> : null}
           </FilterBar>
+          <fieldset className="admin-listColumns"><legend>In der Liste anzeigen</legend>{LIST_COLUMNS.map(([key,label])=><label key={key}><input type="checkbox" checked={columns.value.includes(key)} disabled={!columns.ready} onChange={()=>columns.save(columns.value.includes(key)?columns.value.filter(c=>c!==key):[...columns.value,key])}/>{label}</label>)}<span>Für dich in diesem Browser gespeichert</span></fieldset>{columns.warning&&<p role="alert">{columns.warning}</p>}
           {!loading && !categoriesAvailable ? <p className="admin-categoryNotice" role="status">Die Hauptkategorien sind gerade nicht verfügbar. Bitte aktualisiere die Übersicht. Ohne Kategorie-Filter kannst du alle Spots weiterhin ansehen.</p> : null}
           {category !== "all" && !categoriesAvailable ? <EmptyState title="Hauptkategorien nicht verfügbar" description="Aktualisiere die Übersicht oder lösche den Kategorie-Filter. Die fehlenden Daten bedeuten nicht, dass es keine passenden Spots gibt." /> : rows.length === 0 ? <EmptyState title="Keine Spots gefunden" description="Passe Suche oder Filter an." /> : <>
-            <CurrentMetricsNotice data={data}/><div className="admin-desktopTable"><table><thead><tr><th>Spot</th><th>Status</th><th>Profilstand</th><th>Aufrufe</th><th>Decision-Öffnungen</th><th>Reviews</th><th>Aktionen</th></tr></thead><tbody>{visibleRows.map((spot) => { return <tr key={spot.spot_id}><td><strong>{spot.name}</strong><small>{spot.city || "Ort unbekannt"}{spot.partner ? " · Owner verwaltet" : ""}</small>{categoryLabel(spot) && <small>{categoryLabel(spot)}</small>}</td><td><StatusBadge tone={spot.status === "approved" ? "success" : spot.status === "pending" ? "warning" : spot.status === "rejected" ? "danger" : "neutral"}>{statusLabels[spot.status ?? ""] ?? "Unbekannt"}</StatusBadge></td><td>{profileCell(spot)}</td><td>{hasCurrentAdminMetrics(data)?number(spot.views):"—"}</td><td>{hasCurrentAdminMetrics(data)?number(spot.decision_opens):"—"}</td><td>{number(spot.reviews)}</td><td><div className="admin-rowActions"><Link href={detailsHref(spot)}>Öffnen</Link><Link href={`/spots/${spot.spot_id}/edit`}>Pflegen</Link></div></td></tr>})}</tbody></table></div>
-            <div className="admin-mobileList">{visibleRows.map((spot) => { return <article className="admin-spotCard" key={spot.spot_id}><div className="admin-cardTop"><div className="admin-spotThumb" aria-hidden="true">{spot.name.slice(0, 1).toUpperCase()}</div><div><h2>{spot.name}</h2><p>{spot.city || "Ort unbekannt"}{spot.partner ? " · Owner verwaltet" : ""}</p>{categoryLabel(spot) && <p>{categoryLabel(spot)}</p>}</div><StatusBadge tone={spot.status === "approved" ? "success" : spot.status === "pending" ? "warning" : "neutral"}>{statusLabels[spot.status ?? ""] ?? "Unbekannt"}</StatusBadge></div>{profileCell(spot)}<dl><div><dt>Aufrufe</dt><dd>{hasCurrentAdminMetrics(data)?number(spot.views):"—"}</dd></div><div><dt>Decision-Öffnungen</dt><dd>{hasCurrentAdminMetrics(data)?number(spot.decision_opens):"—"}</dd></div><div><dt>Reviews</dt><dd>{number(spot.reviews)}</dd></div></dl><div className="admin-cardActions"><Link href={detailsHref(spot)}>Öffnen</Link><Link href={`/spots/${spot.spot_id}/edit`}>Bearbeiten</Link><Link href={`/spots/${spot.spot_id}/enrichment`}>Prüfen</Link></div></article>})}</div>
+            <CurrentMetricsNotice data={data}/><div className="admin-desktopTable"><table><thead><tr><th>Spot</th>{LIST_COLUMNS.filter(([key])=>columns.value.includes(key)).map(([key,label])=><th key={key}>{label}</th>)}<th>Aktionen</th></tr></thead><tbody>{visibleRows.map((spot) => { return <tr key={spot.spot_id}><td><strong>{spot.name}</strong><small>{spot.city || "Ort unbekannt"}{spot.partner ? " · Owner verwaltet" : ""}</small>{categoryLabel(spot) && <small>{categoryLabel(spot)}</small>}</td>{LIST_COLUMNS.filter(([key])=>columns.value.includes(key)).map(([key])=><td key={key}>{key==='status'?<StatusBadge tone={spot.status === "approved" ? "success" : spot.status === "pending" ? "warning" : spot.status === "rejected" ? "danger" : "neutral"}>{statusLabels[spot.status ?? ""] ?? "Unbekannt"}</StatusBadge>:key==='profile'?profileCell(spot):key==='reviews'?number(spot.reviews):hasCurrentAdminMetrics(data)?number(key==='views'?spot.views:spot.decision_opens):'—'}</td>)}<td><div className="admin-rowActions"><Link href={detailsHref(spot)}>Öffnen</Link><Link href={`/spots/${spot.spot_id}/edit`}>Pflegen</Link></div></td></tr>})}</tbody></table></div>
+            <div className="admin-mobileList">{visibleRows.map((spot) => { return <article className="admin-spotCard" key={spot.spot_id}><div className="admin-cardTop"><div className="admin-spotThumb" aria-hidden="true">{spot.name.slice(0, 1).toUpperCase()}</div><div><h2>{spot.name}</h2><p>{spot.city || "Ort unbekannt"}{spot.partner ? " · Owner verwaltet" : ""}</p>{categoryLabel(spot) && <p>{categoryLabel(spot)}</p>}</div>{columns.value.includes('status')&&<StatusBadge tone={spot.status === "approved" ? "success" : spot.status === "pending" ? "warning" : "neutral"}>{statusLabels[spot.status ?? ""] ?? "Unbekannt"}</StatusBadge>}</div>{columns.value.includes('profile')&&profileCell(spot)}<dl>{LIST_COLUMNS.filter(([key])=>columns.value.includes(key)&&['views','decisions','reviews'].includes(key)).map(([key,label])=><div key={key}><dt>{label}</dt><dd>{key==='reviews'?number(spot.reviews):hasCurrentAdminMetrics(data)?number(key==='views'?spot.views:spot.decision_opens):'—'}</dd></div>)}</dl><div className="admin-cardActions"><Link href={detailsHref(spot)}>Öffnen</Link><Link href={`/spots/${spot.spot_id}/edit`}>Bearbeiten</Link><Link href={`/spots/${spot.spot_id}/enrichment`}>Prüfen</Link></div></article>})}</div>
             <div className="admin-profilePagination"><button type="button" onClick={()=>setProfileRevision(value=>value+1)}>Profilstand aktualisieren</button><span>Seite {activePage+1} von {totalPages}</span><button type="button" disabled={activePage===0} onClick={()=>setPage(activePage-1)}>Zurück</button><button type="button" disabled={activePage+1>=totalPages} onClick={()=>setPage(activePage+1)}>Weiter</button></div>
           </>}
         </section>

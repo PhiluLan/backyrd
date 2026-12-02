@@ -74,12 +74,14 @@ export default function CurrentOverview({ technical = false }: { technical?: boo
 
       {error ? <div className="fcc-inlineError fcc-liveLoadError">{error}</div> : null}
 
-      {!technical && <section className="admin-workspaceShortcuts" aria-label="Deine Arbeitsbereiche">
-        <Link href="/spots"><strong>Spots pflegen</strong><span>Profile und Angebote auf dem aktuellen Stand halten</span></Link>
-        <Link href="/world-knowledge"><strong>Wissen ergänzen</strong><span>Recherchevorschläge und offene Angaben prüfen</span></Link>
-        <Link href="/feedback"><strong>Feedback bearbeiten</strong><span>Rückmeldungen verstehen und Verbesserungen einordnen</span></Link>
-        <Link href="/safety-integrity"><strong>Moderation öffnen</strong><span>Meldungen, Inhalte und Einsprüche prüfen</span></Link>
-      </section>}
+      {!technical && <section className="admin-taskSection" aria-label="Deine nächsten Schritte"><div><span className="fcc-overline">Direkt loslegen</span><h2>Was möchtest du heute erledigen?</h2><p>Wähle eine Aufgabe. Du landest direkt im passenden Arbeitsbereich.</p></div><div className="admin-workspaceShortcuts">
+        <Link href="/spots/profile-status?image=missing"><strong>Bilder ergänzen →</strong><span>Spots ohne Titelbild finden und gemeinsam pflegen</span></Link>
+        <Link href="/spots/profile-status?state=missing"><strong>Profilangaben ergänzen →</strong><span>Nach fehlenden Angaben filtern und Lücken schließen</span></Link>
+        <Link href="/spots?status=pending"><strong>Neue Spots prüfen →</strong><span>Profile ansehen, die auf ihre Freigabe warten</span></Link>
+        <Link href="/feedback"><strong>Decision-Feedback ansehen →</strong><span>Rückmeldungen prüfen und Verbesserungen einordnen</span></Link>
+        <Link href="/world-knowledge"><strong>Recherche prüfen →</strong><span>{founderNumber(data.world.openReviewItems)} offene Wissensprüfungen</span></Link>
+        <Link href="/safety-integrity"><strong>Meldungen bearbeiten →</strong><span>{founderNumber(data.trust.needs_human_review)} Fälle zur menschlichen Prüfung</span></Link>
+      </div></section>}
       {technical && <section className={`fcc-liveControl ${isOn ? "on" : "off"}`}>
         <div className="fcc-liveState">
           <span>Product-Control</span>
@@ -99,14 +101,14 @@ export default function CurrentOverview({ technical = false }: { technical?: boo
         </div>
       </section>}
 
-      <section className="fcc-liveMetrics" aria-label="Produkt heute">
+      {technical && <section className="fcc-liveMetrics" aria-label="Produkt heute">
         <LiveMetric label="Technisch abgeschlossene Decisions · 24 h" value={founderNumber(data.activity.successfulDecisions24h)} detail="Gespeicherte Product-Antworten; keine Verständnisquote" tone="good" />
         <LiveMetric label="Aktive Decision-Nutzer · 24 h" value={founderNumber(data.activity.activeDecisionUsers24h)} detail="Eindeutige Nutzer mit versiegelter Product-Antwort" />
         <LiveMetric label="Nullergebnisse · 24 h" value={data.activity.zeroResultRate24h === null ? "—" : `${data.activity.zeroResultRate24h}%`} detail={`${founderNumber(data.activity.zeroResultDecisions24h)} erfolgreiche Antworten ohne Kandidaten`} tone={data.activity.zeroResultDecisions24h > 0 ? "warn" : "good"} />
         <LiveMetric label="Letzte gebundene Decision" value={lastDecision ? timeAgo(lastDecision, checkedAt || Date.parse(data.generatedAt)) : "Keine"} detail={lastDecision ? founderDate(lastDecision) : "Kein aktueller Erfolgsnachweis"} tone={lastDecision ? "good" : "bad"} />
         <LiveMetric label="Decision-Fehlerrate" value="Noch nicht messbar" detail="Wird bewusst nicht aus fehlenden Erfolgszeilen geschätzt" />
         <LiveMetric label="Hinweise zur Prüfung" value={founderNumber(criticalAttention)} detail={`${data.attention.length} Hinweise insgesamt`} tone={criticalAttention > 0 ? "bad" : "good"} />
-      </section>
+      </section>}
 
       {technical && <section className="fcc-liveSection">
         <div className="fcc-liveSectionHead"><div><span className="fcc-overline">01 · Produkt heute</span><h2>Decision vNext im echten Betrieb</h2></div><Link href="/user-intelligence">User Intelligence öffnen →</Link></div>
