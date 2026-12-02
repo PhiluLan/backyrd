@@ -9,7 +9,7 @@ insert into public.consent_purposes(key,title_de,description_de,category,legal_b
 values('optional_product_analytics','Optionale Produktanalyse','Synthetic current metrics test','analytics','consent',true,false,false,100,true) on conflict(key) do nothing;
 insert into public.user_consents(user_id,purpose_key,status,granted_at,source)
 values('ac612002-0000-4000-8000-000000000002','optional_product_analytics','granted',now(),'system_migration');
-insert into public.spots(id,name,city,status,owner_id) values('ac612002-0000-4000-8000-000000000003','Current metrics fixture','Basel','approved','ac612002-0000-4000-8000-000000000002');
+insert into public.spots(id,name,city,status,owner_id,lat,lng) values('ac612002-0000-4000-8000-000000000003','Current metrics fixture','Basel','approved','ac612002-0000-4000-8000-000000000002',47.56,7.59);
 insert into public.decision_sessions(id,user_id,city) values('ac612002-0000-4000-8000-000000000004','ac612002-0000-4000-8000-000000000002','Basel');
 insert into public.analytics_events(user_id,event_name,spot_id,decision_id,occurred_at) values
 ('ac612002-0000-4000-8000-000000000002','decision_vnext_completed',null,'ac612002-0000-4000-8000-000000000005',now()),
