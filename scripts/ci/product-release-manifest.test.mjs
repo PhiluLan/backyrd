@@ -410,3 +410,17 @@ test('Spot Knowledge recovery accepts only the exact tested migration, matching 
  assert.equal(verifiedArchiveRecovery(plan,additive,[{...migration,sha256:'b'.repeat(64)}]),false);
  assert.equal(verifiedArchiveRecovery(plan,{...additive,restoreDrillReceipt:{...proof,artifactId:4}},[migration]),false);
 });
+
+test('failure diagnosis recovery requires exact migration, matching restore and only its two runtimes', async () => {
+ const {verifiedArchiveRecovery}=await import('./product-release-manifest.mjs');
+ const {NUKNUK_FAILURE_SCOPE,NUKNUK_FAILURE_MIGRATION:migration}=await import('../deployment/isolated-research-migration.mjs');
+ const proof={runId:2,artifactId:3,artifactDigest:'sha256:'+'a'.repeat(64)};
+ const scope={contractVersion:NUKNUK_FAILURE_SCOPE,executionAuthorized:false,migrations:[migration],restoreDrill:proof};
+ const plan={isolatedResearchScope:scope,deployFunctions:['decision-admin-diagnostic','decision-v13']};
+ const additive={restoreDrillStatus:'ISOLATED_DATABASE_AND_MEDIA_RESTORE_PASS',restoreDrillReceipt:proof};
+ assert.equal(verifiedArchiveRecovery(plan,additive,[migration]),true);
+ for(const patch of [{authConfig:{deploy:true}},{deployFunctions:['decision-v13']},{deployFunctions:[...plan.deployFunctions,'other']},{isolatedResearchScope:{...scope,executionAuthorized:true}},{isolatedResearchScope:{...scope,restoreDrill:null}}])assert.equal(verifiedArchiveRecovery({...plan,...patch},additive,[migration]),false);
+ assert.equal(verifiedArchiveRecovery(plan,additive,[{...migration,sha256:'b'.repeat(64)}]),false);
+ assert.equal(verifiedArchiveRecovery(plan,additive,[migration,migration]),false);
+ assert.equal(verifiedArchiveRecovery(plan,{...additive,restoreDrillReceipt:{...proof,artifactId:4}},[migration]),false);
+});
