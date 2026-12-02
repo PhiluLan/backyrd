@@ -116,3 +116,28 @@ context functions remain available; existing queues can drain. Do not delete
 canonical memory, reviews, favorites or profiles, and do not replay historical
 Product records during rollback. The new functions/trigger can remain inactive
 with the old release; contextual records remain context/interest in either case.
+
+## Production receipt — 2026-12-02
+
+PR #858 shipped from Main `5e00b3eb632516e991d04226688a8d7a7446b9be`.
+Main Risk Gate 46962077100 and exact PRODUCT certification 46962106246 passed.
+Production deployment 46964803566 passed with exactly the forward migration and
+`decision-v13` v308 / `decision-admin-diagnostic` v104, both ACTIVE with JWT.
+The recomputed audit identity is
+`0c9135f0286c1fd0d43ec64916b875d5f4f9ab58abeff3127a8bf9490b35c0e5`.
+The canonical receipt, artifact identity and function hashes are in
+`delivery/production-state.json` under `supabase.moodUserLearningRelease`.
+
+Independent read-only verification found the migration present, all four Booking
+migrations absent and 452 approved Spots unchanged. The new context RPC denies
+`anon` and `authenticated` while allowing `service_role`; both public Function
+endpoints return 401 without a session. The compatible Web deployment 8237263632
+was successful before Edge activation. No Auth, OTA, model or training change
+was made. No synthetic Production learning/Decision records were inserted.
+
+There were only four established community Mood profile rows at preflight;
+coverage therefore remains limited by actual user evidence. The preflight
+24-hour activity contained only three requests, too little for a quality or
+performance comparison. An authenticated consumer request and physical-device
+acceptance remain unverified because no valid local session was available.
+These operational checks do not replace a controlled recommendation benchmark.
