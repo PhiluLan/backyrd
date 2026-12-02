@@ -47,9 +47,10 @@ Owner-change moderation is visible in the Moderation workspace.
 
 ## Current reporting contract
 
-The forward migration `20261202174203_admin_current_metrics.sql` updates seven
+The forward migration `20261202174203_admin_current_metrics.sql` updates eight
 existing RPCs, preserving names, authorization and grants:
 
+- `admin_growth_intelligence_v2` (historical coverage clarification)
 - `admin_spots_intelligence_v1`
 - `admin_users_intelligence_v1`
 - `admin_user_detail_intelligence_v1`
@@ -80,8 +81,13 @@ interpretation, successful results or a directly attributable profile change.
 No original wish or interpretation is reconstructed. Actual memory/learning and
 profile-change ledgers remain independently visible.
 
-The growth page distinguishes no measured vNext events from no usage. The
-reason for the observed missing milestones is not established by this change.
+The growth page distinguishes no measured vNext events from no usage. An
+isolated regression proves the existing analytics bridge rejected a valid
+vNext UUID against the legacy decision_sessions FK. The two existing capture
+triggers now retain that UUID in properties.product_decision_id and leave the
+legacy decision_id column null. The legacy FK and optional-consent trigger stay
+intact; no retrospective backfill or new event family is added. This proves a
+concrete failure mechanism, not the reason for every absent Production event.
 Consent, model serving, ranking, runtime control and historic telemetry remain
 unchanged.
 
