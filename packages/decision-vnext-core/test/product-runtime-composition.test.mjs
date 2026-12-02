@@ -42,6 +42,16 @@ test("Wohin diagnostics require the verified personal account and stay outside r
   assert.doesNotMatch(edge, /meaning\.sourceText|meaning\.source\.sourceText/);
 });
 
+test("Admin diagnostics capture the context RPC used by the production provider", () => {
+  const provider = readFileSync(new URL("../src/product-decision-production-adapter.ts", import.meta.url), "utf8");
+  const diagnostic = readFileSync(new URL("supabase/functions/decision-admin-diagnostic/index.ts", root), "utf8");
+  const current = provider.match(/runtimeContext: "(backyrd_decision_vnext_product_context_v\d+)"/);
+  assert.ok(current, "production context RPC must be identifiable");
+  const capture = diagnostic.match(/\[([^\]]+)\]\.includes\(name\)/);
+  assert.ok(capture, "diagnostic context capture must be present");
+  assert.ok(capture[1].includes(`'${current[1]}'`), "diagnostics must observe the actual production context version");
+});
+
 test("Product context RPC is service-only, area-bound and reads personal state only after consent", () => {
   assert.match(migration, /create function public\.backyrd_decision_vnext_product_context_v1/);
   assert.match(migration, /s\.status='approved'/);
@@ -131,7 +141,7 @@ test("evaluation failures reveal only a fixed stage and never a World fact or co
     idempotencyKey: "key-1", naturalLanguage: "Café in Basel", explicit: { targetCity: "Basel" },
     alternativeRequested: false, previouslyPresentedCandidateIds: [], rejectedCandidateIds: [] };
   const evaluate = (data, incoming = request) => createDecisionProductRpcEvaluationProvider({ async rpc(name, parameters) {
-    assert.equal(name, "backyrd_decision_vnext_product_context_v5");
+    assert.equal(name, "backyrd_decision_vnext_product_context_v8");
     assert.equal(parameters.p_primary_intent, incoming === request ? "COFFEE" : null);
     assert.equal(Object.hasOwn(parameters, "naturalLanguage"), false);
     return { data, error: null };

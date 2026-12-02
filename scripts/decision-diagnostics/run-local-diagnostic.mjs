@@ -58,7 +58,7 @@ export async function runLocalDiagnostic({query,catalog,events,apiKey,endpoint,m
  // Read-only context adapter. It never executes this RPC against production.
  // Random local identity is not a real user's session or taste profile.
  const evaluator=createDecisionProductRpcEvaluationProvider({async rpc(name){
-  if(name!=='backyrd_decision_vnext_product_context_v7')throw Error('local_unexpected_port_operation');
+  if(name!=='backyrd_decision_vnext_product_context_v8')throw Error('local_unexpected_port_operation');
   return {error:null,data:{contractVersion:'backyrd.decision-vnext.product-runtime-context@1.0',status:'NO_CONSENT',consent:null,snapshot:null,authorizedCity:'Basel',authorizedLocalities:BASEL_DISCOVERY_LOCALITIES,serverTime:reference.now,worldSnapshots:catalog,...(events!==undefined?{eventOccurrences:events}:{})}};
  }},{meaningRequired:true,onSearch:value=>{search=value;}});
  const evaluationStarted=performance.now();

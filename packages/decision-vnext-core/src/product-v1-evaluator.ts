@@ -170,19 +170,49 @@ function candidateTasteConcepts(snapshot: ProductWorldView, context: DecisionPro
   return concepts;
 }
 
-function tasteScopeApplies(scope: RelevantUserProjection["taste"][number]["scope"], snapshot: ProductWorldView, context: DecisionProductContext): boolean {
+export function tasteScopeApplies(scope: RelevantUserProjection["taste"][number]["scope"], snapshot: ProductWorldView, context: DecisionProductContext): boolean {
   if (scope.kind === "GLOBAL") return true;
   const reference = scope.reference;
   if (!reference) return false;
-  if (scope.kind === "PLACE_TYPE") return ([snapshot.spot.classification.primaryCategory, ...(snapshot.spot.classification.placeTypes ?? [])] as readonly (string | null)[]).includes(reference);
+  if (scope.kind === "PLACE_TYPE") {
+    const types = new Set<string>([snapshot.spot.classification.primaryCategory, ...snapshot.spot.classification.placeTypes].filter(v => v !== null));
+    const aliases: Readonly<Record<string, readonly string[]>> = {
+      cafe: ["CAFE", "COFFEE_DAYTIME"], restaurant: ["RESTAURANT", "EAT"], bar: ["BAR", "PUB", "DRINKS"],
+      nightlife: ["NIGHTLIFE", "CLUB"], culture: ["CULTURE_ARTS", "MUSEUM", "GALLERY"],
+      outing: ["OUTDOOR_NATURE", "PARK", "NATURE_RESERVE", "ZOO", "AQUARIUM"],
+      activity: ["ACTIVITIES_PLAY", "SPORT_MOVEMENT"], hotel: ["HOTEL", "STAY"],
+    };
+    return types.has(reference) || (aliases[reference] ?? []).some(type => types.has(type));
+  }
+  if (reference.startsWith("time.")) {
+    const value = reference.slice(5);
+    if (["morning", "afternoon", "evening", "night"].includes(value)) return context.dateTime.dayPhase?.toLowerCase() === value;
+    if (!context.dateTime.localDate) return false;
+    const day = new Date(`${context.dateTime.localDate}T12:00:00Z`).getUTCDay();
+    return value === "weekend" ? day === 0 || day === 6 : value === "weekday" && day >= 1 && day <= 5;
+  }
+  if (reference.startsWith("audience.")) {
+    const audience = reference.slice(9);
+    const companion = context.group.companionType?.toLowerCase();
+    return audience === "solo" ? context.group.size === 1 || companion === "solo"
+      : audience === "date" ? companion === "date" || companion === "date_pair"
+      : ["family", "friends", "work"].includes(audience) && companion === audience;
+  }
   return ([context.primaryIntent, context.secondaryIntent, context.occasion, context.dateTime.dayPhase].filter(Boolean) as string[]).includes(reference);
 }
 
-export function userTasteMatches(snapshot: ProductWorldView, context: DecisionProductContext, projection: RelevantUserProjection) {
+export function userTasteMatches(snapshot: ProductWorldView, context: DecisionProductContext, projection: RelevantUserProjection, supplemental?: { readonly concepts: readonly string[]; readonly sourceHash: string }) {
   if (projection.status !== "ACTIVE") return [];
-  const supported = candidateTasteConcepts(snapshot, context);
-  return projection.taste.filter((item) => supported.has(item.concept.conceptId) && tasteScopeApplies(item.scope, snapshot, context))
-    .map((item) => ({ conceptId: item.concept.conceptId, direction: item.affinity < 0 ? "NEGATIVE" as const : "POSITIVE" as const, affinity: item.affinity, confidence: item.confidence, evidenceSourceHash: contentHash({ projectionHash: projection.projectionHash, snapshotHash: snapshot.snapshotHash, item }) }))
+  const supported = new Set(candidateTasteConcepts(snapshot, context));
+  for (const concept of supplemental?.concepts ?? []) supported.add(concept);
+  const matched = projection.taste.filter((item) => supported.has(item.concept.conceptId) && tasteScopeApplies(item.scope, snapshot, context));
+  const scopePriority = { GLOBAL: 0, PLACE_TYPE: 1, CONTEXT: 2 };
+  matched.sort((a, b) => scopePriority[b.scope.kind] - scopePriority[a.scope.kind] || b.confidence - a.confidence || a.concept.conceptId.localeCompare(b.concept.conceptId));
+  // The same evidence projected at several scopes must not multiply its vote.
+  const distinct = new Map<string, typeof matched[number]>();
+  for (const item of matched) if (!distinct.has(item.concept.conceptId)) distinct.set(item.concept.conceptId, item);
+  return [...distinct.values()]
+    .map((item) => ({ conceptId: item.concept.conceptId, direction: item.affinity < 0 ? "NEGATIVE" as const : "POSITIVE" as const, affinity: item.affinity, confidence: item.confidence, evidenceSourceHash: contentHash({ projectionHash: projection.projectionHash, snapshotHash: snapshot.snapshotHash, ...(supplemental ? { supplemental } : {}), item }) }))
     .sort((left, right) => Math.abs(right.affinity * right.confidence) - Math.abs(left.affinity * left.confidence) || left.conceptId.localeCompare(right.conceptId)).slice(0, 32);
 }
 function confirmedClosureForRequestedDate(snapshot: ProductWorldView, context: DecisionProductContext, evaluationAt: string): boolean {
