@@ -87,12 +87,8 @@
     "projectRef": "hjgcrrzfjchzqoegcywn",
     "migrations": [
       {
-        "path": "supabase/migrations/20261202174203_admin_current_metrics.sql",
-        "sha256": "ac234e8f1af04352e3bfb2023c4fde5750f1b03b8252d73f2d77dc8a27ce9647"
-      },
-      {
-        "path": "supabase/migrations/20261202185138_admin_spot_bulk_changes.sql",
-        "sha256": "253a677327d251e13e2cbaa5df2639f6e5ec0b6412ef67fcaf637f3a3c5d9a71"
+        "path": "supabase/migrations/20261202190532_connect_community_moods_and_user_learning.sql",
+        "sha256": "4e0387a4c73db5335467d1c12c81ae5bc6164788de18653dcc6d0e71c812143d"
       }
     ],
     "executionAuthorized": false,
