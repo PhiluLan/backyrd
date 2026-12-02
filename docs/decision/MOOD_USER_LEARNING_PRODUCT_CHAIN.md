@@ -20,6 +20,8 @@ not turn an otherwise useful search into an interpretation failure.
   event and regional authorization paths. It adds the canonical community profile
   for authorized candidates and the active, governed vocabulary. Blocked aliases
   and inactive concepts are excluded. There is no second client Mood taxonomy.
+- Consented cold starts keep ranking neutral but can collect their first learning
+  events. Missing prior knowledge never substitutes for missing consent.
 - Current favorites provide bounded direct Spot relationships, only after consent.
   Removing a favorite removes its relationship on the next request; it never
   produces a negative preference. The previous Product-record-derived permanent

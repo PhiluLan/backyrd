@@ -125,3 +125,15 @@ test('a favorite cannot promote an incompatible venue above a suitable one',asyn
  assert.equal(r.response.primaryCandidateId,id(1));
  assert.notEqual(r.assessment(3).tier,'ELIGIBLE_CONFIRMED');
 });
+
+test('consented cold starts can collect their first evidence while ranking stays neutral',async()=>{
+ const fresh=await run();
+ assert.equal(fresh.projection.neutralReason,'COLD_START');
+ assert.equal(fresh.projection.subjectBindingHash,actor.subjectBindingHash);
+ assert.equal(fresh.response.personalization.state,'NEUTRAL');
+ assert.equal(fresh.response.learning.mode,'CONSENT_BOUND_EVENTS');
+ assert.equal(fresh.execution.learningEvents[0].eventType,'decision_requested');
+ const declined=await run({granted:false});
+ assert.equal(declined.response.learning.mode,'DISABLED_NEUTRAL');
+ assert.equal(declined.execution.learningEvents.length,0);
+});

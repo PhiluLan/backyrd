@@ -53,9 +53,8 @@ begin
   -- a permanent personal exclusion. Canonical taste remains separately scoped.
   v_snapshot:=coalesce(nullif(v_context->'snapshot','null'::jsonb),'{}'::jsonb)-'snapshotHash'-'snapshotId';
   v_snapshot:=v_snapshot||jsonb_build_object('directSpot',v_direct);
-  if jsonb_array_length(coalesce(v_snapshot->'nodes','[]'::jsonb))=0 and jsonb_array_length(v_direct)=0 then
-    return v_context||jsonb_build_object('status','MISSING_SNAPSHOT','snapshot',null);
-  end if;
+  -- A consented empty snapshot is a cold start, not a denied learning permit.
+  -- The adapter keeps ranking neutral but can seal the first learning events.
   v_hash:=encode(extensions.digest(convert_to(v_snapshot::text,'UTF8'),'sha256'),'hex');
   return v_context||jsonb_build_object('status','ACTIVE','snapshot',v_snapshot||jsonb_build_object(
     'snapshotHash',v_hash,'snapshotId','product-snapshot-'||substring(v_hash from 1 for 32)));
@@ -73,6 +72,7 @@ declare v_base jsonb;v_world jsonb;v_manifest text;v_concepts jsonb;v_moods json
 begin
   v_base:=public.backyrd_capture_event_time_evidence_v1(p_spot_id,p_decision_id);
   if p_decision_id is not null or p_spot_id is null then return v_base;end if;
+  begin
   select m.world_snapshot,m.manifest_hash into v_world,v_manifest
   from public.spots s
   join world_knowledge_private.current_projection_pointers ptr on ptr.spot_id=s.id
@@ -83,6 +83,11 @@ begin
       or (m.registry_version='backyrd.world-knowledge.registry@2.3' and m.policy_version='backyrd.world-knowledge.source-policy@4d.1')
       or (m.registry_version='backyrd.world-knowledge.registry@2.1' and m.policy_version='backyrd.world-knowledge.source-policy@4b.1'))
     and (world_knowledge_private.validate_resolution_manifest_v1(m.id)->>'manifestHash')=m.manifest_hash;
+  exception when others then
+    -- Optional attribution must not break an actual save/review. Preserve the
+    -- previously qualified source; keep an inspectable minimized disposition.
+    return v_base||jsonb_build_object('optionalWorldEvidenceUnavailable',true);
+  end;
   if v_world is null then return v_base;end if;
   select f->>'value' into v_category from jsonb_array_elements(coalesce(v_world->'facts','[]'::jsonb)) f
     where f->>'key'='classification.primary_category' and f->>'resolution'='KNOWN_VALUE'

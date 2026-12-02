@@ -224,7 +224,7 @@ export function buildDecisionProductExecution(input: DecisionProductBuildInput):
   for (const candidate of evaluation.candidates) assertContentHash(candidate as unknown as Record<string, unknown>, "assessmentHash");
   const projection = parseRelevantUserProjection(input.projection);
   if (evaluation.userProjectionHash !== projection.projectionHash) throw new Error("product_decision_projection_binding_invalid");
-  if (projection.decisionId !== decisionId || (projection.status === "ACTIVE" && projection.subjectBindingHash !== input.actor.subjectBindingHash)) throw new Error("product_decision_projection_subject_invalid");
+  if (projection.decisionId !== decisionId || (canLearnFromProjection(projection) && projection.subjectBindingHash !== input.actor.subjectBindingHash)) throw new Error("product_decision_projection_subject_invalid");
   if (evaluation.interpretation.targetCity !== input.authority.authorizedCity) throw new Error("product_decision_location_binding_invalid");
   if (projection.boundaries.eligibilityAuthority || projection.boundaries.rankingAuthority) throw new Error("product_decision_user_authority_forbidden");
   const learningEvents = buildDecisionLearningEvents({ request, projection, sessionId: input.actor.sessionId, decisionId, contextHash: evaluation.interpretation.interpretationHash, occurredAt: input.authority.serverTime });
@@ -314,8 +314,8 @@ export function buildDecisionProductExecution(input: DecisionProductBuildInput):
       reject: { candidateIds: request.rejectedCandidateIds, contextualOnly: true as const, worldFactProduced: false as const },
       personalization: { state: projection.status, neutralReason: projection.neutralReason, projectionHash: projection.projectionHash },
       learning: {
-        mode: projection.status === "ACTIVE" ? "CONSENT_BOUND_EVENTS" as const : "DISABLED_NEUTRAL" as const,
-        acknowledgement: projection.status === "ACTIVE" ? "CONSENT_BOUND_IDEMPOTENT" as const : "NOT_APPLICABLE_NEUTRAL" as const,
+        mode: canLearnFromProjection(projection) ? "CONSENT_BOUND_EVENTS" as const : "DISABLED_NEUTRAL" as const,
+        acknowledgement: canLearnFromProjection(projection) ? "CONSENT_BOUND_IDEMPOTENT" as const : "NOT_APPLICABLE_NEUTRAL" as const,
         eventCount: learningEvents.length,
         rawTextIncluded: false as const,
       },
@@ -328,11 +328,18 @@ export function buildDecisionProductExecution(input: DecisionProductBuildInput):
   throw new Error("product_decision_response_budget_exceeded");
 }
 
+// Knowledge and consent are distinct: a consented cold start must be able to
+// collect its first evidence while ranking remains neutral. The canonical RPC
+// rechecks current consent and binds every event to the sealed actor/Decision.
+function canLearnFromProjection(projection: RelevantUserProjection): boolean {
+  return projection.status === "ACTIVE" || projection.neutralReason === "COLD_START";
+}
+
 export function buildDecisionLearningEvents(input: {
   readonly request: DecisionProductRequest; readonly projection: RelevantUserProjection; readonly sessionId: string;
   readonly decisionId: string; readonly contextHash: string; readonly occurredAt: string;
 }): readonly ProductDecisionLearningInput[] {
-  if (input.projection.status !== "ACTIVE") return deepFreeze([]);
+  if (!canLearnFromProjection(input.projection)) return deepFreeze([]);
   const specs: Array<{ eventType: ProductDecisionLearningInput["eventType"]; candidateId: string | null; spotId: string | null }> = [
     { eventType: "decision_requested", candidateId: null, spotId: null },
   ];

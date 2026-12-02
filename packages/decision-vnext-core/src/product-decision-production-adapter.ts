@@ -418,7 +418,7 @@ export function productProjection(input: {
     contractVersion: CONTRACT_VERSIONS.projection,
     projectionId: `product-projection-${contentHash({ decisionId, snapshotHash, neutralReason }).slice(0, 32)}`,
     decisionId,
-    subjectBindingHash: isActive ? input.actor.subjectBindingHash : neutralSubjectBindingHash,
+    subjectBindingHash: isActive || neutralReason === "COLD_START" ? input.actor.subjectBindingHash : neutralSubjectBindingHash,
     snapshot: isActive ? { snapshotId: snapshotId!, snapshotHash: snapshotHash! } : neutralReason === "COLD_START" && snapshotId && snapshotHash ? { snapshotId, snapshotHash } : null,
     manifest: productProjectionManifest,
     status: isActive ? "ACTIVE" as const : "NEUTRAL" as const,

@@ -32,4 +32,6 @@ create table public.backyrd_taste_concepts_v1(concept_key text primary key);
 insert into public.backyrd_taste_concepts_v1 values('place_type.restaurant'),('vibe.cozy');
 create table world_knowledge_private.current_projection_pointers(spot_id uuid,manifest_id uuid,manifest_hash text);
 create table world_knowledge_private.resolution_manifests(id uuid,manifest_hash text,world_snapshot jsonb,registry_version text,policy_version text);
-create function world_knowledge_private.validate_resolution_manifest_v1(p_id uuid) returns jsonb language sql as $$select jsonb_build_object('manifestHash',case when current_setting('test.invalid_manifest',true)='true' then 'invalid' else manifest_hash end) from world_knowledge_private.resolution_manifests where id=p_id$$;
+create function world_knowledge_private.validate_resolution_manifest_v1(p_id uuid) returns jsonb language plpgsql as $$begin
+ if current_setting('test.raise_manifest',true)='true' then raise exception 'bad_manifest' using errcode='22023';end if;
+ return (select jsonb_build_object('manifestHash',case when current_setting('test.invalid_manifest',true)='true' then 'invalid' else manifest_hash end) from world_knowledge_private.resolution_manifests where id=p_id);end$$;

@@ -22,6 +22,8 @@ select public.test_check(public.test_context(true)->>'testDispatch'='v6','events
 select public.test_check(public.test_context(false,true)->>'testDispatch'='v7','region preserved');
 delete from public.favorites where user_id='11111111-1111-4111-a111-111111111111';
 select public.test_check(public.test_context()#>'{snapshot,directSpot}'='[]'::jsonb,'unsave removes relationship, never dislike');
+select set_config('test.context',(current_setting('test.context')::jsonb||'{"status":"MISSING_SNAPSHOT","snapshot":null}'::jsonb)::text,true);
+select public.test_check(public.test_context()->>'status'='ACTIVE' and public.test_context()->'snapshot'<>'null'::jsonb,'consented cold start has an empty authoritative snapshot');
 select set_config('test.context',(current_setting('test.context')::jsonb||'{"status":"NO_CONSENT","consent":null,"snapshot":null}'::jsonb)::text,true);
 select public.test_check(public.test_context()->>'status'='NO_CONSENT' and public.test_context()->'snapshot'='null'::jsonb,'neutral without consent');
 update public.backyrd_mood_concepts_v1 set canonical_label=concept_key;
@@ -43,6 +45,7 @@ insert into decision_vnext_private.product_idempotency_records_v1(auth_user_id,s
 ('11111111-1111-4111-a111-111111111111','subject','{"response":{"decisionId":"decision-opaque","interpretation":{"dateTime":{"dayPhase":"EVENING","localDate":"2026-12-05"},"group":{"companionType":"FAMILY"}}},"envelope":{"bindings":{"contextHash":"context"}}}');
 insert into decision_vnext_private.product_learning_records_v1(user_id,event_type,event_id,record,record_hash,occurred_at) values
 ('11111111-1111-4111-a111-111111111111','candidate_opened','open-1','{"subjectBindingHash":"subject","decisionId":"decision-opaque","contextBindingHash":"context","spotId":"10000000-0000-4000-8000-000000000001"}','hash',now());
+insert into decision_vnext_private.product_learning_records_v1(user_id,event_type,event_id,record,record_hash,occurred_at) select user_id,event_type,event_id,record,record_hash,occurred_at from decision_vnext_private.product_learning_records_v1 where event_id='open-1' on conflict(event_id) do nothing;
 select public.test_check((select count(*)=1 from public.backyrd_memory_bridge_outbox_v1),'product open enters canonical queue once');
 select public.test_check((select canonical_event_type='spot_opened' and decision_id is null and session_id='decision-opaque' from public.backyrd_memory_bridge_outbox_v1),'opaque identity retained without fake legacy decision');
 select public.test_check((select source_metadata#>>'{evidenceEnvelope,momentSignature,daypart}'='evening' and source_metadata#>>'{evidenceEnvelope,momentSignature,calendar}'='weekend' and source_metadata#>>'{evidenceEnvelope,momentSignature,audience}'='family' from public.backyrd_memory_bridge_outbox_v1),'minimized sealed context pinned');
@@ -76,6 +79,9 @@ select jsonb_build_object('traceEnvelope',source_metadata->'evidenceEnvelope') f
 select set_config('test.invalid_manifest','true',true);
 select public.test_check(public.backyrd_capture_event_time_evidence_v2('10000000-0000-4000-8000-000000000002')->>'n4Availability'='UNKNOWN','unverified manifest never qualifies');
 select set_config('test.invalid_manifest','false',true);
+select set_config('test.raise_manifest','true',true);
+select public.test_check(public.backyrd_capture_event_time_evidence_v2('10000000-0000-4000-8000-000000000002')->>'optionalWorldEvidenceUnavailable'='true','broken optional evidence degrades instead of blocking a save/review');
+select set_config('test.raise_manifest','false',true);
 update public.spots set data_origin='FIXTURE';
 select public.test_check(public.backyrd_capture_event_time_evidence_v2('10000000-0000-4000-8000-000000000002')->>'n4Availability'='UNKNOWN','test and fixture spots never teach taste');
 select public.test_check(not has_function_privilege('authenticated','public.backyrd_capture_event_time_evidence_v2(uuid,uuid)','execute'),'event-time envelope is server only');
