@@ -52,8 +52,7 @@ export async function evaluateNuknukAgainstCatalog(result, catalog, reference, f
   const evaluator = createDecisionProductRpcEvaluationProvider({ async rpc(name, parameters) {
     const city = parameters.p_target_city;
     const regional = localityKey(city) === 'basel';
-    const expectedRpc = regional ? 'backyrd_decision_vnext_product_context_v7'
-      : request.includeEvents ? 'backyrd_decision_vnext_product_context_v6' : 'backyrd_decision_vnext_product_context_v5';
+    const expectedRpc = 'backyrd_decision_vnext_product_context_v8';
     if (name !== expectedRpc) throw Error('nuknuk_unexpected_rpc');
     const localities = librarianDiscoveryLocalities(city);
     const allowed = new Set(localities.map(localityKey));

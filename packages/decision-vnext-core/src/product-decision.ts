@@ -84,6 +84,7 @@ function vector(candidate: DecisionProductCandidateAssessment, projection: Relev
     primaryVisitPurposeState: candidate.primaryVisitPurpose.state,
     actualAvailability: candidate.actualAvailability.status,
     userRelevance: userRelevance(candidate, projection),
+    communityMoodFit: candidate.communityMood?.fit ?? 0,
     contextFit: {
       secondaryIntentConfirmed: candidate.secondaryIntentCoverage.state === "CONFIRMED",
       visitSituationConfirmed: candidate.visitSituation.state === "CONFIRMED",
@@ -120,6 +121,7 @@ function rankingChecks(left: CandidateForRanking, right: CandidateForRanking): r
     [compareNumber(a.contextFit.matchedSoftPreferenceCount, b.contextFit.matchedSoftPreferenceCount), "weiterer bestätigter Kontextmerkmale"],
     [compareBoolean(a.contextFit.atmosphereConfirmed, b.contextFit.atmosphereConfirmed), "der bestätigten Atmosphäre"],
     [compareBoolean(a.contextFit.typicalDaypartConfirmed, b.contextFit.typicalDaypartConfirmed), "der bestätigten Tageszeit"],
+    [compareNumber(a.communityMoodFit ?? 0, b.communityMoodFit ?? 0), "der gemeinschaftlich beschriebenen Passung zur gewünschten Atmosphäre"],
     [compareNumber(userRelevanceScore(a.userRelevance.state), userRelevanceScore(b.userRelevance.state)), "der consentgebundenen persönlichen Passung"],
     [compareNumber(a.userRelevance.confidence, b.userRelevance.confidence), "der Stärke der consentgebundenen persönlichen Evidenz"],
     [compareBoolean(a.worldEvidence.conflictFree, b.worldEvidence.conflictFree), "weniger widersprüchlicher World-Angaben"],
@@ -190,7 +192,7 @@ function materializeCandidate(candidate: RankedCandidate): RankableCandidate {
   const assessment = candidate.assessment;
   const reasons: ProductReason[] = [
     ...assessment.reasons.map((item) => ({ code: item.reasonCode, domain: reasonDomain(item.domain), sourceHash: item.sourceHash, statement: item.statementDe, confirmed: item.confirmed })),
-    { code: "product-ranking-policy-v8", domain: "RANKING", sourceHash: DECISION_PRODUCT_RANKING_POLICY.policyHash, statement: "Zuerst zählen belegte Eignung und der Wunsch für diesen Moment; persönliche Vorlieben kommen danach.", confirmed: true },
+    { code: "product-ranking-policy-v9", domain: "RANKING", sourceHash: DECISION_PRODUCT_RANKING_POLICY.policyHash, statement: "Zuerst zählen belegte Eignung und der Wunsch für diesen Moment; persönliche Vorlieben kommen danach.", confirmed: true },
     ...(candidate.comparativeReason ? [candidate.comparativeReason] : []),
   ];
   return DecisionProductCandidateSchema.parse(withContentHash({

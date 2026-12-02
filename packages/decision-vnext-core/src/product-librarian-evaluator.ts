@@ -1,3 +1,4 @@
+import { applyCommunityMoodFit, communityMoodEvidence, communityTasteEvidence } from "./product-community-moods.js";
 import { baselSearchAnchor, librarianCityIdentifier, librarianDiscoveryLocalities } from "./product-librarian-geography.js";
 import { requiredRequestIssue, librarianSearchCriterion } from "./product-librarian-plan.js";
 import { librarianCompanionContext } from "./product-librarian-eligibility.js";
@@ -397,7 +398,7 @@ export function librarianWeatherVisitWindow(meaning: LibrarianRequest, serverTim
 
 export function evaluateLibrarianProduct(input: {
   readonly request: DecisionProductRequest; readonly meaning: LibrarianRequest;
-  readonly catalog: readonly unknown[]; readonly eventOccurrences?: unknown; readonly authority: { readonly authorizedCity: string; readonly serverTime: string; readonly authorizedLocalities?: readonly string[] };
+  readonly catalog: readonly unknown[]; readonly eventOccurrences?: unknown; readonly communityMoods?: unknown; readonly communityMoodVocabulary?: unknown; readonly authority: { readonly authorizedCity: string; readonly serverTime: string; readonly authorizedLocalities?: readonly string[] };
   readonly projection: RelevantUserProjection;
   readonly conditionEvidence?: readonly LibrarianConditionEvidence[];
   readonly onSearch?: (result: ReturnType<typeof searchLibrarianCatalogWithWorlds>["result"]) => void;
@@ -419,7 +420,17 @@ export function evaluateLibrarianProduct(input: {
     spotBindings: worlds.filter(w => !w.eventOccurrence).map(w => ({ spotId: w.spot.spotId, snapshotHash: w.snapshotHash })).sort((a,b) => a.spotId.localeCompare(b.spotId)), candidateSetHash, limitations: ids.length ? [] : ["NO_CATALOG_CANDIDATES"], commercialSignalsPresent: false, fixtureSourceUsed: false,
   }, "cohortHash"));
   const admitted = new Set(result.ranked.map(c => c.spotId));
-  let candidates = [...result.ranked, ...result.excluded, ...result.unresolved].map(c => assessment(c, byId.get(c.spotId)!, context, input.request, input.projection, admitted.has(c.spotId), input.meaning));
+  const community = communityMoodEvidence(input.communityMoods, input.authority.serverTime, input.communityMoodVocabulary);
+  let candidates = [...result.ranked, ...result.excluded, ...result.unresolved].map(c => {
+    const world = byId.get(c.spotId)!;
+    const base = applyCommunityMoodFit(assessment(c, world, context, input.request, input.projection, admitted.has(c.spotId), input.meaning), meaning, community);
+    if (world.eventOccurrence || input.projection.status !== "ACTIVE") return base;
+    const supplemental = communityTasteEvidence(c.spotId, community);
+    if (!supplemental.concepts.length) return base;
+    const tastes = userTasteMatches(world, context, input.projection, supplemental);
+    const { assessmentHash: _hash, ...body } = base;
+    return DecisionProductCandidateAssessmentSchema.parse(withContentHash({ ...body, userTasteMatches: tastes, userIntelligenceInvolved: tastes.length > 0 }, "assessmentHash"));
+  });
   // Typed controls from older clients remain binding. This compatibility guard
   // reads explicit fields only, never re-parses the source or replaces Luna's
   // plan with the old facet language. Missing legacy evidence fails closed.

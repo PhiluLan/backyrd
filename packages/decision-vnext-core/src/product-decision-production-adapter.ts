@@ -49,7 +49,7 @@ export const DECISION_PRODUCT_PRODUCTION_RPCS = Object.freeze({
   projection: "backyrd_decision_vnext_product_projection_v1",
   learning: "backyrd_decision_vnext_product_learning_append_v1",
   interactionAuthority: "backyrd_decision_vnext_product_interaction_authority_v1",
-  runtimeContext: "backyrd_decision_vnext_product_context_v5",
+  runtimeContext: "backyrd_decision_vnext_product_context_v8",
   learningEvent: "backyrd_decision_vnext_product_learning_event_v1",
 } as const);
 
@@ -369,6 +369,8 @@ export function productProjection(input: {
   const taste = active ? rawNodes.flatMap((raw) => {
     if (!raw || typeof raw !== "object" || Array.isArray(raw)) return [];
     const node = raw as Record<string, unknown>; const concept = node.concept;
+    // A bounded hypothesis is not an established personal preference.
+    if (node.knowledgeState === "UNKNOWN" || node.polarity === "UNKNOWN") return [];
     const affinity = Number(node.affinity); const confidence = Number(node.confidence);
     if (typeof concept !== "string" || !identifier.test(concept) || !Number.isFinite(affinity) || affinity < -1 || affinity > 1 || !Number.isFinite(confidence) || confidence < 0 || confidence > 1) return [];
     const scopeValue = node.scope && typeof node.scope === "object" && !Array.isArray(node.scope) ? node.scope as Record<string, unknown> : {};
@@ -454,9 +456,10 @@ async function readDecisionProductRuntimeContext(rpc: DecisionProductRpcClient, 
   readonly signal: AbortSignal;
 }) {
   if (input.signal.aborted) throw new Error("product_runtime_context_aborted");
-  const result = await rpc.rpc(input.regional && localityKey(input.targetCity) === "basel" ? "backyrd_decision_vnext_product_context_v7" : input.includeEvents ? "backyrd_decision_vnext_product_context_v6" : DECISION_PRODUCT_PRODUCTION_RPCS.runtimeContext, {
+  const result = await rpc.rpc(DECISION_PRODUCT_PRODUCTION_RPCS.runtimeContext, {
     p_auth_user_id: input.actor.userId, p_subject_binding_hash: input.actor.subjectBindingHash,
     p_target_city: input.targetCity, p_primary_intent: input.retrievalHint,
+    p_include_events: input.includeEvents === true, p_regional: input.regional === true,
     p_release_hash: input.identity.releaseHash, p_artifact_hash: input.identity.artifactHash,
     p_source_set_hash: input.identity.sourceSetHash, p_generation: input.identity.controlGeneration,
   }, input.signal).catch(() => { throw new Error("product_runtime_context_transport_failed"); });
@@ -573,7 +576,7 @@ export function createDecisionProductRpcEvaluationProvider(rpc: DecisionProductR
         const conditionEvidence = visit ? await options.conditionEvidence?.({ meaning, city: targetCity, visit, actorId: input.actor.userId, signal: input.signal }) : undefined;
         if (input.signal.aborted) throw new Error("product_runtime_context_aborted");
         const projection = productEvaluationStage("user_projection", () => productProjection({ request: input.request, actor: input.actor, serverTime, context }));
-        const evaluated = productEvaluationStage("ranking", () => evaluateLibrarianProduct({ request: input.request, meaning, catalog: context.worldSnapshots as readonly unknown[], eventOccurrences: context.eventOccurrences, authority: { authorizedCity: targetCity, serverTime, authorizedLocalities: runtimeContext.authorizedLocalities }, projection, ...(conditionEvidence ? { conditionEvidence } : {}), ...(options.onSearch ? {onSearch: options.onSearch} : {}) }));
+        const evaluated = productEvaluationStage("ranking", () => evaluateLibrarianProduct({ request: input.request, meaning, catalog: context.worldSnapshots as readonly unknown[], eventOccurrences: context.eventOccurrences, communityMoods: context.communityMoods, communityMoodVocabulary: context.communityMoodVocabulary, authority: { authorizedCity: targetCity, serverTime, authorizedLocalities: runtimeContext.authorizedLocalities }, projection, ...(conditionEvidence ? { conditionEvidence } : {}), ...(options.onSearch ? {onSearch: options.onSearch} : {}) }));
         return { ...evaluated, projection, authority: { serverTime, authorizedCity: targetCity, locationBindingHash: contentHash({ authorizedCity: targetCity, subjectBindingHash: input.actor.subjectBindingHash, worldCandidateSetHash: evaluated.evaluation.worldCohort.candidateSetHash }) }, evaluatorContractVersion: evaluated.evaluation.evaluatorVersion };
       }
       const rawSnapshots = Array.isArray(context.worldSnapshots) ? context.worldSnapshots : [];
