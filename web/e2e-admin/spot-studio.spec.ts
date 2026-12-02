@@ -170,3 +170,35 @@ for(const width of [390,1280])test(`Gemeinsame Spotangaben sind klar gegliedert 
  await expect(page.getByRole('region',{name:'Preise & Bezahlung',exact:true}).getByRole('heading',{name:'Preise & Bezahlung',exact:true})).toBeInViewport();
  await page.screenshot({path:info.outputPath(`common-prices-${width}.png`)});
 });
+
+for(const width of [390,1280])test(`Allgemeine Preise und Zeiten gezielt in fünf Angebote übernehmen bei ${width}px`,async({page},info)=>{
+ await page.setViewportSize({width,height:1000});await mockAdmin(page);
+ const conditions={weekdays:[],dayparts:[],event:null,validFrom:null,validUntil:null};
+ const originalPrice={label:'Individueller Workshop',currency:'CHF',min:99,max:99,basis:'PER_PERSON',minimumAge:null,maximumAge:null,mandatoryFeesIncluded:true,includes:'Workshop',conditions};
+ const profile={...emptyExperienceProfile('MUSEUM'),reviewed:true,offers:Array.from({length:5},(_,i)=>({id:`workshop-${i+1}`,kind:'WORKSHOP',name:`Workshop ${i+1}`,areaIds:[],properties:[],prices:i===0?[originalPrice]:[],schedule:i===0?[{weekday:2,start:'10:00',end:'12:00'}]:[],validFrom:null,validUntil:null}))};
+ const sharedHours=[{day:'MONDAY',intervals:[{start:'09:00',end:'12:00'},{start:'14:00',end:'18:00'}]},{day:'TUESDAY',intervals:[]}];
+ const sharedPrices=[{purposes:['ADMISSION'],allOfferingsCovered:true,currency:'CHF',min:12,max:18,basis:'PER_PERSON',minimumAge:6,maximumAge:12,mandatoryFeesIncluded:false,conditions:{days:['MONDAY'],dayparts:['MIDDAY'],area:null,occasion:null,groupSize:null,ageContext:null,accompaniment:null,eventMode:null}}];
+ const value=(value:unknown)=>({claimId:'seed',knowledgeState:'KNOWN_VALUE',visibility:'PUBLIC',value});
+ const answers:Record<string,unknown>={'identity.name':value('Museum – Testprofil'),'classification.primary_category':value('CULTURE_ARTS'),'classification.place_types':value(['MUSEUM']),'experience.profile':value(profile),'hours.regular':value(sharedHours),'operation.price_options':value(sharedPrices)};
+ let manifest:unknown=null;const submissions:Record<string,unknown>[]=[];
+ await page.route('**/rest/v1/rpc/world_product_authoring_detail_v1',route=>route.fulfill({json:{contractVersion:'backyrd.world-knowledge.product-authoring-detail@1.0',spotId,name:'Museum – Testprofil',status:'approved',actor:{role:'ADMIN',entitlement:'ADMIN',allowedAttributeKeys:Object.keys(answers)},answers,openConflicts:[],manifest}}));
+ await page.route('**/rest/v1/rpc/world_product_save_and_publish_claim_v1',route=>{const body=route.request().postDataJSON() as Record<string,unknown>;submissions.push(body);answers[String(body.p_attribute_key)]=value(body.p_value);manifest={manifestHash:'a'.repeat(64),worldSnapshot:{spotId,conflicts:[]}};return route.fulfill({json:{manifestHash:'a'.repeat(64)}});});
+ await page.goto(`/spots/${spotId}/edit`);
+ const nav=page.getByRole('navigation',{name:'Spot und Angebote'}),form=page.locator('.wk-open-form');
+ await nav.getByRole('button',{name:'Workshop 1',exact:true}).click();
+ await form.getByRole('button',{name:'+ Preis hinzufügen',exact:true}).click();await expect(form.getByRole('heading',{name:'Preise (2)',exact:true})).toBeVisible();await form.getByRole('button',{name:'Preis entfernen',exact:true}).nth(1).click();
+ const priceCopy=form.getByRole('region',{name:'Preise aus gemeinsamen Angaben',exact:true}),hoursCopy=form.getByRole('region',{name:'Öffnungszeiten aus gemeinsamen Angaben',exact:true});
+ await priceCopy.getByRole('button',{name:'Preis übernehmen',exact:true}).click();await expect(form.getByRole('heading',{name:'Preise (2)',exact:true})).toBeVisible();await expect(priceCopy.getByRole('button',{name:'Bereits im Angebot',exact:true})).toBeDisabled();
+ await hoursCopy.getByRole('button',{name:'Öffnungszeiten übernehmen',exact:true}).click();await expect(form.getByLabel('Beginn',{exact:true})).toHaveValue('10:00');
+ await hoursCopy.getByRole('button',{name:'Abbrechen',exact:true}).click();await expect(form.getByLabel('Beginn',{exact:true})).toHaveValue('10:00');
+ await hoursCopy.getByRole('button',{name:'Öffnungszeiten übernehmen',exact:true}).click();await hoursCopy.getByRole('button',{name:'Zeiten ersetzen',exact:true}).click();
+ await expect(form.getByLabel('Beginn',{exact:true}).first()).toHaveValue('09:00');await expect(form.getByLabel('Beginn',{exact:true}).nth(1)).toHaveValue('14:00');await form.getByLabel('Ende',{exact:true}).nth(1).fill('17:00');
+ for(let i=2;i<=5;i++){await nav.getByRole('button',{name:`Workshop ${i}`,exact:true}).click();await priceCopy.getByRole('button',{name:'Preis übernehmen',exact:true}).click();await hoursCopy.getByRole('button',{name:'Öffnungszeiten übernehmen',exact:true}).click();await expect(hoursCopy.getByRole('button',{name:'Öffnungszeiten bereits übernommen',exact:true})).toBeDisabled();}
+ expect(submissions).toHaveLength(0);expect(answers['hours.regular']).toEqual(value(sharedHours));expect(answers['operation.price_options']).toEqual(value(sharedPrices));
+ await form.getByRole('button',{name:'Angebotsangaben speichern',exact:true}).click();await expect(form.getByRole('status').filter({hasText:/^Angebotsangaben gespeichert$/})).toBeVisible();
+ expect(submissions).toHaveLength(1);expect(submissions[0].p_attribute_key).toBe('experience.profile');
+ const saved=submissions[0].p_value as {offers:Array<{prices:Array<Record<string,unknown>>;schedule:Array<{weekday:number;start:string;end:string}>}>};expect(saved.offers[0].prices[0]).toEqual(originalPrice);
+ for(let i=0;i<5;i++){expect(saved.offers[i].prices.at(-1)).toMatchObject({min:12,max:18,currency:'CHF',basis:'PER_PERSON',minimumAge:6,maximumAge:12,mandatoryFeesIncluded:false,conditions:{weekdays:[1],dayparts:['MIDDAY']}});expect(saved.offers[i].schedule).toEqual([{weekday:1,start:'09:00',end:'12:00'},{weekday:1,start:'14:00',end:i===0?'17:00':'18:00'}]);}
+ await page.reload();await nav.getByRole('button',{name:'Workshop 1',exact:true}).click();await expect(form.getByLabel('Preis 2 Von',{exact:true})).toHaveValue('12');await expect(form.getByLabel('Ende',{exact:true}).nth(1)).toHaveValue('17:00');
+ await priceCopy.evaluate(node=>node.scrollIntoView({block:'start',behavior:'instant'}));await expect(priceCopy.getByRole('heading',{name:'Preise vom Spot übernehmen',exact:true})).toBeInViewport();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);await page.screenshot({path:info.outputPath(`copy-common-${width}.png`)});
+});

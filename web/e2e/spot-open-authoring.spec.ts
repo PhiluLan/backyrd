@@ -131,3 +131,16 @@ test('Gemeinsame Küchenrichtung: Owner speichert eigene Antwort am gewählten A
  const saved=owner.submissions[0].p_value as ExperienceProfile;expect(saved.offers[0]).toEqual(profile.offers[0]);expect(saved.offers[1].properties).toEqual([{key:'food.cuisine',label:null,state:'KNOWN',value:'Regionale Brauhausküche',conditions:c}]);
  await page.reload();await expect(own).toContainText('Regionale Brauhausküche');
 });
+
+test('Owner übernimmt gemeinsame Preise und Zeiten ausdrücklich in den Angebotsentwurf',async({page})=>{
+ const sharedHours=[{day:'MONDAY',intervals:[{start:'10:00',end:'18:00'}]}];
+ const sharedPrices=[{purposes:['ADMISSION'],allOfferingsCovered:true,currency:'CHF',min:15,max:20,basis:'PER_PERSON',minimumAge:null,maximumAge:null,mandatoryFeesIncluded:true,conditions:{days:[],dayparts:[],area:null,occasion:null,groupSize:null,ageContext:null,accompaniment:null,eventMode:null}}];
+ const profile={...emptyExperienceProfile('MUSEUM'),reviewed:true,offers:[offer('WORKSHOP','Mein Workshop')]};
+ const owner=await mockOwner(page,'OWNER_PRO','VERIFIED_OWNER',{'classification.primary_category':answer('CULTURE_ARTS'),'experience.profile':answer(profile),'hours.regular':answer(sharedHours),'operation.price_options':answer(sharedPrices)});
+ await open(page);await nav(page).getByRole('button',{name:'Mein Workshop',exact:true}).click();
+ await form(page).getByRole('region',{name:'Preise aus gemeinsamen Angaben',exact:true}).getByRole('button',{name:'Preis übernehmen',exact:true}).click();
+ await form(page).getByRole('region',{name:'Öffnungszeiten aus gemeinsamen Angaben',exact:true}).getByRole('button',{name:'Öffnungszeiten übernehmen',exact:true}).click();
+ expect(owner.submissions).toHaveLength(0);await form(page).getByRole('button',{name:'Angebotsangaben speichern',exact:true}).click();await expect(form(page).getByRole('status').filter({hasText:/^Angebotsangaben gespeichert$/})).toBeVisible();
+ expect(owner.submissions).toHaveLength(1);expect(owner.submissions[0].p_attribute_key).toBe('experience.profile');const saved=owner.submissions[0].p_value as ExperienceProfile;
+ expect(saved.offers[0].prices[0]).toMatchObject({min:15,max:20,mandatoryFeesIncluded:true});expect(saved.offers[0].schedule).toEqual([{weekday:1,start:'10:00',end:'18:00'}]);
+});
