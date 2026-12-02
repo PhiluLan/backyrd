@@ -15,15 +15,15 @@ test("spot research is the only workflow on its navigation page; editing stays u
   assert.match(layout, /<IntelligenceSidebar\s*\/>/);
   assert.match(
     sidebar,
-    /href:\s*"\/world-knowledge",\s*label:\s*"Aufgaben & Recherche"/,
+    /\["\/world-knowledge",\s*"Wissen ergänzen"\]/,
   );
   assert.equal(
     [...sidebar.matchAll(/<NavigationLinks/g)].length,
     2,
     "the same navigation list must be rendered in desktop sidebar and mobile drawer",
   );
-  assert.match(sidebar, /aria-label="Founder-Navigation"/);
-  assert.match(sidebar, /aria-label="Mobile Founder-Navigation"/);
+  assert.match(sidebar, /aria-label="Admin-Navigation"/);
+  assert.match(sidebar, /aria-label="Mobile Admin-Navigation"/);
   assert.match(page, /<WorldResearchBatchPanel/);
   assert.doesNotMatch(page, /<WorldProductCorrection|<WorldKnowledgeAuthoring/);
   assert.match(editor, /<WorldProductCorrection/);

@@ -1,36 +1,100 @@
 # Admin Dashboard UX V1
 
-## Product goal
+## Active workspaces (2026-12-02 implementation)
 
-The Admin dashboard is an operational product for Founder and Admin users. Its default language is human, its primary actions are explicit, and daily work remains usable from phone through desktop. Server-side authorization and all canonical Spot, Gold and Decision contracts remain authoritative.
+Backyrd Admin has eight primary workspaces: Übersicht, Spots, Events,
+Decision & NukNuk, Menschen & Owner, Moderation, Analytics, System & Einstellungen.
+The persistent desktop sidebar and mobile drawer share the same navigation.
+Contextual links expose the selected workspace's tasks without nested accordions.
+The mobile quick navigation links Übersicht, Spots, Decision and Moderation.
 
-## Navigation and page structure
+The organization follows the requested anny reference at a pattern level:
+clear workspaces, contextual navigation and readable action cards. The supplied
+organization URL requires sign-in; an exact authenticated visual comparison is
+not claimed. Backyrd retains its own dark theme, typography and pink accent.
 
-Navigation is grouped into **Überblick**, **Spots**, **Menschen**, **Sicherheit** and **System**. Desktop retains the persistent sidebar. Mobile uses a compact header, drawer and a bottom quick navigation for Übersicht, Spots, Reviews and Safety.
+## Overview and honest operational state
 
-Shared page primitives provide consistent headers, filter bars, badges, cards, loading, empty and error states. At mobile widths, operational tables become labeled cards rather than horizontally scrolling desktop tables.
+`/dashboard` reuses the current Product projection through `CurrentOverview`.
+`/founder` uses that same component with technical detail enabled under System;
+there is no second data authority or runtime. The legacy Founder overview RPC
+and its recommendation funnel are no longer the dashboard source.
 
-## Daily operations
+The overview shows tasks, current 24-hour Product counts, canonical World
+coverage and Trust attention. A stored technical response is not an assessment
+of understanding or recommendation quality. Snapshot coverage is not a Spot
+quality score. A failed refresh marks retained data stale.
 
-- The home screen prioritizes actionable work: Spot quality, owner claims, recent Reviews and operational errors.
-- The Spot list supports query-backed search, status and attention filters, desktop table and mobile Spot cards. Gold readiness is read from the canonical readiness contract through an admin-only worklist RPC.
-- Spot editing has human top-level navigation for information, Backyrd's understanding, sources/review, overview and Owner state.
-- The Human Spot Editor has section navigation, readable accepted information and a human intelligence preview. Internal fact keys and N4 terminology are not the primary UI.
-- Proposal review explicitly presents current value, proposed value, source and reason for review before the safe actions.
-- Reviews, users and owner claims have responsive card/table presentations with clear actions and polished loading, empty and error states.
+Backup verification must not be inferred from fixed configuration strings.
+The operations API returns `NOT_CHECKED` until a current evidence source is
+connected. Provider counters describe observed operations, not verified budget
+rules or invoices. The navigation footer describes the protected Admin area,
+not an unconditional live-data guarantee.
 
-## Responsive contract
+## Retired surfaces
 
-Supported validation widths are 320, 375, 390, 430, 768, 1024 and 1440 pixels. At 760 pixels and below:
+Launch readiness and historical Spot Health are retired from active navigation.
+Their original routes explain the archival status and point to current work.
+Launch-gate detail no longer edits old gates. No historical rows or evidence are
+deleted; Git preserves the previous screen implementations.
 
-- forms use a single-column layout and labels remain above fields;
-- controls are at least 44 pixels high and use a 16-pixel input font to avoid iOS zoom;
-- chips wrap, action rows stack, and long text may break safely;
-- desktop data tables are replaced by cards or labeled stacked rows;
-- long editor actions remain reachable above the mobile quick navigation.
+Google identity review and enrichment live under `/spots/[id]/identity` and
+`/spots/[id]/enrichment`, accessible from Spot editing. Old Google tool URLs
+redirect to these canonical paths, including the duplicated Backfill URL.
+Review creation is retired; Review deletion is no longer a direct table action
+in the Review viewer. Consequential review decisions remain in Safety moderation.
+Owner-change moderation is visible in the Moderation workspace.
 
-## Security and semantics
+## Current reporting contract
 
-The UI does not replace authorization. Existing Founder/Admin, Owner Basic/Pro and cross-owner boundaries remain server-side. The new readiness worklist rejects non-admin callers. Owner subscription, readiness presentation and UI state do not enter N4, eligibility, ranking or reason authorization.
+The forward migration `20261202174203_admin_current_metrics.sql` updates seven
+existing RPCs, preserving names, authorization and grants:
 
-No canonical concept, N4 dimension, Gold truth policy, User Intelligence or Decision behavior changed.
+- `admin_spots_intelligence_v1`
+- `admin_users_intelligence_v1`
+- `admin_user_detail_intelligence_v1`
+- `admin_partners_intelligence_v1`
+- `admin_spot_detail_intelligence_v1`
+- `backyrd_admin_user_intelligence_cockpit_list_v1`
+- `backyrd_admin_user_intelligence_cockpit_detail_v1`
+
+The additive `metricsVersion: current-product@1.0` marker distinguishes updated
+projections during staged deployment. User/Owner/detail views reject historical
+metric envelopes. The Spot directory remains available for profile maintenance
+while suppressing unsupported old usage metrics until its envelope is current.
+
+Decision usage counts use the existing consent-bound `decision_vnext_completed`
+and `decision_vnext_candidate_opened` analytics. Without active optional
+analytics consent, a personal Decision count is null (not measurable). Reporting
+adds no tracking or collection and does not bypass consent.
+
+Current per-Spot impression denominators are unavailable, so impression/CTR
+fields are null. The interface shows measured candidate opens instead. Spot
+views count actual opening events, not every event with a Spot ID; joined
+Reviews/Favorites must not multiply event counts. The daily chart uses a
+Europe/Zurich `day` key consistently.
+
+User Intelligence's Decision references come from retained Product learning
+records, not legacy `decision_sessions`. They do not prove all searches,
+interpretation, successful results or a directly attributable profile change.
+No original wish or interpretation is reconstructed. Actual memory/learning and
+profile-change ledgers remain independently visible.
+
+The growth page distinguishes no measured vNext events from no usage. The
+reason for the observed missing milestones is not established by this change.
+Consent, model serving, ranking, runtime control and historic telemetry remain
+unchanged.
+
+## Validation and delivery
+
+Class: DATABASE_PR plus affected Admin/Web gates. Relevant TypeScript,
+contracts, isolated desktop/mobile journeys and SQL authorization/report tests
+are required. SQL acceptance fixtures cover legacy exclusion, current counts,
+unknown denominators, no-consent nullability, current learning references,
+anonymous/ordinary-user denial and bounded report ranges.
+
+Implementation does not imply Production activation. SQL needs the manual,
+exact-Main, source-aware migration release; unrelated pending Booking migrations
+must remain deferred. UI and migration can be staged independently because the
+source marker fails honestly. No migration has been applied merely by committing
+this document.
