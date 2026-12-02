@@ -1,4 +1,5 @@
 "use client";
+import { commonFieldSections } from "./common-field-sections";
 import { authoringRpcErrorMessage } from "./authoring-rpc-errors";
 
 import { useCallback, useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
@@ -472,15 +473,21 @@ export function WorldProductCorrection({ client, prepareDiscovery, search, addre
   };
   const commonItems = commonSpotAuthoringFields(primaryCategory,guidance,detail?.answers??{},detail?.actor.allowedAttributeKeys??[]);
   const profileField = AUTHORING_FIELDS.find(field=>field.attributeKey==="experience.profile"&&detail?.actor.allowedAttributeKeys.includes(field.attributeKey));
-  const renderFieldGroups = (items: AuthoringField[],renderOwnAnswer?:(attributeKey:string)=>ReactNode): ReactNode => [...new Set(items.map((field) => field.group))].map((group) =>
-    <section className="wk-group" key={group}><h3>{group}</h3>{items.filter((field) => field.group === group).map((field) => {
+  const renderFieldGroups = (items: AuthoringField[],renderOwnAnswer?:(attributeKey:string)=>ReactNode,common = false): ReactNode => (common
+    ? commonFieldSections(items)
+    : [...new Set(items.map(field => field.group))].map(group => ({id:group,title:group,description:"",fields:items.filter(field => field.group === group)}))
+  ).map(section =>
+    <section className={common ? "wk-group wk-common-section" : "wk-group"} key={section.id} data-common-section={common ? section.id : undefined} aria-labelledby={common ? `wk-common-${section.id}` : undefined}>
+      {common ? <header className="wk-common-section-heading"><h3 id={`wk-common-${section.id}`}>{section.title}</h3><p>{section.description}</p></header> : <h3>{section.title}</h3>}
+      {common && section.id === "location" && AddressPicker && detail?.actor.role === "ADMIN" && <div className="wk-address-assist"><h4>Adresse suchen</h4><AddressPicker disabled={busy} onSelect={setAddressSelection}/>{addressSelection && <><p>{addressSelection.addressLine1}, {addressSelection.locality}</p><button type="button" disabled={busy} onClick={()=>void saveSelectedAddress()}>Adresse und Position speichern</button><button type="button" className="wk-secondary" onClick={()=>setAddressSelection(null)}>Auswahl verwerfen</button></>}</div>}
+      {section.fields.map((field) => {
       const editor = <FieldEditor field={field} answer={detail?.answers[field.attributeKey]}
         ownAnswerEditor={renderOwnAnswer?.(field.attributeKey)}
         existingAnswers={detail?.answers}
         onDraftChange={dirty=>markFieldDraft(field.attributeKey,dirty)}
         onContinue={()=>goToStep(visibleSteps.findIndex(item=>item.id===(current.id==="discovery"?"shared":current.id==="shared"?"basics":"review")),field.attributeKey)}
         experienceWorkspace="OFFERS"
-        commonContent={field.attributeKey==="experience.profile"?renderOwnAnswer=><><h2>Gemeinsame Spotangaben</h2><p>Einmal für den gesamten Spot. Abweichungen gehören zum jeweiligen Angebot.</p>{AddressPicker&&detail?.actor.role==="ADMIN"&&<section className="wk-address-assist"><h3>Adresse suchen</h3><AddressPicker disabled={busy} onSelect={setAddressSelection}/>{addressSelection&&<><p>{addressSelection.addressLine1}, {addressSelection.locality}</p><button type="button" disabled={busy} onClick={()=>void saveSelectedAddress()}>Adresse und Position speichern</button><button type="button" className="wk-secondary" onClick={()=>setAddressSelection(null)}>Auswahl verwerfen</button></>}</section>}{renderFieldGroups(commonItems,renderOwnAnswer)}</>:undefined}
+        commonContent={field.attributeKey==="experience.profile"?renderOwnAnswer=><><h2>Gemeinsame Spotangaben</h2><p>Einmal für den gesamten Spot. Abweichungen gehören zum jeweiligen Angebot.</p>{renderFieldGroups(commonItems,renderOwnAnswer,true)}</>:undefined}
         navigationBlocked={Object.entries(fieldDrafts).some(([key,dirty])=>dirty&&key!=="experience.profile")}
         requestedField={fieldTarget}
         sharedFacilitiesManaged={detail?.actor.allowedAttributeKeys.includes("amenity.features")}

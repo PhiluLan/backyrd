@@ -5,7 +5,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import ts from 'typescript';
-import {AREA_CATALOG, OFFER_CATALOG, EXPERIENCE_QUESTIONS, AUTHORING_STEPS, emptyExperienceProfile, emptyExperienceConditions, getAuthoringFieldsForContext, parseExperienceProfile} from '../../packages/world-knowledge-core/dist/browser-runtime.js';
+import {AREA_CATALOG, OFFER_CATALOG, EXPERIENCE_QUESTIONS, AUTHORING_FIELDS, AUTHORING_STEPS, emptyExperienceProfile, emptyExperienceConditions, getAuthoringFieldsForContext, parseExperienceProfile} from '../../packages/world-knowledge-core/dist/browser-runtime.js';
 
 const dir=await mkdtemp(join(tmpdir(),'spot-authoring-scope-'));
 const runtime=new URL('../../packages/world-knowledge-core/dist/browser-runtime.js',import.meta.url).href;
@@ -229,4 +229,22 @@ test('own answers cannot turn numbers, booleans, clocks or blank input into text
  const full=Array.from({length:100},(_,i)=>property('food.drink',String(i)));
  assert.throws(()=>addOwnExperienceAnswer(full,question('food.drink'),'neu',true));
  assert.equal(addOwnExperienceAnswer(full,question('food.drink'),'neu',false).length,1);
+});
+
+test('common presentation groups retain every permitted field once, including future keys',async()=>{
+ const raw=await readFile(new URL('../../packages/world-knowledge-authoring-ui/src/common-field-sections.ts',import.meta.url),'utf8');
+ const modulePath=join(dir,'common-sections.mjs');
+ await writeFile(modulePath,ts.transpileModule(raw,{compilerOptions:{module:ts.ModuleKind.ES2022,target:ts.ScriptTarget.ES2022}}).outputText);
+ const {commonFieldSections}=await import(pathToFileURL(modulePath).href);
+ for(const category of ['EAT','CULTURE_ARTS','ACTIVITIES_PLAY','STAY','SPORT_MOVEMENT'])for(const allowed of [AUTHORING_FIELDS.map(f=>f.attributeKey),['identity.name','hours.regular','operation.price_options']]){
+  const fields=commonSpotAuthoringFields(category,{}, {},allowed),before=JSON.stringify(fields);
+  const grouped=commonFieldSections(fields).flatMap(section=>section.fields);
+  assert.deepEqual(grouped.map(f=>f.attributeKey).sort(),fields.map(f=>f.attributeKey).sort());
+  assert.equal(new Set(grouped.map(f=>f.attributeKey)).size,fields.length);
+  assert.ok(grouped.every(field=>allowed.includes(field.attributeKey)));
+  assert.equal(JSON.stringify(fields),before);
+ }
+ const unknown={...AUTHORING_FIELDS[0],attributeKey:'future.example'};
+ assert.equal(commonFieldSections([unknown])[0].fields[0],unknown);
+ assert.deepEqual(commonFieldSections([]),[]);
 });
