@@ -8,7 +8,7 @@ import '@backyrd/world-knowledge-authoring-ui/styles.css';
 import { supabase } from '@/lib/supabaseClient';
 import { recoverWorldKnowledgeSession } from '@/lib/worldKnowledgeSession';
 import { loadAllSpotPages } from '@/lib/spotListFilters';
-import { BULK_FIELDS, bulkChange, type BulkChange, type BulkPreviewRow, type CatalogueSpot, type ProfileOverviewRow } from '@/lib/spotProfileOverview';
+import { BULK_FIELDS, bulkChange, profileQuestionCoverage, type BulkChange, type BulkPreviewRow, type CatalogueSpot, type ProfileOverviewRow } from '@/lib/spotProfileOverview';
 import { validateSpotPhoto } from '@/lib/spotMediaUpload';
 import styles from './profile.module.css';
 type Result = {
@@ -82,15 +82,10 @@ export default function ProfileStatusPage() {
     }, [revision]);
     useEffect(() => () => { if (previewUrl)
         URL.revokeObjectURL(previewUrl); }, [previewUrl]);
-    const facets = useMemo(() => { const counts = new Map<string, {
-        label: string;
-        count: number;
-    }>(); for (const row of rows)
-        for (const item of new Map(row.missing.map(m => [m.key, m])).values()) {
-            const prior = counts.get(item.key);
-            counts.set(item.key, { label: item.label, count: (prior?.count ?? 0) + 1 });
-        } return [...counts].sort((a, b) => b[1].count - a[1].count); }, [rows]);
-    const filtered = useMemo(() => rows.filter(r => (category === 'all' || (r.category ?? 'none') === category) && (placeType === 'all' || r.placeTypes.includes(placeType)) && (!search || `${r.name} ${r.city ?? ''}`.toLocaleLowerCase('de-CH').includes(search.toLocaleLowerCase('de-CH'))) && (state === 'all' || (state === 'complete' ? complete(r) : state === 'missing' ? r.available && !complete(r) : !r.available)) && (image === 'all' || r.image === image) && (!missing.length || (match === 'all' ? missing.every(k => r.missing.some(m => m.key === k)) : missing.some(k => r.missing.some(m => m.key === k))))).sort((a, b) => a.name.localeCompare(b.name, 'de')), [rows, category, placeType, search, state, image, missing, match]);
+    const scopeRows=useMemo(()=>rows.filter(r=>(category==='all'||(r.category??'none')===category)&&(placeType==='all'||r.placeTypes.includes(placeType))&&(!search||`${r.name} ${r.city??''}`.toLocaleLowerCase('de-CH').includes(search.toLocaleLowerCase('de-CH')))),[rows,category,placeType,search]);
+    const facets=useMemo(()=>profileQuestionCoverage(scopeRows),[scopeRows]);
+    const [showAllQuestions,setShowAllQuestions]=useState(false);
+    const filtered=useMemo(()=>scopeRows.filter(r=>(state==='all'||(state==='complete'?complete(r):state==='missing'?r.available&&!complete(r):!r.available))&&(image==='all'||r.image===image)&&(!missing.length||(match==='all'?missing.every(k=>r.missing.some(m=>m.key===k)):missing.some(k=>r.missing.some(m=>m.key===k))))).sort((a,b)=>a.name.localeCompare(b.name,'de')),[scopeRows,state,image,missing,match]);
     const filterKey=JSON.stringify([search,category,placeType,state,image,missing,match]);
     const page=Math.min(pagination.key===filterKey?pagination.page:0,Math.max(0,Math.ceil(filtered.length/25)-1));
     const visibleRows=filtered.slice(page*25,page*25+25);
@@ -220,6 +215,7 @@ export default function ProfileStatusPage() {
    <label>Fehlende Angabe hinzufügen<select value="" onChange={e => { if (e.target.value && !missing.includes(e.target.value))
         setMissing([...missing, e.target.value]); }}><option value="">Angabe auswählen</option>{facets.map(([key, f]) => <option key={key} value={key}>{f.label} ({f.count})</option>)}</select></label>
   </div>{!!missing.length && <div className={styles.chips}>{missing.map(key => <button key={key} onClick={() => setMissing(missing.filter(m => m !== key))}>{facets.find(([k]) => k === key)?.[1].label ?? key} ×</button>)}<label><select aria-label="Fehlende Angaben kombinieren" value={match} onChange={e => setMatch(e.target.value)}><option value="any">Mindestens eine fehlt</option><option value="all">Alle ausgewählten fehlen</option></select></label></div>}</section>
+  <section className={styles.panel} aria-label="Angaben im Überblick"><h2>Welche Angaben sind gepflegt?</h2><p>Für die auswertbaren Spots in deinem Kategorie-, Ortstyp- und Suchfilter. Bei Angeboten zählt ein Spot als ausgefüllt, wenn die Angabe bei allen passenden Angeboten beantwortet ist.</p><div className={styles.coverageTable}><div className={styles.coverageHead}><span>Angabe</span><span>Ausgefüllt</span><span>Fehlt</span></div>{(showAllQuestions?facets:facets.slice(0,6)).map(([key,f])=><div className={styles.coverageRow} key={key}><strong>{f.label}</strong><span>{f.answered} von {f.total}</span><button disabled={!f.count} onClick={()=>{setMissing([key]);setState('all');setImage('all');}}>{f.count} Spots</button></div>)}</div>{facets.length>6&&<button onClick={()=>setShowAllQuestions(v=>!v)}>{showAllQuestions?'Weniger Angaben anzeigen':`Alle ${facets.length} Angaben anzeigen`}</button>}{!facets.length&&<p>Noch keine auswertbaren Angaben in diesem Filter.</p>}</section>
   <section className={styles.selection}><strong>{selected.size} ausgewählt</strong><span>{selectedRows.filter(r => !filtered.some(f => f.id === r.id)).length} davon außerhalb des Filters</span><button disabled={!ready || busy || !eligible.length} onClick={() => { invalidate(); setSelected(new Set([...selected, ...eligible.map(r => r.id)])); }}>Alle {eligible.length} passenden auswählen</button><button disabled={busy || !selected.size} onClick={() => { invalidate(); setSelected(new Set()); }}>Auswahl leeren</button><button className={styles.primary} disabled={busy || !selected.size} onClick={() => setEditor(true)}>Gemeinsam bearbeiten</button></section>
   <p>{filtered.length} Spots im Filter. Nur auswertbare Profile können gemeinsam geändert werden.</p>
   <div className={styles.list}>{visibleRows.map(row => <article key={row.id} className={styles.row}><label className={styles.check}><input type="checkbox" aria-label={`${row.name} auswählen`} checked={selected.has(row.id)} disabled={busy || !row.available} onChange={() => toggle(row.id)}/><span><Link href={`/spots/${row.id}/edit`}>{row.name}</Link><small>{categoryLabel(row.category)} · {row.city ?? 'Stadt offen'}</small></span></label><div><strong>{row.available ? `${row.profile?.completeness?.completed}/${row.profile?.completeness?.total} Angaben` : 'Nicht auswertbar'}</strong><small>{complete(row) ? 'Vollständig beantwortet' : row.profile?.label ?? 'Profil öffnen und prüfen'}</small><span className={styles.track}><i style={{ width: `${row.profile?.completeness?.percent ?? 0}%` }}/></span></div><div><span>{imageLabel[row.image]}</span><small>{row.missing.slice(0, 3).map(m => m.label).join(' · ')}{row.missing.length > 3 ? ` · +${row.missing.length - 3} weitere` : ''}</small></div></article>)}</div>

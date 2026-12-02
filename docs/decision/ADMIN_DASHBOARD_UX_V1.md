@@ -148,3 +148,15 @@ idempotency, missing-vs-replace and canonical publication tests, plus isolated
 mobile/desktop browser selection/preview/partial-failure/retry journeys. No
 Production Spot is a test fixture. Publication requires the normal manual SQL
 and Admin release; merely adding this workspace does not activate it live.
+
+Per-question coverage reports answered/applicable/missing **Spots** inside the
+category/place-type/text scope. Multiple offers cannot inflate the denominator;
+a question is answered for a Spot only when all its applicable offers/areas
+answer it. Clicking the missing count sets the corresponding gap filter.
+
+Selected covers may be absolute URLs or keys in the existing spot-photos
+bucket. Mobile and Admin already resolve these keys. Public Web now resolves
+that same source for its canonical image component, Spot structured data and
+Open Graph images. No gallery/Google fallback or new image-priority path is
+introduced. Pure resolution and actual component-render tests cover shared
+placeholder keys and existing absolute URLs.

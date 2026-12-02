@@ -64,13 +64,17 @@ export function currentCategory(detail: ProfileDetail): PrimaryCategory | null {
     return a?.visibility === 'PUBLIC' && (!a.validUntil || Date.parse(a.validUntil) > Date.now()) && a.knowledgeState === 'KNOWN_VALUE' && (PRIMARY_CATEGORIES as readonly unknown[]).includes(a.value) ? a.value as PrimaryCategory : null;
 }
 export function imageKind(value: string | null): ProfileOverviewRow['image'] { return !value?.trim() ? 'missing' : /(?:^|\/)bulk-placeholders\//.test(value) ? 'placeholder' : 'chosen'; }
+export function profileQuestion(id:string,label:string):{key:string;label:string} {
+ const scoped=id.startsWith('offer:')||id.startsWith('area:');
+ return {key:scoped?`${id.split(':')[0]}:${id.split(':').slice(2).join(':')}`:id,label:scoped?`${id.startsWith('offer:')?'Angebot':'Bereich'}: ${label.split(': ').slice(1).join(': ')||label}`:label};
+}
 export function overviewRow(spot: CatalogueSpot, detail: ProfileDetail | null, header: string | null | undefined, now = new Date().toISOString()): ProfileOverviewRow {
     const base = { id: spot.spot_id, name: spot.name, city: spot.city, status: spot.status, category: detail ? currentCategory(detail) : null, placeTypes: detail?.answers['classification.place_types']?.visibility === 'PUBLIC' && Array.isArray(detail.answers['classification.place_types'].value) ? detail.answers['classification.place_types'].value.filter((v): v is string => typeof v === 'string') : [], image: header === undefined ? 'unavailable' as const : imageKind(header), checkedAt: now };
     if (!detail)
         return { ...base, available: false, profile: null, missing: [], error: 'Profilstand konnte nicht geprüft werden.' };
     try {
         const profile = spotProfileStatus(detail, spot.spot_id, Date.parse(now));
-        return { ...base, available: !!profile.completeness, profile, missing: profile.completeness?.sections.flatMap(section => section.checks.filter(c => !c.complete).map(c => ({ key: c.id.startsWith('offer:') ? `offer:${c.id.split(':').slice(2).join(':')}` : c.id.startsWith('area:') ? `area:${c.id.split(':').slice(2).join(':')}` : c.id, label: c.id.startsWith('offer:') ? `Angebot: ${c.label.split(': ').slice(1).join(': ')}` : c.id.startsWith('area:') ? `Bereich: ${c.label.split(': ').slice(1).join(': ')}` : c.label }))) ?? [] };
+        return { ...base, available: !!profile.completeness, profile, missing: profile.completeness?.sections.flatMap(section => section.checks.filter(c => !c.complete).map(c => profileQuestion(c.id,c.label))) ?? [] };
     }
     catch {
         return { ...base, available: false, profile: null, missing: [], error: 'Profilstand konnte nicht sicher ausgewertet werden.' };
@@ -178,4 +182,19 @@ export function planBulkSpot(detail: ProfileDetail, header: string | null, chang
     else if (change.mode === 'MISSING' && header?.trim())
         return { ...base, action: 'SKIP', reason: 'Vorhandenes Titelbild bleibt erhalten.' };
     return { ...base, action: 'APPLY', reason: change.mode === 'REPLACE' ? 'Wird ausdrücklich ersetzt.' : 'Fehlende Angabe wird ergänzt.' };
+}
+
+/** Count Spots, not offers; every applicable offer must answer the question. */
+export function profileQuestionCoverage(rows:readonly ProfileOverviewRow[]) {
+        const counts=new Map<string,{label:string;count:number;answered:number;total:number}>();
+        for(const row of rows){
+            const questions=new Map<string,{label:string;complete:boolean}>();
+            for(const section of row.profile?.completeness?.sections??[])for(const check of section.checks){
+                const question=profileQuestion(check.id,check.label),prior=questions.get(question.key);
+                questions.set(question.key,{label:question.label,complete:check.complete&&(prior?.complete??true)});
+            }
+            for(const [key,question] of questions){const prior=counts.get(key);counts.set(key,{label:question.label,total:(prior?.total??0)+1,answered:(prior?.answered??0)+(question.complete?1:0),count:(prior?.count??0)+(question.complete?0:1)});}
+        }
+        return [...counts].sort((a,b)=>b[1].count-a[1].count||a[1].label.localeCompare(b[1].label,'de'));
+
 }

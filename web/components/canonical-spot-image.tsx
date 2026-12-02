@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
+import { spotImageUrl } from "@/lib/spot-image-url";
 
 type Props = {
   spotId: string;
@@ -20,7 +21,7 @@ export function CanonicalSpotImage({
 }: Props) {
   const [failed, setFailed] = useState(false);
   const image =
-    ownerAdminImageUrl?.trim() && !failed ? ownerAdminImageUrl.trim() : null;
+    ownerAdminImageUrl?.trim() && !failed ? spotImageUrl(ownerAdminImageUrl) : null;
   return (
     <div className={`b-spot-image ${children ? "b-spot-image-has-content" : ""} ${className}`}>
       {image ? (

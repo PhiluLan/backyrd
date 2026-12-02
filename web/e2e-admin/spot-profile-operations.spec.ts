@@ -10,7 +10,7 @@ async function setup(page:Page){
  await page.route('**/rest/v1/rpc/admin_spots_intelligence_v1',r=>r.fulfill({json:{summary:{spots:4},spots:ids.map((id,i)=>({spot_id:id,name:names[i],city:'Basel',status:i===3?'pending':'approved',primary_category:'EAT'}))}}));
  const mutations:string[]=[];let retried=false;
  await page.route('**/api/admin/spot-profile-operations',async r=>{const body=r.request().postDataJSON();
-  if(body.action==='status')return r.fulfill({json:{rows:ids.map((id,i)=>({id,name:names[i],city:'Basel',status:'approved',category:'EAT',placeTypes:[i===2?'CAFE':'RESTAURANT'],available:i!==3,profile:i===3?null:{state:'available',label:i===0?'Vollständig beantwortet':'Angaben offen',completeness:{completed:i===0?10:5,total:10,percent:i===0?100:50,sections:[]}},missing:i===0||i===3?[]:[{key:'hours.regular',label:'Öffnungszeiten'}],image:i===0?'chosen':i===2?'placeholder':'missing',checkedAt:new Date().toISOString()}))}});
+  if(body.action==='status')return r.fulfill({json:{rows:ids.map((id,i)=>({id,name:names[i],city:'Basel',status:'approved',category:'EAT',placeTypes:[i===2?'CAFE':'RESTAURANT'],available:i!==3,profile:i===3?null:{state:'available',label:i===0?'Vollständig beantwortet':'Angaben offen',completeness:{completed:i===0?10:5,total:10,percent:i===0?100:50,sections:[{id:'hours',label:'Zeiten',checks:[{id:'hours.regular',label:'Öffnungszeiten',complete:i===0}]}]}},missing:i===0||i===3?[]:[{key:'hours.regular',label:'Öffnungszeiten'}],image:i===0?'chosen':i===2?'placeholder':'missing',checkedAt:new Date().toISOString()}))}});
   if(body.action==='preview')return r.fulfill({json:{rows:body.ids.map((id:string)=>({id,name:names[ids.indexOf(id)],action:body.change.kind==='IMAGE'&&id===ids[0]?'SKIP':'APPLY',reason:body.change.kind==='IMAGE'&&id===ids[0]?'Vorhandenes Titelbild bleibt erhalten.':'Fehlende Angabe wird ergänzt.',before:'Keine Angabe',after:'10',token:id}))}});
   if(body.action==='apply'){mutations.push(body.token);if(body.token===ids[1]&&!retried){retried=true;return r.fulfill({status:503,json:{error:'Verbindung unterbrochen'}});}return r.fulfill({json:{status:'APPLIED',replayed:false}});}
   return r.abort();
@@ -20,6 +20,7 @@ for(const width of [390,1280])test(`Profilstand und sichere Massenänderung bei 
  await page.setViewportSize({width,height:1000});const writes=await setup(page);await page.goto('/spots/profile-status');
  await expect(page.getByText('4 von 4 Profilen geprüft · 3 auswertbar.')).toBeVisible();
  await page.getByRole('combobox',{name:'Ortstyp',exact:true}).selectOption('RESTAURANT');
+ await expect(page.getByRole('region',{name:'Angaben im Überblick'})).toContainText('1 von 2');
  await expect(page.getByRole('checkbox',{name:'Café offen auswählen'})).toHaveCount(0);
  await expect(page.getByRole('checkbox',{name:'Nicht prüfbar auswählen'})).toBeDisabled();
  await page.getByRole('button',{name:'Alle 2 passenden auswählen',exact:true}).click();

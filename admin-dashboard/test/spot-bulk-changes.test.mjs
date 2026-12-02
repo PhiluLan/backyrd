@@ -13,7 +13,7 @@ for(const [input,output] of files){let s=ts.transpileModule(await readFile(new U
  for(const [key,value] of [['@backyrd/world-knowledge-core/browser',runtime],['@backyrd/world-knowledge-authoring-ui/experience-authoring',pathToFileURL(join(dir,'questions.mjs')).href],['./spotProfileStatus',pathToFileURL(join(dir,'status.mjs')).href],['../spotProfileOverview',pathToFileURL(join(dir,'overview.mjs')).href]])s=s.replaceAll(`'${key}'`,JSON.stringify(value)).replaceAll(`"${key}"`,JSON.stringify(value));
  await writeFile(join(dir,`${output}.mjs`),s);
 }
-const {bulkChange,planBulkSpot,overviewRow,imageKind,profileDetail}=await import(pathToFileURL(join(dir,'overview.mjs')));
+const {bulkChange,planBulkSpot,overviewRow,imageKind,profileDetail,profileQuestionCoverage}=await import(pathToFileURL(join(dir,'overview.mjs')));
 const {signBulkTicket,readBulkTicket}=await import(pathToFileURL(join(dir,'tickets.mjs')));
 const id='ba612002-0000-4000-8000-000000000003',actor='ba612002-0000-4000-8000-000000000001';
 const answer=(value,knowledgeState='KNOWN_VALUE',extra={})=>({claimId:crypto.randomUUID(),knowledgeState,value,visibility:'PUBLIC',...extra});
@@ -79,4 +79,11 @@ test('API preview does not write; apply uses exact signed change and unavailable
  const saved=fixture.calls.find(c=>c.name==='admin_apply_spot_bulk_change_v1');assert.equal(saved.args.p_spot_id,id);assert.equal(saved.args.p_change.value,10);
  fixture.client.rpc=async()=>({data:null,error:{message:'fixture failure'}});
  const status=await POST(request({action:'status',ids:[id]}));const row=(await status.json()).rows[0];assert.equal(row.available,false);assert.equal(row.profile,null);assert.deepEqual(row.missing,[]);
+});
+
+test('question coverage counts each Spot once and requires every applicable offer',()=>{
+ const check=(offer,complete)=>({id:`offer:${offer}:capacity`,label:`${offer}: Kapazität`,complete});
+ const row=checks=>({profile:{completeness:{sections:[{checks}]}}});
+ const result=profileQuestionCoverage([row([check('one',true),check('two',false)]),row([check('three',true)]),{profile:null}]);
+ assert.deepEqual(result,[['offer:capacity',{label:'Angebot: Kapazität',total:2,answered:1,count:1}]]);
 });
