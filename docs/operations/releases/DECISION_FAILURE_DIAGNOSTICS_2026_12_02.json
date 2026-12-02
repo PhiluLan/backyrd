@@ -1,0 +1,97 @@
+{
+  "release": "decision-failure-diagnostics-2026-12-02",
+  "status": "PUBLISHED_VERIFIED_DELIVERY",
+  "sourceMainSha": "e147a3ca2684f855100c8d3d279dae7eab07d70a",
+  "implementationPullRequest": 852,
+  "releasePullRequest": 853,
+  "mainRiskGate": {
+    "runId": 46860232201,
+    "status": "SUCCESS"
+  },
+  "certification": {
+    "sourceSha": "e147a3ca2684f855100c8d3d279dae7eab07d70a",
+    "runId": 46860261494,
+    "artifactId": 15593775638,
+    "artifactDigest": "sha256:483b7d9479bc6543d286df7da63a4342968fa05197464055ab1a9f2e4c59d205",
+    "manifestHash": "630263dbd7d2caea1eb485ca5207d0e8123b94122c328b075c16dde2be3cd5e2",
+    "archiveAndFilesVerified": true
+  },
+  "backend": {
+    "deploymentRunId": 46861664787,
+    "auditHash": "cc30f18f1ed7e22f920178c3704c71fafd7cc264b4c68627a610d6bd4b119c52",
+    "planHash": "fb7fe3e87e0d992756b88b48f7f780aac72f27def2d720a3478d992f8244bbc3",
+    "status": "PASS",
+    "functions": [
+      {
+        "slug": "decision-admin-diagnostic",
+        "version": 103,
+        "verifyJwt": true,
+        "bundleHash": "9e943544ab04b49e745b9507b6d22641759e732dd0ea8a94fa877f18977bba7a",
+        "sourceSetHash": "1add30b05ea4ec58a6f156aad851591e60c6bf599ce50ce8a93fda5c2e597eac",
+        "deferredCandidateSourceSetHash": null
+      },
+      {
+        "slug": "decision-v13",
+        "version": 307,
+        "verifyJwt": true,
+        "bundleHash": "adc00b0cc5a1769c8f9eec83d6d32a2bf5dfe345a10de43702ea1a2b250c6532",
+        "sourceSetHash": "ef944b5e0476b21a03d6ece5e35dbfb6b06dea85cd6160d993744cf6d6d48696",
+        "deferredCandidateSourceSetHash": null
+      }
+    ],
+    "appliedMigrations": [
+      {
+        "path": "supabase/migrations/20261202074124_nuknuk_failure_diagnostics.sql",
+        "sha256": "d9ecb20ddc8a2ea52b0cd82af43ad941dcb1088f6a7b557693d42f40e75cb3d5"
+      }
+    ],
+    "deferredMigrationCount": 4,
+    "authConfigurationChanged": false,
+    "privateDiagnosticColumnAndConstraintVerified": true,
+    "rlsEnabled": true,
+    "anonCanReadDiagnostics": false,
+    "authenticatedCanReadDiagnostics": false,
+    "serviceCanReadDiagnostics": true,
+    "onlyPlannedFunctionsChanged": true,
+    "overviewRpcRestrictedToService": true,
+    "unauthenticatedHttpStatus": {
+      "decision-v13": 401,
+      "decision-admin-diagnostic": 401
+    }
+  },
+  "webAdmin": {
+    "sourceMainSha": "e147a3ca2684f855100c8d3d279dae7eab07d70a",
+    "adminProductionDeploymentId": 8223102361,
+    "webProductionDeploymentId": 8223041193,
+    "bothSuccessful": true
+  },
+  "publication": {
+    "publishedAt": "2026-12-02T10:33:14.596Z",
+    "verifiedAt": "2026-12-02T10:35:03.418510+00:00",
+    "channel": "production",
+    "platform": "ios",
+    "runtimeVersion": "1.1.2",
+    "groupId": "434c0e92-a4ee-49d5-a099-ed99350cf288",
+    "updateId": "01a23650-cc64-75ad-99dc-22ab8701b2c2",
+    "hermesSha256": "fdb199e722d78dd813a16aa83f64dbef97ce1261c90539f9ebe91dd19c6917b2",
+    "servedBundleMatchesCertifiedArtifact": true,
+    "productionPublicConfigurationVerified": true,
+    "publishedWithoutRebundling": true
+  },
+  "compatibility": {
+    "nativeConfigurationAndDependenciesUnchanged": true,
+    "physicalIphoneVerified": false,
+    "modelOrAdapterChanged": false,
+    "trainingStarted": false,
+    "syntheticProductDecisionsWritten": 0
+  },
+  "rollback": {
+    "previousBackendMainSha": "b9d44f7a76f452aa38decf2311aa1060e8d45f2c",
+    "previousBackendRunId": 46731106313,
+    "previousIosGroupId": "66981dc5-0b68-4f14-9c98-54f764b59875",
+    "previousIosUpdateId": "01a2358f-6bfd-7f6c-a140-1a537453862e",
+    "databaseStrategy": "Leave additive nullable column; revert code through exact-Main release",
+    "executed": false
+  },
+  "originalFailureCause": "UNKNOWN_NOT_RECORDED; this release does not establish historical cause or live model understanding accuracy"
+}
