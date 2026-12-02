@@ -11,6 +11,6 @@ test("the Admin surface keeps its localized guarded shell", () => {
   assert.match(layout, /<html lang="de">/);
   assert.match(layout, /<AdminGuard>/);
   assert.match(layout, /<IntelligenceSidebar\s*\/>/);
-  assert.match(layout, /<main className="bi-main">\{children\}<\/main>/);
+  assert.match(layout, /<main className="bi-main"><div className="admin-globalToolbar"><GlobalSearch \/><\/div>\{children\}<\/main>/);
   assert.doesNotMatch(layout, /SERVICE_ROLE|SUPABASE_SECRET_KEY/);
 });

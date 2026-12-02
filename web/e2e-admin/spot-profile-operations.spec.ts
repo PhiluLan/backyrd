@@ -24,7 +24,7 @@ for(const width of [390,1280])test(`Profilstand und sichere Massenänderung bei 
  await expect(page.getByRole('checkbox',{name:'Café offen auswählen'})).toHaveCount(0);
  await expect(page.getByRole('checkbox',{name:'Nicht prüfbar auswählen'})).toBeDisabled();
  await page.getByRole('button',{name:'Alle 2 passenden auswählen',exact:true}).click();
- await page.getByRole('button',{name:'Gemeinsam bearbeiten',exact:true}).click();
+ await page.getByRole('button',{name:'Angaben ändern',exact:true}).click();
  await expect(page.getByText('Eine Änderung. 2 ausgewählte Spots.')).toBeVisible();
  await page.getByRole('combobox',{name:'Was möchtest du ändern?',exact:true}).selectOption('capacity.seats_indoor');
  const bulk=page.getByRole('region',{name:'Massenänderung'});
@@ -44,8 +44,8 @@ for(const width of [390,1280])test(`Profilstand und sichere Massenänderung bei 
 });
 test('Lückenfilter und Bilder unterscheiden sich von Vollständigkeit',async({page})=>{
  await setup(page);await page.goto('/spots/profile-status');await expect(page.getByText('4 von 4 Profilen geprüft · 3 auswertbar.')).toBeVisible();
- await page.getByRole('combobox',{name:'Fehlende Angabe hinzufügen',exact:true}).selectOption('hours.regular');await expect(page.getByRole('checkbox')).toHaveCount(2);
- await page.getByRole('combobox',{name:'Titelbild',exact:true}).selectOption('placeholder');await expect(page.getByRole('checkbox',{name:'Café offen auswählen'})).toBeVisible();await expect(page.getByRole('checkbox')).toHaveCount(1);
+ await page.getByRole('combobox',{name:'Fehlende Angabe hinzufügen',exact:true}).selectOption('hours.regular');await expect(page.getByRole('checkbox',{name:/auswählen$/})).toHaveCount(2);
+ await page.getByRole('combobox',{name:'Titelbild',exact:true}).selectOption('placeholder');await expect(page.getByRole('checkbox',{name:'Café offen auswählen'})).toBeVisible();await expect(page.getByRole('checkbox',{name:/auswählen$/})).toHaveCount(1);
  await page.getByRole('checkbox',{name:'Café offen auswählen'}).check();await page.getByRole('combobox',{name:'Titelbild',exact:true}).selectOption('missing');await expect(page.getByText('1 davon außerhalb des Filters')).toBeVisible();
 });
 
@@ -55,7 +55,7 @@ test('Gemeinsamer Platzhalter: ein Upload, sichere Standardwahl, keine Änderung
  await page.route('**/storage/v1/object/spot-photos/**',r=>{uploads++;return r.fulfill({json:{Key:'synthetic-upload'}});});
  await page.goto('/spots/profile-status');await expect(page.getByText('4 von 4 Profilen geprüft · 3 auswertbar.')).toBeVisible();
  await page.getByRole('combobox',{name:'Ortstyp',exact:true}).selectOption('RESTAURANT');
- await page.getByRole('button',{name:'Alle 2 passenden auswählen',exact:true}).click();await page.getByRole('button',{name:'Gemeinsam bearbeiten',exact:true}).click();
+ await page.getByRole('button',{name:'Alle 2 passenden auswählen',exact:true}).click();await page.getByRole('button',{name:'Angaben ändern',exact:true}).click();
  await page.locator('input[type=file]').setInputFiles({name:'placeholder.png',mimeType:'image/png',buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl6xuEAAAAASUVORK5CYII=','base64')});
  await page.getByRole('button',{name:'Änderungen zuerst ansehen',exact:true}).click();
  await expect(page.getByText('Vorhandenes Titelbild bleibt erhalten.',{exact:true})).toBeVisible();expect(uploads).toBe(1);expect(writes).toEqual([]);
@@ -64,9 +64,76 @@ test('Gemeinsamer Platzhalter: ein Upload, sichere Standardwahl, keine Änderung
 });
 test('Zurücksetzen auf den leeren Ausgangswert verwirft auch eine fertige Vorschau',async({page})=>{
  const writes=await setup(page);await page.goto('/spots/profile-status');await expect(page.getByText('4 von 4 Profilen geprüft · 3 auswertbar.')).toBeVisible();
- await page.getByRole('checkbox',{name:'Restaurant offen auswählen'}).check();await page.getByRole('button',{name:'Gemeinsam bearbeiten',exact:true}).click();
+ await page.getByRole('checkbox',{name:'Restaurant offen auswählen'}).check();await page.getByRole('button',{name:'Angaben ändern',exact:true}).click();
  await page.getByRole('combobox',{name:'Was möchtest du ändern?',exact:true}).selectOption('capacity.seats_indoor');
  const input=page.getByRole('region',{name:'Massenänderung'}).locator('input[type=number]');await input.fill('99');await page.getByRole('region',{name:'Massenänderung'}).getByRole('button',{name:'Übernehmen',exact:true}).click();
  await page.getByRole('button',{name:'Änderungen zuerst ansehen',exact:true}).click();await expect(page.getByRole('button',{name:'1 Änderungen jetzt speichern',exact:true})).toBeVisible();
  await input.fill('');await expect(page.getByRole('button',{name:'1 Änderungen jetzt speichern',exact:true})).toHaveCount(0);await expect(page.getByRole('button',{name:'Änderungen zuerst ansehen',exact:true})).toBeDisabled();expect(writes).toEqual([]);
+});
+
+for(const width of [390,1280])test(`Gespeicherte Ansichten, Listenauswahl und Aktionsleiste bei ${width}px`,async({page},info)=>{
+ await page.setViewportSize({width,height:1000});const writes=await setup(page);await page.goto('/spots/profile-status?image=missing');
+ await expect(page.getByText('4 von 4 Profilen geprüft · 3 auswertbar.')).toBeVisible();
+ await expect(page.getByRole('combobox',{name:'Titelbild',exact:true})).toHaveValue('missing');
+ await page.getByRole('combobox',{name:'Ortstyp',exact:true}).selectOption('RESTAURANT');
+ await page.getByRole('textbox',{name:'Name der Ansicht',exact:true}).fill('Restaurants ohne Bild');
+ await page.getByRole('button',{name:'Aktuelle Filter speichern',exact:true}).click();
+ await expect(page.getByRole('button',{name:'Restaurants ohne Bild',exact:true})).toBeVisible();
+ await page.getByRole('checkbox',{name:'Restaurant offen auswählen'}).check();
+ const actions=page.getByRole('region',{name:'Aktionen für ausgewählte Spots'});
+ await expect(actions).toContainText('1 Spots ausgewählt');
+ if(width<800){await page.evaluate(()=>scrollTo(0,document.body.scrollHeight));const rect=await actions.boundingBox();expect(rect?.y).toBeGreaterThan(0);expect((rect?.y??0)+(rect?.height??0)).toBeLessThan(930);}
+ await page.getByRole('checkbox',{name:'Offene Angaben',exact:true}).uncheck();
+ await page.reload();await expect(page.getByText('4 von 4 Profilen geprüft · 3 auswertbar.')).toBeVisible();
+ await expect(page.getByRole('checkbox',{name:'Offene Angaben',exact:true})).not.toBeChecked();
+ await expect(actions).toHaveCount(0);
+ await page.getByRole('button',{name:'Restaurants ohne Bild',exact:true}).click();
+ await expect(page.getByRole('combobox',{name:'Ortstyp',exact:true})).toHaveValue('RESTAURANT');
+ await expect(page.getByRole('combobox',{name:'Titelbild',exact:true})).toHaveValue('missing');
+ await page.getByRole('checkbox',{name:'Restaurant offen auswählen'}).check();
+ await actions.getByRole('button',{name:'Bild setzen',exact:true}).click();
+ await expect(page.getByRole('combobox',{name:'Was möchtest du ändern?',exact:true})).toHaveValue('IMAGE');
+ await expect(page.getByRole('region',{name:'Massenänderung'})).toBeVisible();
+ await page.getByRole('button',{name:'Schließen',exact:true}).click();
+ await actions.getByRole('button',{name:'Auswahl aufheben',exact:true}).click();await expect(actions).toHaveCount(0);
+ await page.getByRole('button',{name:'Ansicht löschen',exact:true}).click();await expect(page.getByRole('button',{name:'Restaurants ohne Bild',exact:true})).toHaveCount(0);
+ expect(writes).toEqual([]);
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+ await page.screenshot({path:info.outputPath(`workspace-${width}.png`),fullPage:true});
+});
+
+test('Schnellsuche: bestehende Admin-Grenzen, direkte Profile, Teilfehler und veraltete Antworten',async({page})=>{
+ const writes=await setup(page);const calls:{path:string;query:string}[]=[];
+ for(const [rpc,key] of [['admin_spots_intelligence_v1','spots'],['admin_users_intelligence_v1','users'],['admin_partners_intelligence_v1','partners']]){
+  await page.route(`**/rest/v1/rpc/${rpc}`,async route=>{
+   const body=route.request().postDataJSON();
+   if(!body.p_search)return route.fallback();
+   calls.push({path:rpc,query:body.p_search});
+   if(body.p_search==='langsam')await new Promise(r=>setTimeout(r,1200));
+   if(key==='partners'&&body.p_search!=='Owner')return route.fulfill({status:503,json:{message:'fixture unavailable'}});
+   return route.fulfill({json:{metricsVersion:'current-product@1.0',generatedAt:new Date().toISOString(),[key]:key==='spots'?[{spot_id:ids[0],name:body.p_search+' Spot',city:'Basel'}]:key==='users'?[{user_id:adminId,display_name:body.p_search+' Person',email:'fixture@invalid'}]:[{spot_id:ids[1],owner_name:'Owner Beispiel',name:'Partner-Restaurant'}]}});
+  });
+ }
+ await page.goto('/spots/profile-status');await expect(page.getByText('4 von 4 Profilen geprüft · 3 auswertbar.')).toBeVisible();
+ const input=page.getByRole('searchbox',{name:'Schnellsuche',exact:true});await input.fill('V');await page.waitForTimeout(350);expect(calls).toHaveLength(0);
+ await input.fill('langsam');await expect.poll(()=>calls.length).toBe(3);await input.fill('Volta');
+ await expect(page.getByRole('link',{name:/Volta Spot/})).toHaveAttribute('href',`/spots/${ids[0]}/edit`);
+ await expect(page.getByRole('link',{name:/Volta Person/})).toHaveAttribute('href',`/users/${adminId}`);
+ await expect(page.getByText('Dieser Bereich konnte nicht durchsucht werden.')).toBeVisible();
+ await page.waitForTimeout(1400);await expect(page.getByRole('link',{name:/langsam/})).toHaveCount(0);
+ await input.fill('Owner');await expect(page.getByRole('link',{name:/Owner Beispiel/})).toHaveAttribute('href',`/spots/${ids[1]}/owner`);
+ await input.press('Escape');await expect(input).toHaveValue('');await expect(page.locator('#admin-search-results')).toHaveCount(0);expect(writes).toEqual([]);
+});
+
+test('Ansichten bleiben kontogebunden; beschädigter oder gesperrter Browserspeicher wird ehrlich behandelt',async({page})=>{
+ await setup(page);await page.addInitScript(()=>{
+  localStorage.setItem('backyrd.admin.other-admin.spot-views.v1',JSON.stringify([{id:'other',name:'Fremde Ansicht',filters:{search:'',category:'all',placeType:'all',state:'all',image:'all',missing:[],match:'any'}}]));
+  localStorage.setItem('backyrd.admin.ba612002-0000-4000-8000-000000000001.spot-views.v1','{broken');
+  const original=Storage.prototype.setItem;
+  Storage.prototype.setItem=function(key,value){if(key.startsWith('backyrd.admin.'))throw new DOMException('fixture quota','QuotaExceededError');return original.call(this,key,value);};
+ });
+ await page.goto('/spots/profile-status');await expect(page.getByText('4 von 4 Profilen geprüft · 3 auswertbar.')).toBeVisible();
+ await expect(page.getByRole('button',{name:'Fremde Ansicht',exact:true})).toHaveCount(0);
+ await page.getByRole('textbox',{name:'Name der Ansicht',exact:true}).fill('Testansicht');await page.getByRole('button',{name:'Aktuelle Filter speichern',exact:true}).click();
+ await expect(page.getByRole('region',{name:'Gespeicherte Ansichten'}).getByRole('alert')).toContainText('Dieser Browser kann die Ansicht gerade nicht speichern.');await expect(page.getByRole('button',{name:'Testansicht',exact:true})).toHaveCount(0);
 });
