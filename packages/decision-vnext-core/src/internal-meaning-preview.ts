@@ -1,3 +1,5 @@
+import {DecisionProductError} from "./product-decision.js";
+import {safeFailureCause} from "./product-failure-diagnostics.js";
 import {createDecisionProductNuknukProvider} from './product-nuknuk-provider.js';
 import type {LunaMeaningOutput} from './product-luna-librarian.js';
 import type {LunaMeaningIssue} from './product-luna-meaning-contract.js';
@@ -46,7 +48,7 @@ export function createInternalMeaningPreviewHandler(input:{
             if(controller.signal.aborted)return reply(504,{error:'internal_model_timeout'});
             return reply(200,{contractVersion:'backyrd.internal-meaning-preview@1',query:value.query,reference,meaning,usage,usages,modelCalls,translationAttempts,providerResponses,modelMs:performance.now()-started,codeIdentity:input.codeIdentity,
                 boundaries:{providerKeyExposed:false,productionSearchExecuted:false,spotDataChanged:false,learningPersisted:false}});
-        }catch(error){return reply(controller.signal.aborted?504:503,{error:controller.signal.aborted?'internal_model_timeout':error instanceof Error&&error.message==='DECISION_NUKNUK_UNRESOLVED'?'internal_understanding_unresolved':'internal_model_unavailable',modelCalls,translationAttempts,providerResponses,failureCode:error instanceof Error&&/^(?:product_nuknuk_[a-z_]+|DECISION_UNAVAILABLE|REQUEST_TIMEOUT|DECISION_NUKNUK_BUSY|DECISION_NUKNUK_UNRESOLVED)$/.test(error.message)?error.message:'internal_provider_failure',codeIdentity:input.codeIdentity});}
+        }catch(error){return reply(controller.signal.aborted?504:503,{error:controller.signal.aborted?'internal_model_timeout':error instanceof Error&&error.message==='DECISION_NUKNUK_UNRESOLVED'?'internal_understanding_unresolved':'internal_model_unavailable',modelCalls,translationAttempts,providerResponses,...(error instanceof DecisionProductError && error.diagnostic ? {diagnostic:safeFailureCause(error.diagnostic)} : {}),failureCode:error instanceof Error&&/^(?:product_nuknuk_[a-z_]+|DECISION_UNAVAILABLE|REQUEST_TIMEOUT|DECISION_NUKNUK_BUSY|DECISION_NUKNUK_UNRESOLVED|DECISION_NUKNUK_OUTPUT_INVALID|DECISION_NUKNUK_MEANING_INVALID|DECISION_UNSUPPORTED_CAPABILITY)$/.test(error.message)?error.message:'internal_provider_failure',codeIdentity:input.codeIdentity});}
         finally{clearTimeout(timer);controller.abort();}
     };
 }

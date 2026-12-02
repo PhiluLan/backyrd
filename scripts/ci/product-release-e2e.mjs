@@ -534,9 +534,10 @@ try {
   await page.getByRole("heading",{name:"Wie wär’s hier?",exact:true}).waitFor();
   await cards.first().getByText("Bewertungen nicht verfügbar",{exact:true}).waitFor();
   state.reviewCountsFail=false;
+  const modelCallsBeforeMetadataRetry=state.decisions.length;
   await page.getByRole("button",{name:"Zusatzinfos fehlen, erneut laden",exact:true}).click();
   await cards.first().getByText("12 Bewertungen",{exact:true}).waitFor();
-  assert.equal(state.decisions.length,1,"metadata retry does not invoke NukNuk");
+  assert.equal(state.decisions.length,modelCallsBeforeMetadataRetry,"metadata retry does not invoke NukNuk");
 
   const openWishEditor=async()=>{
     const refine=page.getByRole("button",{name:"Wunsch verfeinern",exact:true});

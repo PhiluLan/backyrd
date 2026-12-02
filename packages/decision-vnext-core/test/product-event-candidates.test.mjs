@@ -94,7 +94,8 @@ test('the real Web transport validates an Event and preserves its occurrence lin
  const presentation={};new Function('exports','require',presentationCode)(presentation,specifier=>{
   assert.equal(specifier,'../../../packages/shared/src/decision-feedback-candidates.mjs');return projection;
  });
- const requirePresentation=specifier=>{assert.equal(specifier,'../../mobile/lib/decision/wohinModel');return presentation;};
+ const failureContract=await import('../../../mobile/packages/product-decision-contract/src/index.mjs');
+ const requirePresentation=specifier=>{if(specifier==='../../mobile/packages/product-decision-contract/src/index.mjs')return failureContract;assert.equal(specifier,'../../mobile/lib/decision/wohinModel');return presentation;};
  const exports={};new Function('exports','require','fetch','crypto',code)(exports,requirePresentation,async(_url,options)=>{
   const req=JSON.parse(options.body);const r=await exercise({text:req.naturalLanguage,meaning:request([music()]),catalog:[],eventOccurrences:[occurrence],requestOverride:req});
   assert.equal(r.status,200,JSON.stringify(r.diagnostics));return new Response(JSON.stringify(r.body));

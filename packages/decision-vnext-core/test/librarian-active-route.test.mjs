@@ -88,7 +88,8 @@ test('the real Web transport accepts the new hashed response without a client co
   assert.equal(specifier,'../../../packages/shared/src/decision-feedback-candidates.mjs');return projection;
  });
  const exports={};
- const requirePresentation=specifier=>{assert.equal(specifier,'../../mobile/lib/decision/wohinModel');return presentation;};
+ const failureContract=await import('../../../mobile/packages/product-decision-contract/src/index.mjs');
+ const requirePresentation=specifier=>{if(specifier==='../../mobile/packages/product-decision-contract/src/index.mjs')return failureContract;assert.equal(specifier,'../../mobile/lib/decision/wohinModel');return presentation;};
  new Function('exports','require','fetch','crypto',code)(exports,requirePresentation,async(url,options)=>{
    assert.equal(url,'/api/decision');
    const request=JSON.parse(options.body);
@@ -560,7 +561,7 @@ test('NukNuk preserves the previous search through an answer and accepts a sourc
      }});
    assert.equal(calls,2);
    if (!scenario.city) {
-     assert.equal(result.status,422);
+     assert.equal(result.status,502);
      assert.equal(result.reads,0);
      continue;
    }

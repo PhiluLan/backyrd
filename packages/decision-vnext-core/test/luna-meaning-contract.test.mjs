@@ -55,7 +55,7 @@ test('still invalid correction stops after two calls without searching or claimi
  let calls=0;
  const output=raw('condition.animals');
  const r=await exercise({text:req.naturalLanguage,meaning:plan([fact('want','condition.animals','animals')]),catalog:[binding(1,profile())],fetchImpl:async()=>{calls++;return response(output);}});
- assert.equal(calls,2);assert.equal(r.reads,0);assert.equal(r.status,503);assert.match(r.body.error.message,/zuverlässig zugeordnet/);
+ assert.equal(calls,2);assert.equal(r.reads,0);assert.equal(r.status,503);assert.match(r.body.error.message,/verheddert/);
 });
 test('both formerly divergent representations reach identical eligibility through the real provider boundary',async()=>{
  const catalog=[binding(1,profile([offer('animals','ANIMAL_OBSERVATION')],[area()],'ZOO'))];
