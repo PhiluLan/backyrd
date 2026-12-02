@@ -210,7 +210,7 @@ test('unknown exceptions and model-created field names never enter diagnostic de
  const {ContractValidationError}=await import('../dist/schema.js');
  const unknown=validationFailure(Error('private-query-and-key'));
  assert.equal(runtimeFailure(Error('decision_vnext_configuration_missing:BACKYRD_NUKNUK_API_KEY'),'DECISION_UNAVAILABLE','INTERPRETATION').reason,'nuknuk_api_key_configuration_missing');
- assert.equal(runtimeFailure(Error('product_world_cohort_invalid'),'DECISION_UNAVAILABLE','EVALUATION').reason,'product_world_cohort_invalid');
+ assert.equal(runtimeFailure(Error('librarian_provider_authority_invalid'),'DECISION_UNAVAILABLE','EVALUATION').reason,'librarian_provider_authority_invalid');
  assert.equal(unknown.reason,'validation_unknown');
  const schema=validationFailure(new ContractValidationError('$.private_user_text','unknown field'));
  assert.equal(schema.reason,'schema_unknown_field');assert.equal(schema.location,null);
