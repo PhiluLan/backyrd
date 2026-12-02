@@ -427,3 +427,9 @@ test('Mood learning release binds only its SQL, verified prior release, restore 
  assert.equal(readFileSync(join(output,migration.path),'utf8'),readFileSync(join(root,migration.path),'utf8'));
  for(const item of deferred)assert.equal(existsSync(join(output,item.path)),false);
 });
+
+test('Mood learning release uses the existing protected backup and restore workflow branch',()=>{
+ const source=readFileSync(new URL('../../.github/workflows/supabase-production.yml',import.meta.url),'utf8');
+ assert.match(source,/IN\("backyrd\.mood-user-learning-delivery-scope@1\.0",/);
+ assert.match(source,/hasNuknukActivityRestoreIdentity|verifyNuknukActivityRestoreArtifact/);
+});
