@@ -274,7 +274,7 @@
       "deferredMigrationCount": 4,
       "authChanged": false,
       "adminDiagnosticQuotaApplied": false,
-      "note": "Audited code-only release of Decision v218 and Admin diagnostic v13. Global shipped SQL baseline stays unchanged because four Booking migrations remain deferred. Real authenticated diagnostic confirms Volta Bräu and Alchemist with no unknown or failed mandatory facts. No learning or Spot writes. Admin test quota and calendar expiry removed; JWT/Admin/runtime controls remain. Presentation follow-up: selected-offer reason labels Volta offer as Führung, which is not a suitable bar recommendation explanation."
+      "note": "Audited code-only release of Decision v218 and Admin diagnostic v13. Global shipped SQL baseline stays unchanged because four Booking migrations remain deferred. Real authenticated diagnostic confirms Volta Br\u00e4u and Alchemist with no unknown or failed mandatory facts. No learning or Spot writes. Admin test quota and calendar expiry removed; JWT/Admin/runtime controls remain. Presentation follow-up: selected-offer reason labels Volta offer as F\u00fchrung, which is not a suitable bar recommendation explanation."
     },
     "regionalDecisionRelease": {
       "status": "APPLIED_AND_VERIFIED",
@@ -957,6 +957,39 @@
       ],
       "artifactId": 15377961249,
       "artifactDigest": "sha256:7a713be45680a9992e798e233f4f079e66e8aa541bc91e4a8561b37043de684f"
+    },
+    "nuknukFailureDiagnosticsRelease": {
+      "status": "APPLIED_AND_VERIFIED",
+      "migration": {
+        "path": "supabase/migrations/20261202074124_nuknuk_failure_diagnostics.sql",
+        "sha256": "d9ecb20ddc8a2ea52b0cd82af43ad941dcb1088f6a7b557693d42f40e75cb3d5"
+      },
+      "sourceSha": "e147a3ca2684f855100c8d3d279dae7eab07d70a",
+      "deploymentRunId": 46861664787,
+      "certificationRunId": 46860261494,
+      "manifestHash": "630263dbd7d2caea1eb485ca5207d0e8123b94122c328b075c16dde2be3cd5e2",
+      "auditHash": "cc30f18f1ed7e22f920178c3704c71fafd7cc264b4c68627a610d6bd4b119c52",
+      "artifactId": 15593775638,
+      "artifactDigest": "sha256:483b7d9479bc6543d286df7da63a4342968fa05197464055ab1a9f2e4c59d205",
+      "verifiedAt": "2026-12-02T10:35:03.418510+00:00",
+      "functions": [
+        {
+          "slug": "decision-admin-diagnostic",
+          "version": 103,
+          "verifyJwt": true,
+          "bundleHash": "9e943544ab04b49e745b9507b6d22641759e732dd0ea8a94fa877f18977bba7a",
+          "sourceSetHash": "1add30b05ea4ec58a6f156aad851591e60c6bf599ce50ce8a93fda5c2e597eac",
+          "deferredCandidateSourceSetHash": null
+        },
+        {
+          "slug": "decision-v13",
+          "version": 307,
+          "verifyJwt": true,
+          "bundleHash": "adc00b0cc5a1769c8f9eec83d6d32a2bf5dfe345a10de43702ea1a2b250c6532",
+          "sourceSetHash": "ef944b5e0476b21a03d6ece5e35dbfb6b06dea85cd6160d993744cf6d6d48696",
+          "deferredCandidateSourceSetHash": null
+        }
+      ]
     }
   },
   "mobile": {
@@ -972,18 +1005,18 @@
     "technicalStatus": "SHIPPED_PRODUCT_VERIFIED",
     "productionVerified": true,
     "latestPublishedIos": {
-      "sourceSha": "9b04fd2651c185de26694d5a1763b6398e84f91b",
-      "runtimeVersion": "1.1.0",
+      "sourceSha": "e147a3ca2684f855100c8d3d279dae7eab07d70a",
+      "runtimeVersion": "1.1.2",
       "channel": "production",
-      "otaGroupId": "4dea6585-ac77-4b43-9435-015029d05341",
-      "iosUpdateId": "01a198c8-d127-7a47-88a0-1e59ded947ea",
-      "certificationRunId": 41345750518,
-      "manifestHash": "3fb6552f0f0e1cb61afdd6c8c437bd41eb6d9c46d590cadccfd8eda740466520",
+      "otaGroupId": "434c0e92-a4ee-49d5-a099-ed99350cf288",
+      "iosUpdateId": "01a23650-cc64-75ad-99dc-22ab8701b2c2",
+      "certificationRunId": 46860261494,
+      "manifestHash": "630263dbd7d2caea1eb485ca5207d0e8123b94122c328b075c16dde2be3cd5e2",
       "technicalStatus": "PUBLISHED_CERTIFIED_ARTIFACT",
       "installedDeviceVerified": false,
       "servedBundleMatchesCertifiedArtifact": true,
       "productionPublicConfigurationVerified": true,
-      "note": "Beta security dependency corrections and clear compromised-password errors. The production Expo manifest serves the exact certified Hermes bundle and expected public configuration. Physical-device installation is not claimed; Android identity remains historical."
+      "note": "Private precise error diagnosis and friendly manual retry/edit recovery. Exact certified Hermes delivery verified; no physical-iPhone acceptance or live understanding accuracy claim."
     }
   },
   "reviewMediaIncident": {
