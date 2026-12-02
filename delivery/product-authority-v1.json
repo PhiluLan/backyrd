@@ -87,8 +87,8 @@
     "projectRef": "hjgcrrzfjchzqoegcywn",
     "migrations": [
       {
-        "path": "supabase/migrations/20261202074124_nuknuk_failure_diagnostics.sql",
-        "sha256": "d9ecb20ddc8a2ea52b0cd82af43ad941dcb1088f6a7b557693d42f40e75cb3d5"
+        "path": "supabase/migrations/20261202190532_connect_community_moods_and_user_learning.sql",
+        "sha256": "4e0387a4c73db5335467d1c12c81ae5bc6164788de18653dcc6d0e71c812143d"
       }
     ],
     "executionAuthorized": false,
@@ -1149,8 +1149,8 @@
       "artifactDigest": "sha256:05df22f9723963b1cf7d0861bfed98154da461ab90405ed79a9ec1ce145323af"
     }
   },
-  "codeOnlyDeliveryScope": {
-    "contractVersion": "backyrd.code-only-delivery-scope@1.0",
+  "nuknukActivityDeliveryScope": {
+    "contractVersion": "backyrd.mood-user-learning-delivery-scope@1.0",
     "functions": [
       "decision-admin-diagnostic",
       "decision-v13"
@@ -1223,6 +1223,20 @@
         }
       ]
     },
-    "source": "The exact failure-diagnostics migration and two existing authenticated Functions were applied and verified in production run 46861664787. Subsequent code-only delivery keeps all four Booking migrations deferred; the applied migration is accounted for by its exact canonical receipt. No new SQL, Auth, model, retirement or training authority."
+    "source": "Founder explicitly approved publishing PR #858 on 2026-12-02 after the Mood/User-Learning implementation and local functional, database, worker and App checks. Only the exact Mood/User-Learning migration and the two authenticated Decision functions are in this release. Preserve four deferred Booking migrations, Auth, model weights, training pause and independently verified restore evidence. The manual exact-Main deployment remains required.",
+    "executionAuthorized": false,
+    "baseSha": "018fd76c3c6b76c7e558fa5e6f84c89d421f05f9",
+    "migrations": [
+      {
+        "path": "supabase/migrations/20261202190532_connect_community_moods_and_user_learning.sql",
+        "sha256": "4e0387a4c73db5335467d1c12c81ae5bc6164788de18653dcc6d0e71c812143d"
+      }
+    ],
+    "backupRunId": 46949646022,
+    "restoreDrill": {
+      "runId": 43878789183,
+      "artifactId": 14231428566,
+      "artifactDigest": "sha256:05df22f9723963b1cf7d0861bfed98154da461ab90405ed79a9ec1ce145323af"
+    }
   }
 }

@@ -424,3 +424,17 @@ test('failure diagnosis recovery requires exact migration, matching restore and 
  assert.equal(verifiedArchiveRecovery(plan,additive,[migration,migration]),false);
  assert.equal(verifiedArchiveRecovery(plan,{...additive,restoreDrillReceipt:{...proof,artifactId:4}},[migration]),false);
 });
+
+test('Mood learning archive recovery requires its exact SQL and authenticated function set',async()=>{
+ const {verifiedArchiveRecovery}=await import('./product-release-manifest.mjs');
+ const {MOOD_LEARNING_SCOPE,MOOD_LEARNING_MIGRATION:migration}=await import('../deployment/isolated-research-migration.mjs');
+ const proof={runId:2,artifactId:3,artifactDigest:'sha256:'+'a'.repeat(64)};
+ const scope={contractVersion:MOOD_LEARNING_SCOPE,executionAuthorized:false,migrations:[migration],restoreDrill:proof};
+ const plan={isolatedResearchScope:scope,deployFunctions:['decision-admin-diagnostic','decision-v13']};
+ const additive={restoreDrillStatus:'ISOLATED_DATABASE_AND_MEDIA_RESTORE_PASS',restoreDrillReceipt:proof};
+ assert.equal(verifiedArchiveRecovery(plan,additive,[migration]),true);
+ for(const patch of [{authConfig:{deploy:true}},{deployFunctions:['decision-v13']},{deployFunctions:[...plan.deployFunctions,'other']},{isolatedResearchScope:{...scope,executionAuthorized:true}},{isolatedResearchScope:{...scope,restoreDrill:null}}])assert.equal(verifiedArchiveRecovery({...plan,...patch},additive,[migration]),false);
+ assert.equal(verifiedArchiveRecovery(plan,additive,[{...migration,sha256:'b'.repeat(64)}]),false);
+ assert.equal(verifiedArchiveRecovery(plan,additive,[migration,migration]),false);
+ assert.equal(verifiedArchiveRecovery(plan,{...additive,restoreDrillReceipt:{...proof,artifactId:4}},[migration]),false);
+});
