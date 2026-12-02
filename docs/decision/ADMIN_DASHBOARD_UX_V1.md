@@ -160,3 +160,26 @@ that same source for its canonical image component, Spot structured data and
 Open Graph images. No gallery/Google fallback or new image-priority path is
 introduced. Pure resolution and actual component-render tests cover shared
 placeholder keys and existing absolute URLs.
+
+## Live acceptance, 2026-12-02
+
+Main 950e0576 was published with exactly the two Admin migrations through
+Production run 46954427271 and certified artifact run 46952477812. Both migrations
+were read back as applied; 452 approved Spots remained, the bulk writer denied
+anonymous access, and the private audit had RLS enabled with zero test writes.
+Authenticated Safari acceptance loaded all 484 catalogue rows (452 evaluable,
+32 unavailable), filtered real Spots, selected multiple rows and verified both
+fill-missing and explicit-replace previews. No fictional value was saved.
+
+A follow-up regression covers clearing a prepared number back to its initially
+empty value: that transition must discard the draft and any issued UI preview,
+just like other edits. The former dirty-only callback retained a stale preview;
+the stable callback now invalidates on either transition. The isolated browser
+reproducer failed before the change and passed afterward.
+
+The authenticated Anny Home and Resources views were subsequently inspected in
+Safari with the user's authorization. Useful references are grouped persistent
+navigation, a compact header, bounded dashboard widgets, saved list views,
+filter chips and a contextual selection toolbar. No booking, customer or billing
+data was changed. Saved personal views, global search and inline cell editing
+are observed reference patterns, not features claimed by this Admin release.

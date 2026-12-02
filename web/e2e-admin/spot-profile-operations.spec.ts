@@ -62,3 +62,11 @@ test('Gemeinsamer Platzhalter: ein Upload, sichere Standardwahl, keine Änderung
  expect(changes[0]).toMatchObject({kind:'IMAGE',placeholder:true,mode:'MISSING'});
  await page.getByRole('button',{name:'Änderungen zuerst ansehen',exact:true}).click();await expect(page.getByText('Vorschau bereit. Noch kein Spot wurde verändert.')).toBeVisible();expect(uploads).toBe(1);expect(writes).toEqual([]);
 });
+test('Zurücksetzen auf den leeren Ausgangswert verwirft auch eine fertige Vorschau',async({page})=>{
+ const writes=await setup(page);await page.goto('/spots/profile-status');await expect(page.getByText('4 von 4 Profilen geprüft · 3 auswertbar.')).toBeVisible();
+ await page.getByRole('checkbox',{name:'Restaurant offen auswählen'}).check();await page.getByRole('button',{name:'Gemeinsam bearbeiten',exact:true}).click();
+ await page.getByRole('combobox',{name:'Was möchtest du ändern?',exact:true}).selectOption('capacity.seats_indoor');
+ const input=page.getByRole('region',{name:'Massenänderung'}).locator('input[type=number]');await input.fill('99');await page.getByRole('region',{name:'Massenänderung'}).getByRole('button',{name:'Übernehmen',exact:true}).click();
+ await page.getByRole('button',{name:'Änderungen zuerst ansehen',exact:true}).click();await expect(page.getByRole('button',{name:'1 Änderungen jetzt speichern',exact:true})).toBeVisible();
+ await input.fill('');await expect(page.getByRole('button',{name:'1 Änderungen jetzt speichern',exact:true})).toHaveCount(0);await expect(page.getByRole('button',{name:'Änderungen zuerst ansehen',exact:true})).toBeDisabled();expect(writes).toEqual([]);
+});
