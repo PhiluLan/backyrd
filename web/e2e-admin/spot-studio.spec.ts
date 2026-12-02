@@ -134,3 +134,39 @@ test('Gemeinsame freie Antwort kann ausdrücklich mehreren Angeboten zugeordnet 
 test('Ohne Essensangebot erzeugt erst die ausdrückliche Bestätigung ein Angebot für den freien Text',async({page})=>{
  const fixture=await mockVoltaCommon(page,true);await page.goto(`/spots/${spotId}/edit`);const own=page.getByRole('group',{name:'Eigene Angaben: Küchenrichtungen',exact:true});await own.getByRole('button',{name:'Für ein neues Essensangebot',exact:true}).click();await own.getByRole('textbox',{name:'Küchenrichtungen eigene Antwort',exact:true}).fill('Brauhausküche');await own.getByRole('button',{name:'Antwort übernehmen',exact:true}).click();expect(fixture.submissions).toHaveLength(0);await page.getByRole('button',{name:'Angebotsangaben speichern',exact:true}).click();await expect.poll(()=>fixture.submissions.length).toBe(1);const saved=fixture.submissions[0].p_value as typeof fixture.profile;expect(saved.offers).toHaveLength(2);expect(saved.offers[0]).toEqual(fixture.profile.offers[0]);expect(saved.offers[1]).toMatchObject({kind:'FULL_MEAL',prices:[],schedule:[],properties:[{key:'food.cuisine',value:'Brauhausküche'}]});
 });
+
+for(const width of [390,1280])test(`Gemeinsame Spotangaben sind klar gegliedert bei ${width}px`,async({page},info)=>{
+ await page.setViewportSize({width,height:1000});await mockAdmin(page);
+ const value=(value:unknown)=>({claimId:'seed',knowledgeState:'KNOWN_VALUE',visibility:'PUBLIC',value});
+ const answers:Record<string,unknown>={
+  'identity.name':value('Beispielhotel'),'classification.primary_category':value('STAY'),'classification.place_types':value(['HOTEL']),
+  'location.address_line1':value('Beispielstrasse 12'),'location.locality':value('Basel'),
+  'contact.website':value('https://example.invalid'),'operation.price_options':{claimId:'price',knowledgeState:'UNKNOWN',value:null},
+  'operation.payment_methods':{claimId:'payment',knowledgeState:'UNKNOWN',value:null},
+  'hours.regular':{claimId:'hours',knowledgeState:'UNKNOWN',value:null},'state.current':{claimId:'state',knowledgeState:'UNKNOWN',value:null},
+  'amenity.features':value(['TOILET']),'accessibility.step_free_entrance':value(true),
+  'rule.pet_access':{claimId:'pets',knowledgeState:'UNKNOWN',value:null},
+  'experience.profile':value({...emptyExperienceProfile('STAY'),reviewed:true}),
+ };
+ const submissions:Record<string,unknown>[]=[];let manifest:unknown=null;
+ await page.route('**/rest/v1/rpc/world_product_authoring_detail_v1',route=>route.fulfill({json:{contractVersion:'backyrd.world-knowledge.product-authoring-detail@1.0',spotId,name:'Beispielhotel',status:'approved',actor:{role:'ADMIN',entitlement:'ADMIN',allowedAttributeKeys:Object.keys(answers)},answers,openConflicts:[],manifest}}));
+ await page.route('**/rest/v1/rpc/world_product_save_and_publish_claim_v1',route=>{const body=route.request().postDataJSON() as Record<string,unknown>;submissions.push(body);answers[String(body.p_attribute_key)]={claimId:'saved',knowledgeState:body.p_knowledge_state,value:body.p_value,visibility:'PUBLIC'};manifest={manifestHash:'a'.repeat(64),worldSnapshot:{spotId,conflicts:[]}};return route.fulfill({json:{manifestHash:'a'.repeat(64)}});});
+ await page.goto(`/spots/${spotId}/edit`);
+ const sections=page.locator('.wk-common-section');
+ await expect(sections.locator('.wk-common-section-heading h3')).toHaveText(['Über den Spot','Adresse & Standort','Kontakt & Links','Öffnungszeiten & Betrieb','Preise & Bezahlung','Platz & Ausstattung','Zugänglichkeit','Besuch & Regeln','Weitere gemeinsame Angaben']);
+ for(const key of Object.keys(answers).filter(key=>key!=='experience.profile'))await expect(page.locator(`[id="wk-editor-${key}"]`)).toHaveCount(1);
+ await expect(page.getByRole('region',{name:'Preise & Bezahlung',exact:true}).locator('[id="wk-editor-operation.price_options"]')).toHaveCount(1);
+ await expect(page.getByRole('region',{name:'Öffnungszeiten & Betrieb',exact:true}).locator('[id="wk-editor-state.current"]')).toHaveCount(1);
+ await expect(page.getByRole('region',{name:'Adresse & Standort',exact:true}).getByRole('heading',{name:'Adresse suchen',exact:true})).toHaveCount(1);
+ await expect(sections.locator('details')).toHaveCount(0);
+ const field=page.locator('[id="field-identity.name"]');await field.locator('input').fill('Beispielhotel am Rhein');await field.getByRole('button',{name:'Übernehmen',exact:true}).click();
+ await expect.poll(()=>submissions.length).toBe(1);expect(submissions[0]).toMatchObject({p_attribute_key:'identity.name',p_value:'Beispielhotel am Rhein'});
+ await expect(field.getByText('Bestätigt',{exact:true})).toBeVisible();
+ await expect(page.locator('.wk-toast.error')).toHaveCount(0);
+ await page.reload();await expect(page.locator('[id="field-identity.name"] input')).toHaveValue('Beispielhotel am Rhein');
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ await page.screenshot({path:info.outputPath(`common-sections-${width}.png`),fullPage:true});
+ await page.getByRole('region',{name:'Preise & Bezahlung',exact:true}).evaluate(node=>node.scrollIntoView({block:'start',behavior:'instant'}));
+ await expect(page.getByRole('region',{name:'Preise & Bezahlung',exact:true}).getByRole('heading',{name:'Preise & Bezahlung',exact:true})).toBeInViewport();
+ await page.screenshot({path:info.outputPath(`common-prices-${width}.png`)});
+});
