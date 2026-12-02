@@ -51,3 +51,32 @@ test('signed preview binds actor, exact targets, values and expiry',()=>{
  const [data,sig]=token.split('.');const altered=JSON.parse(Buffer.from(data,'base64url'));altered.spot=actor;
  assert.throws(()=>readBulkTicket(Buffer.from(JSON.stringify(altered)).toString('base64url')+'.'+sig,actor));
 });
+
+await writeFile(join(dir,'response.mjs'),'export const NextResponse={json:(data,options)=>new Response(JSON.stringify(data),{status:options?.status??200,headers:{"content-type":"application/json",...options?.headers}})};');
+await writeFile(join(dir,'auth.mjs'),'export async function authorizeAdminRequest(){return globalThis.bulkTestAuth;}');
+let routeSource=ts.transpileModule(await readFile(new URL('../app/api/admin/spot-profile-operations/route.ts',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.ES2022,target:ts.ScriptTarget.ES2022}}).outputText;
+for(const [key,name] of [['next/server','response'],['@/lib/server/adminAuthorization','auth'],['@/lib/server/spotBulkPreview','tickets'],['@/lib/spotProfileOverview','overview']])routeSource=routeSource.replaceAll(`'${key}'`,JSON.stringify(pathToFileURL(join(dir,`${name}.mjs`)).href)).replaceAll(`"${key}"`,JSON.stringify(pathToFileURL(join(dir,`${name}.mjs`)).href));
+await writeFile(join(dir,'route.mjs'),routeSource);
+const {POST}=await import(pathToFileURL(join(dir,'route.mjs')));
+const request=body=>new Request('http://fixture.invalid/api/admin/spot-profile-operations',{method:'POST',body:JSON.stringify(body)});
+function fixtureClient(){const calls=[];const d=detail();const client={
+ from:()=>({select:()=>({in:async()=>({data:[{id,name:'Fixture',city:'Basel',status:'approved',header_photo_path:null}],error:null}),eq:()=>({single:async()=>({data:{header_photo_path:null},error:null})})})}),
+ rpc:async(name,args)=>{calls.push({name,args});return {data:name==='world_product_authoring_detail_v1'?d:{status:'APPLIED',replayed:false},error:null};}
+ };return {client,calls};}
+test('API refuses missing authorization, non-Admin and oversized/duplicate selections',async()=>{
+ for(const status of [401,403]){globalThis.bulkTestAuth={ok:false,status,error:'denied'};assert.equal((await POST(request({action:'status',ids:[id]}))).status,status);}
+ const fixture=fixtureClient();globalThis.bulkTestAuth={ok:true,userId:actor,client:fixture.client};
+ for(const body of [{action:'status',ids:[id,id]},{action:'status',ids:Array(26).fill(id)},{action:'other',ids:[id]}])assert.equal((await POST(request(body))).status,400);
+ assert.equal(fixture.calls.length,0);
+});
+test('API preview does not write; apply uses exact signed change and unavailable stays unmeasured',async()=>{
+ process.env.SUPABASE_SERVICE_ROLE_KEY='synthetic-test-signing-key';
+ const fixture=fixtureClient();globalThis.bulkTestAuth={ok:true,userId:actor,client:fixture.client};
+ const preview=await POST(request({action:'preview',ids:[id],operation:crypto.randomUUID(),change:change('capacity.seats_indoor',10)}));
+ assert.equal(preview.status,200);const data=await preview.json();assert.equal(data.rows[0].action,'APPLY');assert.ok(data.rows[0].token);
+ assert.equal(fixture.calls.filter(c=>c.name==='admin_apply_spot_bulk_change_v1').length,0);
+ const applied=await POST(request({action:'apply',token:data.rows[0].token}));assert.equal((await applied.json()).status,'APPLIED');
+ const saved=fixture.calls.find(c=>c.name==='admin_apply_spot_bulk_change_v1');assert.equal(saved.args.p_spot_id,id);assert.equal(saved.args.p_change.value,10);
+ fixture.client.rpc=async()=>({data:null,error:{message:'fixture failure'}});
+ const status=await POST(request({action:'status',ids:[id]}));const row=(await status.json()).rows[0];assert.equal(row.available,false);assert.equal(row.profile,null);assert.deepEqual(row.missing,[]);
+});

@@ -1,8 +1,10 @@
 -- One explicit change per selected Spot, through the existing canonical writers.
 -- The preview is optimistic: a changed profile fails closed, without overwriting it.
+-- Audit identifiers survive a later legitimate Spot/account deletion; no new
+-- foreign key may block the existing deletion/privacy workflows.
 create table world_knowledge_private.admin_bulk_changes_v1 (
- operation_id uuid not null, spot_id uuid not null references public.spots(id),
- actor_id uuid not null references auth.users(id), payload jsonb not null,
+ operation_id uuid not null, spot_id uuid not null,
+ actor_id uuid not null, payload jsonb not null,
  result jsonb not null, created_at timestamptz not null default now(),
  primary key(operation_id,spot_id)
 );

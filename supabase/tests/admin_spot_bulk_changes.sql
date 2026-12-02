@@ -8,7 +8,8 @@ insert into auth.users(instance_id,id,aud,role,email,encrypted_password,raw_app_
 ('00000000-0000-0000-0000-000000000000','ba612002-0000-4000-8000-000000000002','authenticated','authenticated','bulk-user@fixture.invalid','','{}','{}',now(),now());
 update public.profiles set is_admin=true where id='ba612002-0000-4000-8000-000000000001';
 insert into public.spots(id,name,city,lat,lng,status,data_origin) values
-('ba612002-0000-4000-8000-000000000003','Bulk fixture','Basel',47.55,7.58,'approved','REAL');
+('ba612002-0000-4000-8000-000000000003','Bulk fixture','Basel',47.55,7.58,'approved','REAL'),
+('ba612002-0000-4000-8000-000000000004','Second bulk fixture','Basel',47.55,7.58,'approved','REAL');
 select world_knowledge_private.set_product_admin_authoring_control_v1(0,'ON','BULK_TEST');
 select pg_temp.bulk_assert(not has_function_privilege('anon','public.admin_apply_spot_bulk_change_v1(uuid,uuid,jsonb,jsonb)','execute'),'anon can write');
 select pg_temp.bulk_assert(not has_table_privilege('authenticated','world_knowledge_private.admin_bulk_changes_v1','select'),'audit table exposed');
@@ -53,10 +54,21 @@ do $$ declare
  end $$;
 reset role;
 select pg_temp.bulk_assert((select count(*)=2 from world_knowledge_private.admin_bulk_changes_v1 where spot_id='ba612002-0000-4000-8000-000000000003'),'audit/retry count mismatch');
+-- False is a concrete answer, never a missing boolean.
+set local role authenticated;
+do $$ declare spot constant uuid:='ba612002-0000-4000-8000-000000000003';d jsonb;e jsonb;r jsonb;begin
+ perform public.world_product_save_and_publish_claim_v1(spot,'accessibility.step_free_entrance','KNOWN_FALSE','false',now(),p_idempotency_key=>'bulk-false-fixture');
+ d:=public.world_product_authoring_detail_v1(spot);
+ e:=jsonb_build_object('claimId',d#>'{answers,accessibility.step_free_entrance,claimId}','categoryClaimId',d#>'{answers,classification.primary_category,claimId}','manifestHash',d#>'{manifest,manifestHash}','header',null);
+ r:=public.admin_apply_spot_bulk_change_v1(gen_random_uuid(),spot,'{"kind":"FIELD","attributeKey":"accessibility.step_free_entrance","knowledgeState":"KNOWN_TRUE","value":true,"validUntil":null,"mode":"MISSING"}',e);
+ perform pg_temp.bulk_assert(r->>'status'='SKIPPED','false answer was overwritten');
+end $$;
+reset role;
 -- A shared asset is selected without manufacturing gallery photos.
 set local role authenticated;
 insert into storage.objects(bucket_id,name,owner) values('spot-photos','bulk-placeholders/ba612002-0000-4000-8000-000000000001/ba612002-0000-4000-8000-000000000009.jpg',auth.uid());
-do $$ declare spot constant uuid:='ba612002-0000-4000-8000-000000000003'; d jsonb;e jsonb;r jsonb;c jsonb;begin
+do $$ declare spot uuid; d jsonb;e jsonb;r jsonb;c jsonb;begin
+ foreach spot in array array['ba612002-0000-4000-8000-000000000003'::uuid,'ba612002-0000-4000-8000-000000000004'::uuid] loop
  d:=public.world_product_authoring_detail_v1(spot);
  e:=jsonb_build_object('claimId',null,'categoryClaimId',d#>'{answers,classification.primary_category,claimId}','manifestHash',d#>'{manifest,manifestHash}','header',null);
  c:='{"kind":"IMAGE","path":"bulk-placeholders/ba612002-0000-4000-8000-000000000001/ba612002-0000-4000-8000-000000000009.jpg","url":"https://untrusted.invalid/ignored","placeholder":true,"mode":"MISSING"}';
@@ -66,7 +78,9 @@ do $$ declare spot constant uuid:='ba612002-0000-4000-8000-000000000003'; d json
  r:=public.admin_apply_spot_bulk_change_v1(gen_random_uuid(),spot,c,e);
  perform pg_temp.bulk_assert(r->>'status'='APPLIED','shared cover failed');
  perform pg_temp.bulk_assert((select header_photo_path=c->>'path' from public.spots where id=spot),'untrusted URL was used or cover missing');
+ end loop;
  end $$;
 reset role;
+select pg_temp.bulk_assert((select count(*)=2 from public.spots where header_photo_path='bulk-placeholders/ba612002-0000-4000-8000-000000000001/ba612002-0000-4000-8000-000000000009.jpg'),'shared asset was not applied to both selected Spots');
 select pg_temp.bulk_assert(not exists(select 1 from public.spot_photos where spot_id='ba612002-0000-4000-8000-000000000003'),'placeholder manufactured gallery records');
 rollback;
