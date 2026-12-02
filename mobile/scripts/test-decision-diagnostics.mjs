@@ -45,3 +45,27 @@ test("last failure and existing analytics carry only bounded technical fields",a
  storageUnavailable=true;
  await assert.doesNotReject(recordDecisionFailure(error,"LOAD"));
 });
+
+
+test("server reference and status survive local diagnostics without storing an exception payload",async()=>{
+ const error={name:'DecisionProductUnavailableError',code:'decision_nuknuk_output_invalid',httpStatus:502,referenceId:'11111111-1111-4111-8111-111111111111',message:'private prompt'};
+ storageUnavailable=false;await recordDecisionFailure(error,'LOAD');assert.equal((await readLastDecisionFailure()).referenceId,error.referenceId);assert.equal(reports.at(-1).context.reference_id,error.referenceId);
+ const summary=classifyDecisionFailure(error,'LOAD');assert.equal(summary.referenceId,error.referenceId);assert.equal(summary.httpStatus,502);
+ assert.equal(classifyDecisionFailure({...error,referenceId:'private'},'LOAD').referenceId,undefined);
+ assert.equal(JSON.stringify(summary).includes('private'),false);
+});
+
+const copyModule={exports:{}};
+new Function('exports',ts.transpileModule(fs.readFileSync(new URL('../lib/userFacingError.ts',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(copyModule.exports);
+test('technical failures offer manual recovery and never blame a clear wish',()=>{
+ const {decisionFailureRecovery,userFacingError}=copyModule.exports;
+ for(const code of ['decision_nuknuk_unresolved','decision_nuknuk_output_invalid','decision_nuknuk_meaning_invalid']){
+  const recovery=decisionFailureRecovery({code});assert.match(recovery.message,/verheddert/);assert.equal(recovery.action,'RETRY');assert.equal(recovery.label,'Noch einmal versuchen');
+  assert.doesNotMatch(recovery.message,/präzis|konkret|Ergänze|nicht.*verstand/);
+ }
+ assert.match(userFacingError({code:'decision_nuknuk_busy'}),/viel los/);
+ assert.match(userFacingError({code:'decision_request_timeout'}),/zu lange/);
+ assert.match(userFacingError({code:'decision_service_unavailable'}),/nicht erreichbar/);
+ const unsupported=decisionFailureRecovery({code:'decision_unsupported_capability'});assert.equal(unsupported.action,'EDIT');assert.equal(unsupported.label,'Wunsch anpassen');
+ assert.equal(decisionFailureRecovery(new Error('untrusted random provider text')),null);
+});

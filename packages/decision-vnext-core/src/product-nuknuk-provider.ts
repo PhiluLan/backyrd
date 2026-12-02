@@ -7,6 +7,7 @@ import { LibrarianContractError, type LibrarianRequest } from './product-luna-li
 import { applySimpleNuknukDialogue, buildNuknukDialogueUpdate, mergeNuknukDialogueUpdate, splitNuknukDialogue } from './nuknuk-dialogue.js';
 import { librarianConcept } from '@backyrd/world-knowledge-core';
 import { BASEL_DISCOVERY_LOCALITIES } from './product-librarian-geography.js';
+import { validationFailure, type DecisionFailureCause } from './product-failure-diagnostics.js';
 import { calculateNuknukTime } from './nuknuk-temporal.js';
 import type { LibrarianReference } from './product-luna-librarian.js';
 
@@ -108,19 +109,29 @@ die Aktivität nicht ausdrücklich dort stattfinden soll. Bei offenem Termin erf
 «Im Dezember» ist eine Monatsangabe, kein beliebiger Tag im Dezember.
 `;
 
+class NuknukResponseError extends Error {
+  constructor(readonly reason: string) { super(reason); }
+}
+function outputFailure(reason: string) {
+  return new DecisionProductError('DECISION_NUKNUK_OUTPUT_INVALID', 502, 'Da hat sich NukNuk kurz verheddert. Probieren wir’s noch einmal?', { category: 'MODEL_OUTPUT', reason, providerStatus: null });
+}
+
 async function readModelResponse(response: Response): Promise<unknown> {
-  if (!response.body) throw new Error('product_nuknuk_response_invalid');
+  if (!response.body) throw new NuknukResponseError('response_body_missing');
   const reader = response.body.getReader();
   const decoder = new TextDecoder('utf-8', { fatal: true });
   let bytes = 0;
   let text = '';
+  const decode = (value?: Uint8Array, stream = false) => {
+    try { return decoder.decode(value, { stream }); } catch { throw new NuknukResponseError('response_utf8_invalid'); }
+  };
   try {
     while (true) {
       const { done, value } = await reader.read();
-      if (done) return JSON.parse(text + decoder.decode()) as unknown;
+      if (done) return JSON.parse(text + decode()) as unknown;
       bytes += value.byteLength;
-      if (bytes > MAX_RESPONSE_BYTES) throw new Error('product_nuknuk_response_too_large');
-      text += decoder.decode(value, { stream: true });
+      if (bytes > MAX_RESPONSE_BYTES) throw new NuknukResponseError('response_too_large');
+      text += decode(value, true);
     }
   } finally {
     void reader.cancel().catch(() => undefined);
@@ -186,10 +197,10 @@ export function createDecisionProductNuknukProvider(input: {
       const instructions = input.includePurposeInstructions && mode === 'full' && !prompt.instructions.includes("DIALOGAKTUALISIERUNG_")
         ? baseInstructions + "\n" + purposeInstructions : baseInstructions;
       const requestSignal = mode === 'simple' ? AbortSignal.any([signal,AbortSignal.timeout(SIMPLE_SEARCH_TIMEOUT_MS)]) : signal;
-      const unavailable = () => new DecisionProductError('DECISION_UNAVAILABLE', 503, 'NukNuk ist momentan nicht verfügbar. Bitte versuche es später erneut.');
+      const unavailable = (reason = 'provider_network', providerStatus: number | null = null) => new DecisionProductError('DECISION_UNAVAILABLE', 503, 'NukNuk ist gerade nicht erreichbar. Versuch es bitte später noch einmal.', { category: 'TRANSPORT', reason, providerStatus });
       const transportFailure = () => {
         signal.throwIfAborted();
-        if (requestSignal.aborted) return new DecisionProductError('REQUEST_TIMEOUT', 504, 'Die Auswertung hat zu lange gedauert. Bitte versuche es erneut.');
+        if (requestSignal.aborted) return new DecisionProductError('REQUEST_TIMEOUT', 504, 'NukNuk braucht gerade zu lange. Probieren wir’s noch einmal?', { category: 'TIMEOUT', reason: 'provider_timeout', providerStatus: null });
         return unavailable();
       };
       input.onModelCall?.(mode);
@@ -214,22 +225,29 @@ export function createDecisionProductNuknukProvider(input: {
       try { input.onModelTiming?.({queueMs:milliseconds('x-nuknuk-queue-ms'),inferenceMs:milliseconds('x-nuknuk-inference-ms')}); } catch { /* Observability must not change a Decision. */ }
       if (!response.ok) {
         void response.body?.cancel().catch(() => undefined);
-        if (response.status === 429) throw new DecisionProductError('DECISION_NUKNUK_BUSY', 429, 'NukNuk bearbeitet gerade andere Anfragen. Bitte versuche es in einem Moment erneut.');
-        if (response.status === 504) throw new DecisionProductError('REQUEST_TIMEOUT', 504, 'Die Auswertung hat zu lange gedauert. Bitte versuche es erneut.');
-        throw unavailable();
+        if (response.status === 429) throw new DecisionProductError('DECISION_NUKNUK_BUSY', 429, 'Bei NukNuk ist gerade viel los. Versuch es gleich noch einmal.', { category: 'OVERLOAD', reason: 'capacity_exceeded', providerStatus: 429 });
+        if (response.status === 504) throw new DecisionProductError('REQUEST_TIMEOUT', 504, 'NukNuk braucht gerade zu lange. Probieren wir’s noch einmal?', { category: 'TIMEOUT', reason: 'provider_timeout', providerStatus: 504 });
+        throw unavailable('provider_http', response.status);
       }
       let raw: { model?: unknown; choices?: { finish_reason?: unknown; message?: { content?: unknown; refusal?: unknown } }[] } | null;
-      try { raw = await readModelResponse(response) as typeof raw; } catch { throw transportFailure(); }
+      try { raw = await readModelResponse(response) as typeof raw; } catch (error) {
+        if (requestSignal.aborted || signal.aborted) throw transportFailure();
+        if (error instanceof NuknukResponseError) throw outputFailure(error.reason);
+        if (error instanceof SyntaxError) throw outputFailure('response_json_invalid');
+        throw transportFailure();
+      }
       requestSignal.throwIfAborted();
       const choice = Array.isArray(raw?.choices) && raw.choices.length === 1 ? raw.choices[0] : undefined;
-      if (raw?.model !== input.model || choice?.finish_reason !== 'stop' || choice.message?.refusal || typeof choice.message?.content !== 'string') {
-        throw unavailable();
-      }
+      if (raw?.model !== input.model) throw outputFailure('model_identity_mismatch');
+      if (!choice) throw outputFailure('choice_invalid');
+      if (choice.message?.refusal) throw outputFailure('model_refusal');
+      if (choice.finish_reason !== 'stop') throw outputFailure('output_incomplete');
+      if (typeof choice.message?.content !== 'string') throw outputFailure('content_missing');
       return choice.message.content;
     }
     const dialogue = splitNuknukDialogue(query);
     if (input.searchProfile === 'r10' && dialogue) {
-      throw new DecisionProductError('DECISION_NUKNUK_UNRESOLVED', 422, 'Diese Dialogänderung benötigt den bestehenden Dialogdienst.');
+      throw new DecisionProductError('DECISION_UNSUPPORTED_CAPABILITY', 422, 'Diese Änderung können wir noch nicht zuverlässig berücksichtigen.', { category: 'UNSUPPORTED', reason: 'dialogue_profile_unsupported', providerStatus: null });
     }
     if (dialogue) input.onDialogue?.();
     const latestTurn = dialogue?.turns.at(-1);
@@ -238,8 +256,9 @@ export function createDecisionProductNuknukProvider(input: {
         (prompt, userInput) => complete(prompt, userInput, 'dialogue'), input.clarifyDialogue).catch(error => {
           if (error instanceof DecisionProductError) throw error;
           signal.throwIfAborted();
-          return null;
+          throw outputFailure('dialogue_route_invalid');
         });
+      if (route === null) throw outputFailure('dialogue_route_invalid');
       signal.throwIfAborted();
       if (route === 'NEW_SEARCH') {
         throw new DecisionProductError('DECISION_NUKNUK_NEW_PLAN', 422, 'Möchtest du für den neuen Plan suchen?');
@@ -318,17 +337,19 @@ export function createDecisionProductNuknukProvider(input: {
     } catch (error) {
       signal.throwIfAborted();
       if (error instanceof DecisionProductError) throw error;
-      throw new DecisionProductError('DECISION_NUKNUK_UNRESOLVED', 422, 'Ich konnte deinen Suchwunsch noch nicht sicher verstehen. Kannst du ihn etwas konkreter beschreiben?');
+      const diagnostic: DecisionFailureCause = validationFailure(error);
+      throw new DecisionProductError(diagnostic.category === 'SEMANTIC' ? 'DECISION_NUKNUK_MEANING_INVALID' : diagnostic.category === 'INTERNAL' ? 'DECISION_UNAVAILABLE' : 'DECISION_NUKNUK_OUTPUT_INVALID', diagnostic.category === 'INTERNAL' ? 503 : 502, 'Da hat sich NukNuk kurz verheddert. Probieren wir’s noch einmal?', diagnostic);
     }
     if (result.requestState !== 'EXECUTABLE' || !result.plan) {
       if (result.clarification && (result.requestState === 'NEEDS_CLARIFICATION' || !result.boundary
           || result.boundary === 'UNSUPPORTED_OUTDOOR_COMPONENT_SCOPE' || result.boundary === 'UNSUPPORTED_BOOKING_SCOPE')) {
         return { meaning: null, clarification: result.clarification.question };
       }
-      const message = result.requestState === 'UNSUPPORTED_CAPABILITY'
-        ? 'Eine wichtige Bedingung können wir mit unseren Spotdaten derzeit nicht bestätigen.'
-        : 'Was möchtest du am liebsten machen? Ein kurzer Zusatz zu deinem Wunsch genügt.';
-      throw new DecisionProductError('DECISION_NUKNUK_UNRESOLVED', 422, message);
+      if (result.requestState === 'UNSUPPORTED_CAPABILITY') throw new DecisionProductError('DECISION_UNSUPPORTED_CAPABILITY', 422,
+        'Eine wichtige Bedingung können wir mit unseren Spotdaten noch nicht prüfen. Möchtest du deinen Wunsch anpassen?',
+        { category: 'UNSUPPORTED', reason: result.boundary?.toLowerCase() ?? 'unsupported_capability', providerStatus: null });
+      throw new DecisionProductError('DECISION_NUKNUK_OUTPUT_INVALID', 502, 'Da hat sich NukNuk kurz verheddert. Probieren wir’s noch einmal?',
+        { category: 'CONTRACT', reason: 'meaning_not_executable', providerStatus: null });
     }
     return result.clarification ? { meaning: result.plan, clarification: result.clarification.question } : result.plan;
   };

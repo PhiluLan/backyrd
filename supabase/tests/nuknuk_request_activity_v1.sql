@@ -45,4 +45,58 @@ begin
   end if;
 end $$;
 
+-- The same service-only RPC retains a fixed diagnostic and the independent
+-- support reference. No query, actor or Product request identifier is needed.
+set local role service_role;
+do $$
+declare diagnostic jsonb := '{"version":1,"category":"CONTRACT","reason":"duplicate_id","referenceId":"11111111-1111-4111-8111-111111111111","providerStatus":null,"code":"DECISION_NUKNUK_OUTPUT_INVALID","model":"nuknuk-9b-r14","profile":"r12","weightsHash":null,"location":"$.facts"}'::jsonb;
+  invalid jsonb; overview jsonb;
+begin
+  insert into public.backyrd_nuknuk_request_activity_v1(outcome,path,clarification,model_calls,total_ms,failure_stage,failure_diagnostic)
+    values ('ERROR','FULL',false,1,1250,'INTERPRETATION',diagnostic);
+  overview := public.backyrd_nuknuk_activity_overview_v1();
+  if not exists (select 1 from jsonb_array_elements(overview->'recent') row where row->'failure_diagnostic' = diagnostic) then
+    raise exception 'authorized overview dropped the concrete validator reason';
+  end if;
+  foreach invalid in array array[
+    diagnostic || '{"prompt":"not permitted"}'::jsonb,
+    diagnostic || '{"rawResponse":"not permitted"}'::jsonb,
+    diagnostic || '{"userId":"not permitted"}'::jsonb,
+    diagnostic || '{"requestId":"not permitted"}'::jsonb,
+    diagnostic || '{"providerStatus":"401"}'::jsonb,
+    diagnostic || '{"referenceId":"user text"}'::jsonb,
+    diagnostic || '{"model":"https://private-endpoint/"}'::jsonb,
+    diagnostic || '{"category":"USER_MISUNDERSTOOD"}'::jsonb,
+    diagnostic - 'reason'
+  ] loop
+    begin
+      insert into public.backyrd_nuknuk_request_activity_v1(outcome,path,clarification,model_calls,total_ms,failure_diagnostic)
+        values ('ERROR','FULL',false,1,1,invalid);
+      raise exception 'unbounded operational payload accepted';
+    exception when check_violation then null; end;
+  end loop;
+end $$;
+reset role;
+
+set local role authenticated;
+do $$ begin
+  begin
+    insert into public.backyrd_nuknuk_request_activity_v1(outcome,path,clarification,model_calls,total_ms)
+      values ('ERROR','FULL',false,1,1);
+    raise exception 'authenticated can write operational diagnostics';
+  exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+set local role anon;
+do $$ begin
+  begin perform public.backyrd_nuknuk_activity_overview_v1(); raise exception 'anon can read diagnostics';
+  exception when insufficient_privilege then null; end;
+  begin
+    insert into public.backyrd_nuknuk_request_activity_v1(outcome,path,clarification,model_calls,total_ms)
+      values ('ERROR','FULL',false,1,1);
+    raise exception 'anon can write diagnostics';
+  exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+
 rollback;

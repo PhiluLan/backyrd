@@ -1,3 +1,4 @@
+import type { NuknukFailureDiagnostic } from "./product-failure-diagnostics.js";
 import type { DecisionProductRuntimeTiming } from "./product-decision.js";
 import type { DecisionProductResponse } from "./product-v1-contracts.js";
 import type { NuknukActivityOutcome, NuknukActivityRow } from "./admin-nuknuk-activity.js";
@@ -17,7 +18,7 @@ function failureOutcome(code: string | undefined): NuknukActivityOutcome {
 
 export function summarizeNuknukActivity(input: {
   response?: Pick<DecisionProductResponse, "primaryCandidateId" | "candidates" | "clarification">;
-  failure?: { stage: string; code: string };
+  failure?: { stage: string; code: string; diagnostic?: NuknukFailureDiagnostic };
   stages: readonly DecisionProductRuntimeTiming[];
   calls: readonly ("full" | "dialogue" | "simple")[];
   dialogue: boolean;
@@ -40,6 +41,7 @@ export function summarizeNuknukActivity(input: {
     model_ms: calls.length === 0 ? 0 : input.modelDurationMs ?? null,
     librarian_ms: stages.find(stage => stage.stage === "EVALUATION")?.operationMs ?? null,
     total_ms: Math.round(input.elapsedMs),
+    failure_diagnostic: failure?.diagnostic ?? null,
     failure_stage: outcome === "TIMEOUT" || outcome === "ERROR" || outcome === "UNRESOLVED"
       ? failureStages.find(stage => stage === failure?.stage) ?? null : null,
   };

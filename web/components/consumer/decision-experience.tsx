@@ -1,5 +1,6 @@
 "use client";
 
+import { decisionFailureRecovery, type DecisionFailureRecovery } from "../../../mobile/lib/userFacingError";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
@@ -187,6 +188,7 @@ export function DecisionExperience() {
   const [loading, setLoading] = useState(false);
   const [elapsed, setElapsed] = useState(0);
   const [error, setError] = useState<string | null>(null);
+  const [errorRecovery, setErrorRecovery] = useState<DecisionFailureRecovery | null>(null);
   const [offTopic, setOffTopic] = useState(false);
   const [newPlan, setNewPlan] = useState<string | null>(null);
   const [history, setHistory] = useState<WohinHistoryEntry[]>([]);
@@ -431,15 +433,11 @@ export function DecisionExperience() {
       } else if (cause instanceof DecisionWebDialogue && next.reply) {
         if (cause.route === "NEW_PLAN") setNewPlan(next.reply);
         else setOffTopic(true);
-      } else if (
-        cause instanceof Error &&
-        cause.message === "decision_nuknuk_unresolved"
-      ) {
-        setOffTopic(true);
-      } else
-        setError(
-          "Das hat gerade nicht geklappt. Dein Wunsch bleibt hier — versuch es noch einmal.",
-        );
+      } else {
+        const recovery = decisionFailureRecovery(cause);
+        setErrorRecovery(recovery);
+        setError(recovery?.message ?? "Das hat gerade nicht geklappt. Dein Wunsch bleibt hier – versuch es noch einmal.");
+      }
     } finally {
       clearTimeout(timeout);
       if (version === revision.current && id === actor.current) {
@@ -752,10 +750,11 @@ export function DecisionExperience() {
                       <p>{error}</p>
                       <Button
                         onClick={() => {
-                          if (attempt.current) void search(attempt.current);
+                          if (errorRecovery?.action === "EDIT") reset(conversation?.wish ?? attempt.current?.text ?? draft);
+                          else if (attempt.current) void search(attempt.current);
                         }}
                       >
-                        Erneut versuchen
+                        {errorRecovery?.label ?? "Noch einmal versuchen"}
                       </Button>
                     </div>
                   )}

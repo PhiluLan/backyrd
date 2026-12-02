@@ -1,3 +1,4 @@
+import { nuknukFailureDiagnostic, type DecisionFailureReport, type NuknukFailureDiagnostic } from "../../../packages/decision-vnext-core/dist/product-failure-diagnostics.js";
 import { createClient } from "npm:@supabase/supabase-js@2.112.4";
 import {
   createDecisionProductProductionPorts,
@@ -168,10 +169,11 @@ Deno.serve(async (request: Request) => {
     const traceUser = Deno.env.get("BACKYRD_NUKNUK_PERSONAL_USER_ID");
     const config = configuration(true);
     const started = performance.now();
+    const referenceId = crypto.randomUUID();
     let selectedNuknuk = false;
     let dialogue = false;
     let completed: DecisionProductResponse | undefined;
-    let failure: { stage: string; code: string } | undefined;
+    let failure: { stage: string; code: string; diagnostic?: NuknukFailureDiagnostic } | undefined;
     const calls: ("full" | "dialogue" | "simple")[] = [];
     const searchProfile = "r12";
     let nativeModelMs = 0;
@@ -188,7 +190,7 @@ Deno.serve(async (request: Request) => {
         timingResponses++;
         if (timing.inferenceMs === null) nativeTimingKnown = false;
         else nativeModelMs += timing.inferenceMs;
-        console.info(JSON.stringify({event:"nuknuk_model_timing",queueMs:timing.queueMs,inferenceMs:timing.inferenceMs}));
+        console.info(JSON.stringify({event:"nuknuk_model_timing",referenceId,queueMs:timing.queueMs,inferenceMs:timing.inferenceMs}));
       },
       onDialogue: () => { dialogue = true; },
       fastSimpleSearch: Deno.env.get("BACKYRD_NUKNUK_FAST_SIMPLE_SEARCH") !== "false",
@@ -232,16 +234,20 @@ Deno.serve(async (request: Request) => {
         if (mayReturnTrace) handoff = meaning;
         return ports.evaluate(input, actor, signal, meaning);
       },
-      diagnostics: { reportResult(result) {
+      diagnostics: { referenceId, reportResult(result) {
         if (selectedNuknuk) completed = result;
-      }, reportFailure(stage, code) {
-        if (selectedNuknuk) failure = { stage, code };
+      }, reportFailure(stage, code, report?: DecisionFailureReport) {
+        const diagnostic = report ? nuknukFailureDiagnostic(report, code, {
+          model: selectedNuknuk ? Deno.env.get("BACKYRD_NUKNUK_MODEL") ?? "" : "", profile: searchProfile,
+          weightsHash: selectedNuknuk ? Deno.env.get("BACKYRD_NUKNUK_WEIGHTS_HASH") : undefined,
+        }) : undefined;
+        if (selectedNuknuk) failure = { stage, code, diagnostic };
         // Fixed-shape operational signal only: no token, actor, query text, or SQL error detail.
-        console.error(JSON.stringify({ event: "decision_vnext_failure", stage, code }));
+        console.error(JSON.stringify({ event: "decision_vnext_failure", stage, code, ...(diagnostic ? { diagnostic } : {}) }));
       }, reportTimings(outcome, stages) {
         // Latency diagnostics contain only fixed stage names and rounded durations.
         // They never include a user, prompt, spot, credential, or model payload.
-        console.info(JSON.stringify({ event: "decision_vnext_timing", outcome, stages }));
+        console.info(JSON.stringify({ event: "decision_vnext_timing", referenceId, outcome, stages }));
         if (!selectedNuknuk) return;
         const row = summarizeNuknukActivity({
           response: completed, failure, stages, calls, dialogue, modelDurationMs: nativeTimingKnown && timingResponses === calls.length ? nativeModelMs : null, elapsedMs: performance.now() - started,

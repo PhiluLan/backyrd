@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabaseClient";
-import type { NuknukActivityOverview, NuknukActivityRow } from "../../../packages/decision-vnext-core/src/admin-nuknuk-activity";
+import { parseNuknukFailureDiagnostic, type NuknukActivityOverview, type NuknukActivityRow } from "../../../packages/decision-vnext-core/src/admin-nuknuk-activity";
 import styles from "./status.module.css";
 
 const outcomes: Record<NuknukActivityRow["outcome"], string> = {
@@ -12,7 +12,7 @@ const outcomes: Record<NuknukActivityRow["outcome"], string> = {
   CLARIFICATION: "Rückfrage",
   NEW_PLAN: "Neuer Suchwunsch",
   OFF_TOPIC: "Ausserhalb der Ortssuche",
-  UNRESOLVED: "Suchwunsch unklar",
+  UNRESOLVED: "Verarbeitung nicht abgeschlossen",
   TIMEOUT: "Zeitlimit",
   ERROR: "Fehler",
 };
@@ -34,18 +34,34 @@ const failureStages: Record<NonNullable<NuknukActivityRow["failure_stage"]>, str
   FINAL_OUTPUT: "Ausgabe",
 };
 
+const failureCategories = {
+  TRANSPORT: "Provider / Verbindung", MODEL_OUTPUT: "Modellausgabe", CONTRACT: "Vertragsprüfung",
+  SEMANTIC: "Bedeutungsprüfung", UNSUPPORTED: "Nicht unterstützte Fähigkeit", OVERLOAD: "Ausgelastet",
+  TIMEOUT: "Zeitlimit", SEARCH_DATA: "Suche / Spotdaten", INTERNAL: "Interner Fehler",
+} as const;
+
 const numbers = new Intl.NumberFormat("de-CH");
 const seconds = new Intl.NumberFormat("de-CH", { maximumFractionDigits: 2 });
 const localTime = new Intl.DateTimeFormat("de-CH", { timeZone: "Europe/Zurich", dateStyle: "short", timeStyle: "medium" });
 const time = (ms: number | null) => ms === null ? "–" : ms < 1000 ? `${numbers.format(ms)} ms` : `${seconds.format(ms / 1000)} s`;
 
 function RequestRow({ row }: { row: NuknukActivityRow }) {
+  const diagnostic = parseNuknukFailureDiagnostic(row.failure_diagnostic);
   return <tr>
     <td><time dateTime={row.recorded_at}>{localTime.format(new Date(row.recorded_at))}</time></td>
     <td>
       <strong data-outcome={row.outcome}>{outcomes[row.outcome]}</strong>
       {row.clarification && row.outcome !== "CLARIFICATION" && <small>Mit Rückfrage</small>}
       {row.failure_stage && <small>Bei {failureStages[row.failure_stage]}</small>}
+      {diagnostic ? <details><summary>{failureCategories[diagnostic.category]}</summary>
+        <small>Code: <code>{diagnostic.code}</code></small>
+        <small>Grund: <code>{diagnostic.reason}</code></small>
+        {diagnostic.location && <small>Feld: <code>{diagnostic.location}</code></small>}
+        {diagnostic.providerStatus !== null && <small>Provider HTTP {diagnostic.providerStatus}</small>}
+        <small>Referenz: <code>{diagnostic.referenceId}</code></small>
+        <small>{diagnostic.model ?? "Modell nicht aufgezeichnet"} · {diagnostic.profile}</small>
+        {diagnostic.weightsHash && <small>Konfigurierte Gewichte: <code>{diagnostic.weightsHash}</code></small>}
+      </details> : row.failure_stage ? <small>Genauer Grund wurde nicht aufgezeichnet.</small> : null}
     </td>
     <td>{paths[row.path]}<small>{row.model_calls} {row.model_calls === 1 ? "Modellaufruf" : "Modellaufrufe"}</small></td>
     <td>{time(row.model_ms)}</td>

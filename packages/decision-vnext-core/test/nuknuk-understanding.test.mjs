@@ -102,7 +102,7 @@ test('the existing bounded model repair receives a source-budget defect and neve
     return new Response(JSON.stringify({model:'synthetic',choices:[{finish_reason:'stop',message:{content:JSON.stringify(calls===2&&repairSucceeds?raw('LT','PREFERRED'):raw('GTE','REQUIRED'))}}]}));}});
   const result=await exercise({text:'Gemütlich essen, möglichst unter 30 Franken pro Person.',catalog:[binding(8001,profile())],understandOverride:provider});
   assert.equal(calls,2);
-  assert.equal(result.status,repairSucceeds?200:422);
+  assert.equal(result.status,repairSucceeds?200:502);
   if(!repairSucceeds)assert.equal(result.reads,0,'a reversed budget must never reach catalog matching');
  }
 });
@@ -1541,7 +1541,7 @@ test('an opt-in compact repair retries invalid meaning once and preserves the or
       assert.equal(payloads[0].messages[1].content,payloads[1].messages[1].content);
       assert.match(payloads[1].messages[0].content,/Wetter nur übernehmen/);
     } else {
-      await assert.rejects(pending,{code:'DECISION_NUKNUK_UNRESOLVED'});
+      await assert.rejects(pending,{code:'DECISION_NUKNUK_OUTPUT_INVALID'});
       assert.equal(payloads.length,1);
     }
   }

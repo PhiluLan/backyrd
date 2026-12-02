@@ -143,3 +143,15 @@ test('location role distinguishes search context from a selected destination',()
  for(const targetCityRole of ['SEARCH_CONTEXT','REQUIRED_DESTINATION'])assert.equal(validateDecisionProductRequest({...request,explicit:{...request.explicit,targetCityRole}}).explicit.targetCityRole,targetCityRole);
  assert.throws(()=>validateDecisionProductRequest({...request,explicit:{...request.explicit,targetCityRole:'IGNORE_CITY'}}),/targetCityRole_invalid/);
 });
+
+
+test("technical Product failures retain their class and bounded reference without exposing internal causes",async()=>{
+ for(const [wire,code]of Object.entries({DECISION_NUKNUK_OUTPUT_INVALID:'decision_nuknuk_output_invalid',DECISION_NUKNUK_MEANING_INVALID:'decision_nuknuk_meaning_invalid',REQUEST_TIMEOUT:'decision_request_timeout',DECISION_NUKNUK_BUSY:'decision_nuknuk_busy',DECISION_UNSUPPORTED_CAPABILITY:'decision_unsupported_capability',DECISION_UNAVAILABLE:'decision_service_unavailable'})){
+  const error=decisionProductInputFailure({contractVersion:'backyrd.decision-vnext.product-error@1.0',status:'UNAVAILABLE',legacyFallbackUsed:false,error:{code:wire,message:'private provider text',reason:'private',referenceId:'11111111-1111-4111-8111-111111111111'}});
+  assert.equal(error.code,code);assert.equal(error.referenceId,'11111111-1111-4111-8111-111111111111');
+  await assert.rejects(executeDecisionProductSingleRoute({binding,request,invoke:async()=>{throw error;}}),e=>e===error);
+  assert.doesNotMatch(JSON.stringify(error),/private/);
+ }
+ const invalid=decisionProductInputFailure({contractVersion:'backyrd.decision-vnext.product-error@1.0',status:'UNAVAILABLE',legacyFallbackUsed:false,error:{code:'DECISION_UNAVAILABLE',referenceId:'private query'}});
+ assert.equal(invalid.referenceId,undefined);
+});

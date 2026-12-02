@@ -40,7 +40,7 @@ test('an update cannot overwrite an unrelated family merely by copying its ident
    :{changes:[{id:'goal',quote:'Auch WLAN ist wichtig.',fact:fact('goal','offer.facility','wifi')}]};
   return Response.json({model:options.model,choices:[{finish_reason:'stop',message:{content:JSON.stringify(raw)}}]});
  }});
- await assert.rejects(understand(input('Essen gehen in Basel. Ergänzung: Auch WLAN ist wichtig.'),{},new AbortController().signal),e=>e.code==='DECISION_NUKNUK_UNRESOLVED');
+ await assert.rejects(understand(input('Essen gehen in Basel. Ergänzung: Auch WLAN ist wichtig.'),{},new AbortController().signal),e=>e.code==='DECISION_NUKNUK_OUTPUT_INVALID'&&e.diagnostic.reason==='nuknuk_dialogue_family_changed');
  assert.equal(calls,2);
 });
 
@@ -70,7 +70,7 @@ test('routing overload and atomic transport failures remain availability errors 
   // The deterministic base requires no call, so without routing the failure
   // occurs specifically while completing the atomic update.
   await assert.rejects(understand(input('Essen gehen heute Abend in Basel. Ergänzung: Auch WLAN ist wichtig.'),{},new AbortController().signal),
-   e=>e.code===(failure==='busy'?'DECISION_NUKNUK_BUSY':'DECISION_UNAVAILABLE')&&e.status===(failure==='busy'?429:503));
+   e=>e.code===(failure==='busy'?'DECISION_NUKNUK_BUSY':failure==='envelope'?'DECISION_NUKNUK_OUTPUT_INVALID':'DECISION_UNAVAILABLE')&&e.status===(failure==='busy'?429:failure==='envelope'?502:503));
   assert.equal(calls,1);
  }
 });
@@ -125,4 +125,99 @@ test('R12 atomic instructions retain the exact reference prefix without duplicat
  assert.match(update.instructions,/DIALOGAKTUALISIERUNG_R12/);
  assert.doesNotMatch(update.instructions,/ORIGINALGEBUNDENE GELDGRENZE|KOMPAKTE SUCHÜBERGABE/);
  assert.ok(update.instructions.length<prompt.instructions.length);
+});
+
+// Operational diagnosis is exercised through the real HTTP handler and activity
+// projection. All model/HTTP faults below are injected locally; no live Decision.
+const coffeeWish = 'Wo kann ich heute Vormittag in Basel gemütlich Kaffee trinken?';
+const operationalOptions = {...options, fastSimpleSearch:false, now:()=>new Date('2026-12-02T07:00:00Z')};
+const fixedFact=(id,key,value,modality='REQUIRED')=>({id,key,value,modality,basis:'EXPLICIT',subjectIds:[]});
+const coffeeMeaning=()=>({meaning:{facts:[
+ fixedFact('place','location.destination',{text:'Basel'}),
+ fixedFact('coffee','food.drink',{text:'coffee'}),
+ fixedFact('visit','time.visit_intent',{kind:'DAYS_FROM_TODAY',days:0}),
+ fixedFact('morning','time.day_phase',{phase:'MORNING',timezone:'Europe/Zurich'}),
+ fixedFact('mood','atmosphere.character',{text:'cozy'}),
+]}});
+const reply=raw=>Response.json({model:options.model,choices:[{finish_reason:'stop',message:{content:JSON.stringify(raw)}}]});
+
+test('clear coffee question and natural variants accept a valid bounded morning handoff',async()=>{
+ for(const wish of [coffeeWish,'Heute Vormittag gemütlich Kaffee trinken in Basel.','Wo gibts heute Vormittag einen gemütlichen Kaffee in Basel?']){
+  let calls=0;
+  const understand=createDecisionProductNuknukProvider({...operationalOptions,fetchImpl:async()=>{calls++;return reply(coffeeMeaning());}});
+  const meaning=await understand(input(wish),{},new AbortController().signal);
+  assert.equal(calls,1);
+  assert.equal(meaning.facts.find(f=>f.key==='time.date').value.date,'2026-12-02');
+  assert.equal(meaning.facts.find(f=>f.key==='time.day_phase').value.phase,'MORNING');
+  assert.equal(meaning.facts.find(f=>f.key==='location.destination').value.text,'Basel');
+  assert.equal(meaning.facts.find(f=>f.key==='food.drink').value.text,'coffee');
+ }
+});
+
+const diagnosticFaults=[
+ ['search-data',()=>reply(coffeeMeaning()),503,'SEARCH_DATA','product_runtime_context_invalid',null,coffeeWish,true],
+ ['deadline',init=>new Promise((_resolve,reject)=>init.signal.addEventListener('abort',()=>reject(init.signal.reason),{once:true})),504,'TIMEOUT','deadline_exceeded',null,coffeeWish,false,true],
+ ['semantic-budget',()=>reply(coffeeMeaning()),502,'SEMANTIC','nuknuk_source_budget_contradicted',null,'Kaffee trinken in Basel für höchstens 10 Franken.'],
+ ['unsupported-traces',()=>{const m=coffeeMeaning();m.meaning.facts[1]=fixedFact('meal','food.meal',{text:'meal'});return reply(m);},422,'UNSUPPORTED','unsupported_food_trace_verification',null,'Essen gehen in Basel. Spuren von Sesam sind nicht erlaubt.'],
+ ['network',()=>{throw Error('private prompt, credential and URL');},503,'TRANSPORT','provider_network'],
+ ['http',()=>new Response(null,{status:502}),503,'TRANSPORT','provider_http',502],
+ ['credentials',()=>new Response(null,{status:401}),503,'TRANSPORT','provider_http',401],
+ ['busy',()=>new Response(null,{status:429}),429,'OVERLOAD','capacity_exceeded',429],
+ ['upstream-timeout',()=>new Response(null,{status:504}),504,'TIMEOUT','provider_timeout',504],
+ ['missing-body',()=>new Response(null),502,'MODEL_OUTPUT','response_body_missing'],
+ ['bad-envelope-json',()=>new Response('not JSON: private prompt and credential'),502,'MODEL_OUTPUT','response_json_invalid'],
+ ['oversize',()=>new Response('x'.repeat(65537)),502,'MODEL_OUTPUT','response_too_large'],
+ ['invalid-utf8',()=>new Response(new Uint8Array([255,255])),502,'MODEL_OUTPUT','response_utf8_invalid'],
+ ['wrong-model',()=>Response.json({model:'private-other-model',choices:[]}),502,'MODEL_OUTPUT','model_identity_mismatch'],
+ ['truncated',()=>Response.json({model:options.model,choices:[{finish_reason:'length'}]}),502,'MODEL_OUTPUT','output_incomplete'],
+ ['refusal',()=>Response.json({model:options.model,choices:[{finish_reason:'stop',message:{refusal:'private reason'}}]}),502,'MODEL_OUTPUT','model_refusal'],
+ ['content-json',()=>Response.json({model:options.model,choices:[{finish_reason:'stop',message:{content:'private non-JSON response'}}]}),502,'MODEL_OUTPUT','model_json_invalid'],
+ ['duplicate-id',()=>{const m=coffeeMeaning();m.meaning.facts[1].id='place';return reply(m);},502,'CONTRACT','duplicate_id'],
+ ['invalid-shape',()=>reply({meaning:{}}),502,'CONTRACT','nuknuk_r12_output_invalid'],
+];
+for(const [name,fetchImpl,status,category,reason,providerStatus=null,wish=coffeeWish,searchFailure=false,deadline=false]of diagnosticFaults) test(`injected ${name} retains its precise cause through HTTP and Admin activity without payloads`,async()=>{
+ const {createDecisionProductHttpHandler}=await import('../dist/product-decision.js');
+ const {nuknukFailureDiagnostic}=await import('../dist/product-failure-diagnostics.js');
+ const {decisionProductInputFailure}=await import('../../../mobile/packages/product-decision-contract/src/index.mjs');
+ let calls=0, failure;
+ const understand=createDecisionProductNuknukProvider({...operationalOptions,fetchImpl:async(_url,init)=>{calls++;return fetchImpl(init);}});
+ const handler=createDecisionProductHttpHandler({
+  auth:{authenticate:async()=>({userId:'fixture-actor',subjectBindingHash:'a'.repeat(64)})},
+  rateLimit:{consume:async()=>true},control:{timeoutMilliseconds:deadline?5:2000,maxRequestBytes:16384,assertBoundary(){}},
+  understand,evaluate:()=>{if(searchFailure)throw Error('product_runtime_context_invalid');return assert.fail('invalid meaning must never reach the Librarian');},
+  diagnostics:{reportFailure:(stage,code,report)=>{failure={stage,code,diagnostic:nuknukFailureDiagnostic(report,code,{model:options.model,profile:'r12',weightsHash:'b'.repeat(64)})};}},
+ });
+ const response=await handler(new Request('https://fixture.invalid/decision',{method:'POST',headers:{authorization:'Bearer fixture'},body:JSON.stringify({...input(wish),contractVersion:'backyrd.decision-vnext.product-request@1.0',requestId:`fixture-${name}`,idempotencyKey:`fixture-${name}`})}));
+ const body=await response.json();
+ assert.equal(response.status,status);
+ assert.equal(calls,1,'there is no automatic retry or alternate provider');
+ assert.equal(failure.stage,searchFailure?'EVALUATION':'INTERPRETATION');
+ assert.equal(failure.diagnostic.category,category);assert.equal(failure.diagnostic.reason,reason);assert.equal(failure.diagnostic.providerStatus,providerStatus);
+ assert.equal(body.error.referenceId,failure.diagnostic.referenceId);
+ assert.match(body.error.referenceId,/^[0-9a-f-]{36}$/);
+ const activity=summarizeNuknukActivity({failure,calls:['full'],dialogue:false,stages:[],elapsedMs:100});
+ assert.deepEqual(activity.failure_diagnostic,failure.diagnostic);
+ assert.equal(activity.failure_diagnostic.model,options.model);
+ assert.equal(activity.failure_diagnostic.profile,'r12');
+ const client=decisionProductInputFailure(body);
+ assert.equal(client.referenceId,body.error.referenceId);
+ assert.doesNotMatch(JSON.stringify({body,activity}),/private|fixture-actor|Wo kann ich|food\.drink|fixture-secret/);
+ assert.equal('reason' in body.error,false,'internal causes stay out of the public error');
+});
+
+test('unknown exceptions and model-created field names never enter diagnostic details',async()=>{
+ const {validationFailure,safeFailureCause,runtimeFailure,NuknukMeaningContractError}=await import('../dist/product-failure-diagnostics.js');
+ const {ContractValidationError}=await import('../dist/schema.js');
+ const unknown=validationFailure(Error('private-query-and-key'));
+ assert.equal(runtimeFailure(Error('decision_vnext_configuration_missing:BACKYRD_NUKNUK_API_KEY'),'DECISION_UNAVAILABLE','INTERPRETATION').reason,'nuknuk_api_key_configuration_missing');
+ assert.equal(runtimeFailure(Error('librarian_provider_authority_invalid'),'DECISION_UNAVAILABLE','EVALUATION').reason,'librarian_provider_authority_invalid');
+ assert.equal(unknown.reason,'validation_unknown');
+ const schema=validationFailure(new ContractValidationError('$.private_user_text','unknown field'));
+ assert.equal(schema.reason,'schema_unknown_field');assert.equal(schema.location,null);
+ const known=validationFailure(new ContractValidationError('$.meaning.facts[0].value','expected string'));
+ assert.equal(known.location,'$.meaning.facts[0].value');assert.equal(known.reason,'schema_expected_type');
+ const semantic=validationFailure(new NuknukMeaningContractError('CONCEPT_FAMILY_MISMATCH'));
+ assert.equal(semantic.category,'SEMANTIC');assert.equal(semantic.reason,'meaning_concept_family_mismatch');
+ assert.equal(safeFailureCause({...unknown,reason:'private_user_text',location:'$.private_user_text'}).reason,'validation_unknown');
+ assert.doesNotMatch(JSON.stringify([unknown,schema,known,semantic]),/private/);
 });

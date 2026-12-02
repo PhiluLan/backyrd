@@ -37,7 +37,7 @@ test('ordinary users, browsers and caller-provided prompts cannot invoke interna
 });
 test('invalid model output never becomes a successful internal run',async()=>{
  const handler=createInternalMeaningPreviewHandler({endpoint:'https://nuknuk.fixture.test/v1/chat/completions',model:'nuknuk-9b-r14',authorize:()=>true,apiKey:'provider-secret',codeIdentity:{mode:'INTERNAL_PREVIEW_CURRENT_BUILD'},fetchImpl:async()=>Response.json({model:'nuknuk-9b-r14',choices:[]})});
- const r=await handler(http());assert.equal(r.status,503);assert.deepEqual(await r.json(),{error:'internal_model_unavailable',modelCalls:1,translationAttempts:[],providerResponses:[{status:200}],failureCode:'DECISION_UNAVAILABLE',codeIdentity:{mode:'INTERNAL_PREVIEW_CURRENT_BUILD'}});
+ const r=await handler(http());assert.equal(r.status,503);assert.deepEqual(await r.json(),{error:'internal_model_unavailable',modelCalls:1,translationAttempts:[],providerResponses:[{status:200}],failureCode:'DECISION_NUKNUK_OUTPUT_INVALID',diagnostic:{category:'MODEL_OUTPUT',reason:'choice_invalid',providerStatus:null,location:null},codeIdentity:{mode:'INTERNAL_PREVIEW_CURRENT_BUILD'}});
 });
 test('local full chain reuses canonical evaluation and clearly labels injected provider tests',async()=>{
  const p=profile([offer('play','MOVEMENT_PLAY',['playroom']),offer('snacks','CAFE',['cafe'],[prop('food.meal_extent','Snacks')])],[area('playroom'),area('cafe')]);
