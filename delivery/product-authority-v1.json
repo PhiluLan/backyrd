@@ -1005,6 +1005,10 @@
       {
         "path": "supabase/migrations/20261020195933_booking_restaurant_table_layout_v1.sql",
         "sha256": "7451adfe549f187623ab51be089d3ddc7554764b125903454d564acac4a1505d"
+      },
+      {
+        "path": "supabase/migrations/20261202074124_nuknuk_failure_diagnostics.sql",
+        "sha256": "d9ecb20ddc8a2ea52b0cd82af43ad941dcb1088f6a7b557693d42f40e75cb3d5"
       }
     ],
     "existingFunctionReceipt": {
