@@ -55,7 +55,7 @@ test('Gemeinsamer Platzhalter: ein Upload, sichere Standardwahl, keine Änderung
  await page.route('**/storage/v1/object/spot-photos/**',r=>{uploads++;return r.fulfill({json:{Key:'synthetic-upload'}});});
  await page.goto('/spots/profile-status');await expect(page.getByText('4 von 4 Profilen geprüft · 3 auswertbar.')).toBeVisible();
  await page.getByRole('combobox',{name:'Ortstyp',exact:true}).selectOption('RESTAURANT');
- await page.getByRole('button',{name:'Alle 2 passenden auswählen',exact:true}).click();await page.getByRole('button',{name:'Angaben ändern',exact:true}).click();
+ await page.getByRole('button',{name:'Alle 2 passenden auswählen',exact:true}).click();await page.getByRole('button',{name:'Bild setzen',exact:true}).click();
  await page.locator('input[type=file]').setInputFiles({name:'placeholder.png',mimeType:'image/png',buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl6xuEAAAAASUVORK5CYII=','base64')});
  await page.getByRole('button',{name:'Änderungen zuerst ansehen',exact:true}).click();
  await expect(page.getByText('Vorhandenes Titelbild bleibt erhalten.',{exact:true})).toBeVisible();expect(uploads).toBe(1);expect(writes).toEqual([]);
@@ -81,7 +81,7 @@ for(const width of [390,1280])test(`Gespeicherte Ansichten, Listenauswahl und Ak
  await expect(page.getByRole('button',{name:'Restaurants ohne Bild',exact:true})).toBeVisible();
  await page.getByRole('checkbox',{name:'Restaurant offen auswählen'}).check();
  const actions=page.getByRole('region',{name:'Aktionen für ausgewählte Spots'});
- await expect(actions).toContainText('1 Spots ausgewählt');
+ await expect(actions).toContainText('1 Spot ausgewählt');
  if(width<800){await page.evaluate(()=>scrollTo(0,document.body.scrollHeight));const rect=await actions.boundingBox();expect(rect?.y).toBeGreaterThan(0);expect((rect?.y??0)+(rect?.height??0)).toBeLessThan(930);}
  await page.getByRole('checkbox',{name:'Offene Angaben',exact:true}).uncheck();
  await page.reload();await expect(page.getByText('4 von 4 Profilen geprüft · 3 auswertbar.')).toBeVisible();
