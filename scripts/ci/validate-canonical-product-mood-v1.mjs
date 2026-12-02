@@ -37,7 +37,9 @@ assert.match(source.webMoodInput, /aria-pressed=\{active\}/, "Web canonical Mood
 assert.match(source.webStyles, /\.chip:focus-visible/, "Web Mood chips need a visible keyboard focus");
 assert.match(source.mobileMoodInput, /<Pressable/, "Mobile canonical suggestions are not selectable");
 assert.match(source.adminMood, /Ungültige Mood-Ausdrücke/, "Admin does not expose invalid governance state");
-assert.match(source.adminNav, /href:\s*["']\/moods["']/, "Mood Engine is missing from active Admin navigation");
+// Accept direct links and the grouped [href,label] children actually rendered by Sidebar.
+// A path-only active-state entry does not prove that a navigation link exists.
+assert.match(source.adminNav, /href:\s*["']\/moods["']|\[\s*["']\/moods["']\s*,\s*["'][^"']+["']\s*\]/, "Mood Engine is missing from active Admin navigation");
 assert.match(source.edgeReview, /backyrd_resolve_mood_input_v2/, "Edge Review does not use the governed resolver");
 assert.match(source.edgeReview, /SAME_DAY_REVIEW_LIMIT/, "Edge Review does not return the bounded Product-limit error");
 assert.match(source.mobileErrors, /review_same_day_limit[\s\S]*Du hast diesen Ort heute bereits bewertet/, "Mobile does not translate the server Product limit");
