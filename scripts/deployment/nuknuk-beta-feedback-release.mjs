@@ -7,6 +7,14 @@ export const BETA_FEEDBACK_MIGRATIONS = Object.freeze([
   Object.freeze({ path: 'supabase/migrations/20261130104523_allow_verified_consent_event_erasure.sql', sha256: '9310bd8a8c626d8e56eabcbb80fc17830cf7b412abc61d24ce92c36af03087e8' }),
 ]);
 export const BETA_FEEDBACK_FUNCTIONS = Object.freeze(['decision-admin-diagnostic', 'decision-v13', 'generate-data-export']);
+export const ADMIN_PROFILE_SCOPE='backyrd.admin-profile-delivery-scope@1.0';
+export const ADMIN_PROFILE_MIGRATIONS=Object.freeze([
+ Object.freeze({path:'supabase/migrations/20261202174203_admin_current_metrics.sql',sha256:'ac234e8f1af04352e3bfb2023c4fde5750f1b03b8252d73f2d77dc8a27ce9647'}),
+ Object.freeze({path:'supabase/migrations/20261202185138_admin_spot_bulk_changes.sql',sha256:'253a677327d251e13e2cbaa5df2639f6e5ec0b6412ef67fcaf637f3a3c5d9a71'}),
+]);
+const batchDefinition=scope=>scope?.contractVersion===ADMIN_PROFILE_SCOPE
+ ? {migrations:ADMIN_PROFILE_MIGRATIONS,functions:[]}
+ : scope?.contractVersion===BETA_FEEDBACK_SCOPE?{migrations:BETA_FEEDBACK_MIGRATIONS,functions:BETA_FEEDBACK_FUNCTIONS}:null;
 const equal = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const rows = values => values.map(({ path, sha256 }) => ({ path, sha256 })).sort((a,b) => a.path.localeCompare(b.path));
 
@@ -27,27 +35,41 @@ export function betaFeedbackAppliedReceipt(state, read, isAncestor) {
 }
 
 export function scopeBetaFeedbackMigrations({ pending, scope, baseSha, deployFunctions, authDeploy, retiredFunctions = [] }) {
-  if (scope?.contractVersion !== BETA_FEEDBACK_SCOPE || scope.executionAuthorized !== false
+  const definition=batchDefinition(scope);
+  if (!definition || scope.executionAuthorized !== false
     || scope.baseSha !== baseSha || authDeploy || retiredFunctions.length
-    || !equal(scope.migrations, BETA_FEEDBACK_MIGRATIONS)
-    || !equal(scope.functions, BETA_FEEDBACK_FUNCTIONS) || !equal(deployFunctions, BETA_FEEDBACK_FUNCTIONS)
+    || !equal(scope.migrations, definition.migrations)
+    || !equal(scope.functions, definition.functions) || !equal(deployFunctions, definition.functions)
     || !equal(scope.deferredMigrations, DEFERRED_BOOKING_MIGRATIONS)
     || !Number.isSafeInteger(scope.backupRunId) || scope.backupRunId < 1
     || !hasNuknukActivityRestoreIdentity(scope.restoreDrill)
-    || !equal(rows(pending), rows([...DEFERRED_BOOKING_MIGRATIONS, ...BETA_FEEDBACK_MIGRATIONS]))) {
+    || !equal(rows(pending), rows([...DEFERRED_BOOKING_MIGRATIONS, ...definition.migrations]))) {
     throw new Error('nuknuk_beta_feedback_delivery_scope_invalid');
   }
-  return { pendingMigrations: BETA_FEEDBACK_MIGRATIONS, deferredMigrations: DEFERRED_BOOKING_MIGRATIONS, isolatedResearchScope: scope };
+  return { pendingMigrations: definition.migrations, deferredMigrations: DEFERRED_BOOKING_MIGRATIONS, isolatedResearchScope: scope };
 }
 
 export function verifiedBetaFeedbackRecovery(plan, additive, migrations) {
   const scope = plan.isolatedResearchScope;
-  return scope?.contractVersion === BETA_FEEDBACK_SCOPE && scope.executionAuthorized === false
+  const definition=batchDefinition(scope);
+  return !!definition && scope.executionAuthorized === false
     && !plan.authDeploy && !plan.authConfig?.deploy && !(plan.retiredFunctions ?? []).length
-    && equal(scope.functions, BETA_FEEDBACK_FUNCTIONS) && equal(plan.deployFunctions, BETA_FEEDBACK_FUNCTIONS)
-    && equal(migrations, BETA_FEEDBACK_MIGRATIONS) && equal(scope.migrations, migrations)
+    && equal(scope.functions, definition.functions) && equal(plan.deployFunctions, definition.functions)
+    && equal(migrations, definition.migrations) && equal(scope.migrations, migrations)
     && equal(scope.deferredMigrations, DEFERRED_BOOKING_MIGRATIONS)
     && additive?.restoreDrillStatus === 'ISOLATED_DATABASE_AND_MEDIA_RESTORE_PASS'
     && hasNuknukActivityRestoreIdentity(scope.restoreDrill)
     && equal(additive.restoreDrillReceipt, scope.restoreDrill);
+}
+
+/** A separate receipt for the exact Admin pair; it never advances Booking. */
+export function adminProfileAppliedReceipt(state,read,isAncestor){
+ const receipt=state?.supabase?.adminProfileRelease;
+ if(!receipt)return null;
+ if(receipt.status!=='APPLIED_AND_VERIFIED'||!equal(receipt.migrations,ADMIN_PROFILE_MIGRATIONS)
+  ||!/^[a-f0-9]{40}$/.test(receipt.sourceSha??'')||!isAncestor(receipt.sourceSha)
+  ||!Number.isSafeInteger(receipt.deploymentRunId)||receipt.deploymentRunId<1
+  ||!/^[a-f0-9]{64}$/.test(receipt.manifestHash??'')
+  ||receipt.migrations.some(m=>createHash('sha256').update(read(m.path)).digest('hex')!==m.sha256))throw Error('admin_profile_applied_receipt_invalid');
+ return receipt;
 }

@@ -88,24 +88,6 @@ export default function ReviewSpotPage({ params }: PageProps) {
     setLoading(false);
   }
 
-  async function deleteReview(id: string) {
-    if (!confirm("Review löschen?")) return;
-
-    console.log("DELETE START", id);
-
-    const { error } = await supabase
-      .from("reviews")
-      .delete()
-      .eq("id", id);
-
-    console.log("DELETE RESULT:", error);
-
-    if (!error) {
-      setReviews((prev) => prev.filter((r) => r.id !== id));
-    } else {
-      alert("Fehler beim Löschen: " + JSON.stringify(error, null, 2));
-    }
-  }
 
   if (loading) return <p className="p-8 text-gray-400">Lade Daten…</p>;
   if (!spot) return <p className="p-8 text-red-400">Spot nicht gefunden.</p>;
@@ -117,10 +99,10 @@ export default function ReviewSpotPage({ params }: PageProps) {
       </h1>
 
       <Link
-        href={`/reviews/${spot.id}/new`}
+        href="/safety-integrity"
         className="inline-block bg-blue-600 px-4 py-2 rounded hover:bg-blue-700"
       >
-        + Neues Review
+        Moderation öffnen
       </Link>
 
       <div className="space-y-4 mt-6">
@@ -144,15 +126,7 @@ export default function ReviewSpotPage({ params }: PageProps) {
                     {new Date(r.created_at).toLocaleDateString("de-CH")}
                   </p>
 
-                  <button
-                    onClick={() => {
-                      console.log("KLICK AUF DELETE BUTTON", r.id);
-                      deleteReview(r.id);
-                    }}
-                    className="bg-red-600 hover:bg-red-700 text-white text-xs px-2 py-1 rounded"
-                  >
-                    Löschen
-                  </button>
+                  <Link href="/safety-integrity" className="by-link">In Moderation prüfen →</Link>
                 </div>
 
                 <p className="text-gray-300">{r.text ?? "–"}</p>

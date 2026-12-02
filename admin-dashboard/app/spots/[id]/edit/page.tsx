@@ -158,7 +158,7 @@ export default function EditSpotPage({ params }: EditSpotPageProps) {
           <button type="button" aria-pressed={editorView === "media"} onClick={() => setEditorView("media")}>Bilder & Verwaltung</button>
         ) : null}
         <button type="button" aria-pressed={editorView==="events"} onClick={()=>setEditorView("events")}>Events & Veranstaltungen</button>
-        <details className="spot-editor-more"><summary>Weitere Aktionen</summary><div><Link href="/spots/presentation">App-Darstellung verwalten</Link><Link href={`/spots/${spotId}`}>Spot-Übersicht öffnen</Link><Link href={`/spots/${spotId}/owner`}>Owner-Zugang verwalten</Link></div></details>
+        <details className="spot-editor-more"><summary>Weitere Aktionen</summary><div><Link href={`/spots/${spotId}/identity`}>Identität und Duplikate prüfen</Link><Link href={`/spots/${spotId}/enrichment`}>Quellenangaben ergänzen</Link><Link href="/spots/presentation">App-Darstellung verwalten</Link><Link href={`/spots/${spotId}`}>Spot-Übersicht öffnen</Link><Link href={`/spots/${spotId}/owner`}>Owner-Zugang verwalten</Link></div></details>
       </nav>
 
       {error ? <div className="by-alert by-alertError">{error}</div> : null}

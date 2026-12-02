@@ -4,7 +4,7 @@ import { readFileSync, mkdtempSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
-import { BETA_FEEDBACK_SCOPE, BETA_FEEDBACK_MIGRATIONS, BETA_FEEDBACK_FUNCTIONS, scopeBetaFeedbackMigrations, verifiedBetaFeedbackRecovery, betaFeedbackAppliedReceipt } from './nuknuk-beta-feedback-release.mjs';
+import { ADMIN_PROFILE_SCOPE, ADMIN_PROFILE_MIGRATIONS, adminProfileAppliedReceipt, BETA_FEEDBACK_SCOPE, BETA_FEEDBACK_MIGRATIONS, BETA_FEEDBACK_FUNCTIONS, scopeBetaFeedbackMigrations, verifiedBetaFeedbackRecovery, betaFeedbackAppliedReceipt } from './nuknuk-beta-feedback-release.mjs';
 import { DEFERRED_BOOKING_MIGRATIONS, SPOT_KNOWLEDGE_MIGRATION, prepareResearchMigrationWorkspace } from './isolated-research-migration.mjs';
 
 const authority = JSON.parse(readFileSync(new URL('../../delivery/product-authority-v1.json', import.meta.url)));
@@ -63,4 +63,26 @@ test('Beta release rejects SQL, Auth, function, retirement, base and recovery dr
     v => v.scope.restoreDrill = {},
     v => v.scope.executionAuthorized = true,
   ]) { const value = input(); mutate(value); assert.throws(() => scopeBetaFeedbackMigrations(value), /delivery_scope_invalid/); }
+});
+
+const adminInput=()=>({scope:{...structuredClone(scope),contractVersion:ADMIN_PROFILE_SCOPE,migrations:ADMIN_PROFILE_MIGRATIONS,functions:[]},baseSha:scope.baseSha,pending:[...DEFERRED_BOOKING_MIGRATIONS,...ADMIN_PROFILE_MIGRATIONS],deployFunctions:[],authDeploy:false,retiredFunctions:[]});
+test('Admin batch allows only the two bound migrations and no runtime/Auth changes',()=>{
+ const input=adminInput(),result=scopeBetaFeedbackMigrations(input);
+ assert.deepEqual(result.pendingMigrations,ADMIN_PROFILE_MIGRATIONS);
+ assert.equal(verifiedBetaFeedbackRecovery({...result,deployFunctions:[]},{restoreDrillStatus:'ISOLATED_DATABASE_AND_MEDIA_RESTORE_PASS',restoreDrillReceipt:scope.restoreDrill},ADMIN_PROFILE_MIGRATIONS),true);
+ for(const mutate of [v=>v.scope.migrations[0]={...v.scope.migrations[0],sha256:'0'.repeat(64)},v=>v.pending.push(BETA_FEEDBACK_MIGRATIONS[0]),v=>v.pending.pop(),v=>v.deployFunctions.push('decision-v13'),v=>v.authDeploy=true,v=>v.retiredFunctions.push('weather-context'),v=>v.scope.restoreDrill={},v=>v.scope.executionAuthorized=true,v=>v.scope.baseSha='0'.repeat(40)]){
+  const v=structuredClone(adminInput());mutate(v);assert.throws(()=>scopeBetaFeedbackMigrations(v),/delivery_scope_invalid/);
+ }
+ const output=mkdtempSync(join(tmpdir(),'admin-migration-install-'));
+ prepareResearchMigrationWorkspace({...result,baseSha:input.baseSha,deployFunctions:[],authConfig:{deploy:false},retiredFunctions:[]},new URL('../..',import.meta.url).pathname,output);
+ for(const migration of ADMIN_PROFILE_MIGRATIONS)assert.equal(createHash('sha256').update(readFileSync(join(output,migration.path))).digest('hex'),migration.sha256);
+ for(const migration of DEFERRED_BOOKING_MIGRATIONS)assert.equal(existsSync(join(output,migration.path)),false);
+});
+test('Admin applied receipt is separate, exact and source-bound',()=>{
+ const read=path=>readFileSync(new URL('../../'+path,import.meta.url));
+ assert.equal(adminProfileAppliedReceipt({},read,()=>true),null);
+ const receipt={status:'APPLIED_AND_VERIFIED',migrations:ADMIN_PROFILE_MIGRATIONS,sourceSha:'a'.repeat(40),deploymentRunId:1,manifestHash:'b'.repeat(64)};
+ assert.deepEqual(adminProfileAppliedReceipt({supabase:{adminProfileRelease:receipt}},read,()=>true),receipt);
+ for(const mutate of [r=>r.migrations.pop(),r=>r.sourceSha='invalid',r=>r.deploymentRunId=0,r=>r.manifestHash='bad',r=>r.status='PENDING']){const copy=structuredClone(receipt);mutate(copy);assert.throws(()=>adminProfileAppliedReceipt({supabase:{adminProfileRelease:copy}},read,()=>true),/applied_receipt_invalid/);}
+ assert.throws(()=>adminProfileAppliedReceipt({supabase:{adminProfileRelease:receipt}},read,()=>false),/applied_receipt_invalid/);
 });

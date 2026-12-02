@@ -1,3 +1,4 @@
+import { spotImageUrl } from "@/lib/spot-image-url";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getPublicSpotDetailServer } from "@/lib/public-spot-detail-server";
@@ -20,7 +21,7 @@ export async function generateMetadata({
     alternates: { canonical: `/spots/${encodeURIComponent(spot.id)}` },
     openGraph: {
       title: spot.name,
-      images: spot.header_photo_path ? [spot.header_photo_path] : [],
+      images: spotImageUrl(spot.header_photo_path) ? [spotImageUrl(spot.header_photo_path)!] : [],
     },
   };
 }

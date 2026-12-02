@@ -104,12 +104,13 @@ export default function GrowthPage() {
       <section className="gr-metricGrid" aria-label="Wachstumskennzahlen">
         <GrowthMetric label="Registrierungen" value={number(data.summary.registrations)} delta={delta(data.summary.registrations, previous?.summary.registrations)} detail="Alle neuen Konten" />
         <GrowthMetric label="Aktivierungsrate" value={nullablePercent(data.summary.activationRate)} delta={delta(data.summary.activationRate, previous?.summary.activationRate, "pp")} detail={`${number(data.summary.activated)} von ${number(data.summary.measurableRegistrations)} messbaren Neuzugängen`} />
-        <GrowthMetric label="Erfolgreiche Decisions" value={number(data.summary.successfulDecisions)} delta={delta(data.summary.successfulDecisions, previous?.summary.successfulDecisions)} detail={`${number(data.summary.decisionUsers)} eindeutige Nutzer`} />
+        <GrowthMetric label="Gemessene Decision-Abschlüsse" value={number(data.summary.successfulDecisions)} delta={delta(data.summary.successfulDecisions, previous?.summary.successfulDecisions)} detail={`${number(data.summary.decisionUsers)} eindeutige Nutzer`} />
         <GrowthMetric label="Vorschlag geöffnet" value={number(data.summary.candidateOpens)} delta={delta(data.summary.candidateOpens, previous?.summary.candidateOpens)} detail="Consent-gebundene Product-Interaktion" />
         <GrowthMetric label="Time to Value" value={data.summary.medianTimeToValueMinutes === null ? "Noch nicht messbar" : `${number(data.summary.medianTimeToValueMinutes, 1)} Min.`} detail="Median bis zur ersten erfolgreichen Decision" />
         <GrowthMetric label="D7 Retention" value={nullablePercent(data.summary.d7Retention)} detail={data.summary.d7Eligible ? `${number(data.summary.d7Eligible)} auswertbare Nutzer` : "Noch keine reife Kohorte"} />
       </section>
 
+      {data.summary.successfulDecisions===0&&<aside className="admin-dataNotice"><strong>Keine vNext-Abschlüsse in dieser Messauswahl</strong><p>Das bedeutet nicht, dass niemand gesucht hat. Vergleiche die aktuelle NukNuk-Anfragenübersicht und die Analytics-Einwilligungen. Die Ursache einer Messlücke ist damit noch nicht bestimmt.</p></aside>}
       <div className="gr-gridMain">
         <section className="gr-card gr-chartCard">
           <SectionHead overline="Momentum" title="Product Growth im Zeitverlauf" detail="Keine künstlichen Balken für Nullwerte." />
@@ -121,7 +122,7 @@ export default function GrowthPage() {
         <section className="gr-card gr-coverageCard">
           <SectionHead overline="Datenqualität" title="Was wir wirklich messen" />
           <div className="gr-coverageDial" style={{ "--coverage": `${data.coverage.analyticsConsentPercent}%` } as CSSProperties}><strong>{number(data.coverage.analyticsConsentPercent, 1)}%</strong><span>Analytics-Einwilligung</span></div>
-          <dl className="gr-coverageFacts"><div><dt>Registrierte Nutzer</dt><dd>{number(data.coverage.registeredUsers)}</dd></div><div><dt>Davon messbar</dt><dd>{number(data.coverage.analyticsConsentedUsers)}</dd></div><div><dt>Historie</dt><dd>Ab jetzt vollständig</dd></div></dl>
+          <dl className="gr-coverageFacts"><div><dt>Registrierte Nutzer</dt><dd>{number(data.coverage.registeredUsers)}</dd></div><div><dt>Davon messbar</dt><dd>{number(data.coverage.analyticsConsentedUsers)}</dd></div><div><dt>Historie</dt><dd>Consentgebundene Messung</dd></div></dl>
           <p>Aktivität, Aktivierung und Retention beziehen sich ausschließlich auf Nutzer mit gültiger optionaler Analytics-Einwilligung. Gesamtregistrierungen und der versiegelte 24-h-Product-Stand bleiben davon getrennt.</p>
         </section>
       </div>

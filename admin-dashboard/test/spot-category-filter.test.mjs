@@ -78,3 +78,11 @@ test('backend pagination is exhausted before any category counts; failed/inconsi
  await assert.rejects(()=>loadAllSpotPages(async offset=>offset?{summary:{spots:30},spots:rows.slice(25)}:{summary:{spots:31},spots:rows.slice(0,25)}),/nicht vollständig/);
  await assert.rejects(()=>loadAllSpotPages(async()=>{throw new Error('network');}),/network/);
 });
+
+
+test("paginated Spot metrics reject a source-version change during deployment", async()=>{
+ const first={metricsVersion:"current-product@1.0",summary:{spots:2},spots:[{spot_id:"first"}]};
+ await assert.rejects(()=>loadAllSpotPages(async offset=>offset?{summary:{spots:2},spots:[{spot_id:"second"}]}:first),/nicht vollständig/);
+ const current=await loadAllSpotPages(async offset=>({...first,spots:[{spot_id:offset?"second":"first"}]}));
+ assert.equal(current.metricsVersion,"current-product@1.0");assert.equal(current.spots.length,2);
+});

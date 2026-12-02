@@ -182,3 +182,9 @@ as permissive
 for insert
 to "authenticated"
 with check ((bucket_id = 'spot-photos'::text) AND (owner = auth.uid()) AND ((name ~~ 'header-%'::text) OR (name ~~ 'gallery-%'::text) OR (name ~~ 'spot_%'::text) OR (name ~~ 'review_%'::text)));
+
+-- Common profile images have a dedicated, Admin-only upload namespace.
+drop policy if exists spot_bulk_images_admin_insert on storage.objects;
+create policy spot_bulk_images_admin_insert on storage.objects for insert to authenticated
+with check (bucket_id='spot-photos' and owner=auth.uid() and public.is_admin_v1(auth.uid())
+ and name ~ ('^(bulk-placeholders|bulk-images)/'||auth.uid()::text||'/[0-9a-f-]{36}\.(jpg|png|webp)$'));

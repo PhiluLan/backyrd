@@ -1800,3 +1800,33 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 }
 
 .admin-categoryNotice{margin:0;padding:12px 22px;color:var(--muted);font-size:13px;line-height:1.5}
+
+/* Admin workspace: stable primary navigation, contextual tasks, calm readable surfaces. */
+.bi-contextNav { display:flex; flex-direction:column; gap:3px; margin:3px 0 12px 23px; padding-left:13px; border-left:1px solid rgba(255,255,255,.12); }
+.bi-contextNav a { color:#b7bac4; font-size:13px; line-height:1.4; padding:10px 9px; min-height:44px; text-decoration:none; border-radius:9px; }
+.bi-contextNav a:hover,.bi-contextNav a.selected { color:#fff; background:rgba(255,255,255,.065); }
+.bi-contextNav a.selected { box-shadow:inset 2px 0 #ff4f8b; }
+.admin-workspaceShortcuts { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:14px; margin:0 0 28px; }
+.admin-workspaceShortcuts a { display:flex; flex-direction:column; gap:9px; padding:22px; border:1px solid rgba(255,255,255,.1); border-radius:18px; background:rgba(255,255,255,.025); color:inherit; text-decoration:none; }
+.admin-workspaceShortcuts a:hover { border-color:#ff4f8b; }
+.admin-workspaceShortcuts strong { font-size:17px; }
+.admin-workspaceShortcuts span { color:#b7bac4; font-size:14px; line-height:1.55; }
+.admin-dataNotice { padding:18px 22px; margin:18px 0; border:1px solid #414856; border-radius:16px; background:#202630; color:#c8cdd6; line-height:1.6; }
+.admin-dataNotice p { margin:4px 0; }
+@media(max-width:1100px) { .admin-workspaceShortcuts { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media(max-width:600px) { .admin-workspaceShortcuts { grid-template-columns:1fr; gap:10px; } .admin-workspaceShortcuts a { padding:18px; } }
+
+.fcc-livePage .fcc-liveHeader { padding:28px 30px; border-radius:22px; }
+.fcc-livePage .fcc-liveHeader h1 { font-size:clamp(32px,3.4vw,48px);line-height:1.14;letter-spacing:-.025em; }
+.fcc-livePage .fcc-liveMetrics { grid-template-columns:repeat(3,minmax(0,1fr)); }
+.fcc-livePage .fcc-liveMetric { padding:22px; }
+.fcc-livePage .fcc-liveMetric strong { font-size:clamp(23px,2.5vw,34px);line-height:1.16;letter-spacing:-.02em; }
+.fcc-livePage .fcc-liveCoverageDial { min-width:140px; }
+.fcc-livePage .fcc-liveCoverageDial span { max-width:115px;line-height:1.4; }
+.fcc-attentionList>p { margin:0; padding:20px; color:#b7bac4; line-height:1.6; border:1px solid rgba(255,255,255,.08);border-radius:16px; }
+@media(max-width:760px) {
+ .fcc-livePage .fcc-liveMetrics { grid-template-columns:repeat(2,minmax(0,1fr)); }
+ .fcc-livePage .fcc-liveMetric { padding:17px; }
+ .fcc-livePage .fcc-liveHeader { padding:22px; }
+ .fcc-livePage .fcc-liveCoverageStats,.fcc-livePage .fcc-liveOpsFacts { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}

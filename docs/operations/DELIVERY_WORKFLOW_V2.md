@@ -243,3 +243,21 @@ After verified application, record `supabase.regionalDecisionRelease` with
 manifest hash. Return to code-only delivery with the four Booking exclusions;
 the independently validated receipt excludes only this SQL. Do not advance the
 full database baseline across deferred Booking migrations or invent receipts.
+
+### Bounded Admin profile release (2026-12-02)
+
+Founder authorized the complete Admin overview/navigation/profile coverage and
+bulk editing release. `adminProfileDeliveryScope` binds exactly the two Admin
+migration files and their hashes, the four deferred Booking files, a fresh
+successful Production Backup and the independent verified database/media
+restore receipt. It deploys no Functions, Auth changes, retirements or OTA.
+The existing isolated multi-migration planner/workspace/recovery checks support
+this exact second batch; they do not accept arbitrary future migrations.
+
+`preservedProductFunctionReceipt` binds the already deployed Decision bundles
+in addition to the existing unrelated Function receipts. Live bundle identities
+must match before application; adding an unexpected Function is rejected.
+Manual exact-Main Product artifact certification and Production deployment stay
+mandatory. After verified apply, record `supabase.adminProfileRelease` with the
+exact pair, Main SHA, deployment run and manifest. That receipt excludes only
+the Admin pair; the full database baseline cannot advance across Booking.

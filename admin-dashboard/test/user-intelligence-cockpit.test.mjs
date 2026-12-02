@@ -8,7 +8,7 @@ const detailPage = await readFile(new URL("../app/user-intelligence/[id]/page.ts
 const migration = await readFile(new URL("../../supabase/migrations/20260921182331_create_user_intelligence_admin_cockpit_v1.sql", import.meta.url), "utf8");
 
 test("User Intelligence is a first-class, continuously refreshed Admin destination", () => {
-  assert.match(sidebar, /href:\s*"\/user-intelligence"/);
+  assert.match(sidebar, /\["\/user-intelligence",/);
   assert.match(indexPage, /backyrd_admin_user_intelligence_cockpit_list_v1/);
   assert.match(detailPage, /backyrd_admin_user_intelligence_cockpit_detail_v1/);
   assert.match(indexPage, /setInterval/);
@@ -33,7 +33,7 @@ test("cockpit RPCs are admin-only and project canonical evidence without guessed
 
 test("the interface states uncertainty and direct attribution honestly", () => {
   assert.match(detailPage, /UNKNOWN bleibt UNKNOWN/);
-  assert.match(detailPage, /Keine direkt zuordenbare Profiländerung/);
+  assert.match(detailPage, /Direkte Zuordnung hier nicht belegt/);
   assert.match(detailPage, /Keine direkte Decision-Zuordnung im Ledger/);
   assert.match(detailPage, /Keine Tokens, Service-Credentials oder rohen Decision-Texte/);
   assert.match(detailPage, /Noch in Prüfung/);
