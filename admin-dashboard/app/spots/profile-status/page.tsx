@@ -93,10 +93,10 @@ export default function ProfileStatusPage() {
     const selectedRows = rows.filter(r => selected.has(r.id)), eligible = filtered.filter(r => r.available);
     const activeField = BULK_FIELDS.find(f => f.attributeKey === field);
     const invalidate = useCallback(() => { setPreview([]); setResults({}); setOperation(''); setNotice(''); }, []);
-    const onDraftChange = useCallback((dirty: boolean) => { if (dirty) {
+    const onDraftChange = useCallback(() => {
         setDraft(null);
         invalidate();
-    } }, [invalidate]);
+    }, [invalidate]);
     useEffect(() => { if (editor)
         document.getElementById('bulk-editor')?.scrollIntoView({ behavior: 'instant', block: 'start' }); }, [editor]);
     function toggle(id: string) { invalidate(); setSelected(prev => { const next = new Set(prev); if (next.has(id))
