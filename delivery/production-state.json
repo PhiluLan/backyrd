@@ -990,6 +990,48 @@
           "deferredCandidateSourceSetHash": null
         }
       ]
+    },
+    "adminProfileRelease": {
+      "status": "APPLIED_AND_VERIFIED",
+      "migrations": [
+        {
+          "path": "supabase/migrations/20261202174203_admin_current_metrics.sql",
+          "sha256": "ac234e8f1af04352e3bfb2023c4fde5750f1b03b8252d73f2d77dc8a27ce9647"
+        },
+        {
+          "path": "supabase/migrations/20261202185138_admin_spot_bulk_changes.sql",
+          "sha256": "253a677327d251e13e2cbaa5df2639f6e5ec0b6412ef67fcaf637f3a3c5d9a71"
+        }
+      ],
+      "sourceSha": "950e0576bad0570015ca0bf43e37646141b571b5",
+      "deploymentRunId": 46954427271,
+      "certificationRunId": 46952477812,
+      "manifestHash": "199e9845eea0baae501ecf06b6685eec955f786013f3dbaf87d4b9d2eaaa8f51",
+      "auditHash": "72067b7aaa54579a3c7b4040c294986204a282e804c14f52842596c47abdecef",
+      "artifactId": 15644703156,
+      "artifactDigest": "sha256:2435e86fdedd44b59b6609d77bb6cc476153538bf1f0f534486c22180b30c2bc",
+      "backupRunId": 46949646022,
+      "verifiedAt": "2026-12-02T19:48:02.767022+00:00",
+      "deployFunctions": [],
+      "deferredMigrations": [
+        {
+          "path": "supabase/migrations/20261020184245_booking_restaurant_service_lifecycle_v1.sql",
+          "sha256": "281f102648d780ec6e4ca4fad8a22929747767f656a517288430ec1cfc3388b9"
+        },
+        {
+          "path": "supabase/migrations/20261020185443_booking_reservation_amendments_v1.sql",
+          "sha256": "23ec32e5ccac1f445ca143dd93e34b631bc939eacffb91538e37793b5c1300bc"
+        },
+        {
+          "path": "supabase/migrations/20261020192107_booking_restaurant_walk_ins_v1.sql",
+          "sha256": "69d98e0afa071cc4c531f3743d5fb79084b84cd7d8e324dfc3968b74cdc71bb2"
+        },
+        {
+          "path": "supabase/migrations/20261020195933_booking_restaurant_table_layout_v1.sql",
+          "sha256": "7451adfe549f187623ab51be089d3ddc7554764b125903454d564acac4a1505d"
+        }
+      ],
+      "note": "Exact Admin metrics and profile bulk pair applied through the certified Main workflow. Live catalog/preview checked in authenticated Safari without saving fictional Spot facts; approved Spot count remained 452 and the bulk audit has zero test writes. Anonymous RPC access denied and private audit RLS enabled. No Function, Auth, model, OTA or Booking deployment."
     }
   },
   "mobile": {
