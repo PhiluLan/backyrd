@@ -63,10 +63,7 @@ begin
   ),'[]'::jsonb)) into r;
   return r;
 end;
-$function$
-
-
-
+$function$;
 CREATE OR REPLACE FUNCTION public.admin_users_intelligence_v1(p_from timestamp with time zone, p_to timestamp with time zone, p_limit integer DEFAULT 250, p_offset integer DEFAULT 0, p_search text DEFAULT NULL::text)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -96,9 +93,7 @@ begin
  ), page as (select * from base order by coalesce(last_active_at,registered_at) desc limit greatest(1,least(p_limit,1000)) offset greatest(p_offset,0))
  select jsonb_build_object('metricsVersion','current-product@1.0','generatedAt',clock_timestamp(),'summary',jsonb_build_object('registered',(select count(*) from base),'active',(select count(*) from base where last_active_at>=p_from and last_active_at<p_to),'activated',(select count(*) from base where activated),'sessions',(select coalesce(sum(sessions),0) from base)),'total',(select count(*) from base),'users',coalesce((select jsonb_agg(to_jsonb(page)) from page),'[]'::jsonb)) into r;
  return r;
-end$function$
-
-
+end$function$;
 CREATE OR REPLACE FUNCTION "public"."admin_user_detail_intelligence_v1"("p_user_id" "uuid", "p_from" timestamp with time zone, "p_to" timestamp with time zone) RETURNS "jsonb"
     LANGUAGE "plpgsql" SECURITY DEFINER
     SET "search_path" TO 'public', 'auth'
@@ -255,9 +250,7 @@ begin
 
   return result;
 end;
-$function$
-
-
+$function$;
 CREATE OR REPLACE FUNCTION public.admin_spot_detail_intelligence_v1(p_spot_id uuid, p_from timestamp with time zone, p_to timestamp with time zone)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -269,9 +262,7 @@ begin
  if not coalesce(public.admin_is_admin_v1(),false) then raise exception 'not_authorized' using errcode='42501'; end if;
   if p_from is null or p_to is null or p_from>=p_to or p_to-p_from>interval '370 days' then raise exception 'invalid_date_range' using errcode='22023'; end if;
  select jsonb_build_object('metricsVersion','current-product@1.0','generatedAt',clock_timestamp(),'spot',(select to_jsonb(x) from(select id,name,city,status,owner_id,header_photo_path from public.spots where id=p_spot_id)x),'metrics',jsonb_build_object('views',(select count(*) from public.analytics_events where spot_id=p_spot_id and event_name in ('spot_opened','spot_detail_opened','map_spot_opened','feed_spot_opened','profile_spot_opened','profile_favorite_spot_opened','nearby_spot_opened','decision_vnext_candidate_opened') and occurred_at>=p_from and occurred_at<p_to and event_name in('spot_opened','spot_detail_opened','decision_vnext_candidate_opened','map_spot_opened','feed_spot_opened','profile_spot_opened','profile_favorite_spot_opened','nearby_spot_opened')),'users',(select count(distinct user_id) from public.analytics_events where spot_id=p_spot_id and event_name in ('spot_opened','spot_detail_opened','map_spot_opened','feed_spot_opened','profile_spot_opened','profile_favorite_spot_opened','nearby_spot_opened','decision_vnext_candidate_opened') and occurred_at>=p_from and occurred_at<p_to),'decision_impressions',null,'decision_opens',(select count(*) from public.analytics_events where spot_id=p_spot_id and event_name='decision_vnext_candidate_opened' and occurred_at>=p_from and occurred_at<p_to),'ctr',null,'reviews',(select count(*) from public.reviews where spot_id=p_spot_id and created_at>=p_from and created_at<p_to),'favorites',(select count(*) from public.favorites where spot_id=p_spot_id),'route_clicks',(select count(*) from public.analytics_events where spot_id=p_spot_id and event_name='spot_route_clicked' and occurred_at>=p_from and occurred_at<p_to),'website_clicks',(select count(*) from public.analytics_events where spot_id=p_spot_id and event_name='spot_website_clicked' and occurred_at>=p_from and occurred_at<p_to),'phone_clicks',(select count(*) from public.analytics_events where spot_id=p_spot_id and event_name='spot_phone_clicked' and occurred_at>=p_from and occurred_at<p_to)),'sources',coalesce((select jsonb_agg(to_jsonb(x)) from(select coalesce(properties->>'source',screen_name,'direct')source,count(*)views from public.analytics_events where spot_id=p_spot_id and event_name in ('spot_opened','spot_detail_opened','map_spot_opened','feed_spot_opened','profile_spot_opened','profile_favorite_spot_opened','nearby_spot_opened','decision_vnext_candidate_opened') and occurred_at>=p_from and occurred_at<p_to group by 1 order by 2 desc)x),'[]'::jsonb),'daily',coalesce((select jsonb_agg(to_jsonb(x) order by x.day) from(select date_trunc('day',occurred_at at time zone 'Europe/Zurich')::date as day,count(*) as views,count(distinct user_id) as users from public.analytics_events where spot_id=p_spot_id and event_name in ('spot_opened','spot_detail_opened','map_spot_opened','feed_spot_opened','profile_spot_opened','profile_favorite_spot_opened','nearby_spot_opened','decision_vnext_candidate_opened') and occurred_at>=p_from and occurred_at<p_to group by 1)x),'[]'::jsonb)) into r;return r;
-end$function$
-
-
+end$function$;
 create or replace function public.backyrd_admin_user_intelligence_cockpit_list_v1(
   p_search text default null,
   p_limit integer default 100,
