@@ -25,7 +25,7 @@ import { createWohinRequest, wohinAvailability as availabilityText, visibleWohin
 import { recordDecisionFailure, type DecisionFailurePhase } from "@/lib/decision/productDecisionDiagnostics";
 import { deduplicatePhysicalDiscoverySpots, loadCanonicalSpotHeaders, loadDiscoverySpots, type DiscoverySpot } from "@/lib/spot-images";
 import { supabase } from "@/lib/supabase";
-import { userFacingError } from "@/lib/userFacingError";
+import { decisionFailureRecovery, type DecisionFailureRecovery, userFacingError } from "@/lib/userFacingError";
 import appearanceColors from "@/theme/appearance-colors.json";
 import { backyrdTheme, usesFixedDarkAppearance } from "@/theme/backyrd";
 import { homeDaypart } from "@/lib/home-daypart";
@@ -122,7 +122,7 @@ function WohinExperience() {
   const [discoveryLoading, setDiscoveryLoading] = useState(false);
   const [coverImages, setCoverImages] = useState<Map<string, string | null>>(new Map());
   const [standaloneQuestion, setStandaloneQuestion] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<DecisionFailureRecovery | null>(null);
   const [retryRequest, setRetryRequest] = useState<{request: DecisionProductRequest; conversation?: SearchConversation} | null>(null);
   const autoRunKey = useRef<string | null>(null);
   const seenImpressions = useRef(new Set<string>());
@@ -335,7 +335,7 @@ function WohinExperience() {
       }
       void recordDecisionFailure(cause, failurePhase).catch(() => undefined);
       if (generation === requestGeneration.current) {
-        setError(userFacingError(cause, "Wohin kann gerade keine verlässlichen Vorschläge zeigen."));
+        setError(decisionFailureRecovery(cause) ?? { message: userFacingError(cause, "Da hat sich NukNuk kurz verheddert. Probieren wir’s noch einmal?"), action: "RETRY", label: "Noch einmal versuchen" });
         if (request) setRetryRequest({request, conversation: nextConversation});
       }
     } finally {
@@ -441,7 +441,7 @@ function WohinExperience() {
   };
   const searchProgress = pendingSearch ? <>
     {pendingSearch.isReply ? <View style={styles.userMessage}><AppText role="caption" tone="pink">Deine Ergänzung</AppText><AppText role="body">{pendingSearch.message}</AppText></View> : null}
-    <View style={styles.assistantPresence} onLayout={showNuknukCharacter ? event => setAssistantTop(event.nativeEvent.layout.y) : undefined}><WohinWaitCard key={requestGeneration.current} isReply={pendingSearch.isReply} colors={color} onLeave={leaveSearch} active={focused && !historyOpen && !selectedDetails} /></View>
+    <View style={styles.assistantPresence} onLayout={showNuknukCharacter ? event => setAssistantTop(event.nativeEvent.layout.y) : undefined}><WohinWaitCard key={requestGeneration.current} isReply={pendingSearch.isReply} colors={color} active={focused && !historyOpen && !selectedDetails} /></View>
   </> : null;
   const discoveryPlaceholder = !editing && wohinIsDiscoveryPlaceholder(submittedQuery);
   const needsDiscovery = Boolean(city && authenticated && conversation && !editing && !loading && !clarificationQuestion
@@ -656,7 +656,7 @@ function WohinExperience() {
         {identityError ? <View style={styles.emptyState}><Text style={{ color: color.warning }}>Dein Profil konnte gerade nicht geprüft werden. Wohin ist vorübergehend nicht verfügbar.</Text><Pressable accessibilityRole="button" onPress={() => setIdentityAttempt(value => value + 1)} style={styles.followUpButton}><AppText role="label" tone="pink">Erneut prüfen</AppText></Pressable></View> : null}
         {identityReady && !identityError && !authenticated ? <AppText role="body" tone="secondary">Bitte melde dich an, um Wohin zu nutzen.</AppText> : null}
         {identityReady && !identityError && authenticated && !city ? <AppText role="body" tone="secondary">Deine Stadt fehlt noch im Profil. Ergänze sie, damit ich in deiner Nähe suchen kann.</AppText> : null}
-        {error ? <View style={[styles.emptyState, styles.assistantPresence]} onLayout={showNuknukCharacter ? assistantLayout : undefined} accessibilityLiveRegion="polite"><AppText role="body" tone="error">{error}</AppText>{retryRequest ? <Pressable accessibilityRole="button" disabled={!canCompose} onPress={() => void run(retryRequest.request.naturalLanguage, retryRequest.request, retryRequest.conversation)} style={styles.followUpButton}><AppText role="label" tone="pink">Dieselbe Suche erneut versuchen</AppText></Pressable> : null}</View> : null}
+        {error ? <View style={[styles.emptyState, styles.assistantPresence]} onLayout={showNuknukCharacter ? assistantLayout : undefined} accessibilityLiveRegion="polite"><AppText role="body">{error.message}</AppText>{retryRequest ? <Pressable accessibilityRole="button" disabled={!canCompose} onPress={() => error.action === "EDIT" ? editQuery() : void run(retryRequest.request.naturalLanguage, retryRequest.request, retryRequest.conversation)} style={styles.followUpButton}><AppText role="label" tone="pink">{error.label}</AppText></Pressable> : null}</View> : null}
         {followUp ? <View style={[styles.emptyState, !error && styles.assistantPresence]} onLayout={showNuknukCharacter && !error ? assistantLayout : undefined} accessibilityLiveRegion={followUp.isAlert ? "assertive" : "polite"} accessibilityRole={followUp.isAlert ? "alert" : undefined}>
           {followUp.isAlert ? <View style={styles.alertHeading}><Ionicons name="alert-circle-outline" size={20} color={color.warning} /><AppText role="bodyStrong">Noch nicht sicher bestätigt</AppText></View> : null}
           <AppText role="body">{followUp.message}</AppText>{followUpNotes.map(note => <AppText key={note} role="meta" tone="secondary">{note}</AppText>)}</View> : null}
@@ -677,6 +677,7 @@ function WohinExperience() {
         renderItem={() => null}
       />}
       <View style={[styles.dock, { paddingBottom: dockPadding }, showResultPresentation && { display: "none" }]} testID={showResultPresentation ? "wohin-chat-composer-hidden" : "wohin-composer-dock"}>
+        {loading ? <Pressable accessibilityRole="button" onPress={leaveSearch} style={styles.followUpButton}><AppText role="caption" tone="pink">Wunsch anpassen</AppText></Pressable> : null}
         {editing && conversation ? <AppText role="caption" tone="secondary" style={styles.editLabel}>Wunsch bearbeiten</AppText> : null}
         <View style={[styles.chatDock, keyboardVisible && styles.chatDockFocused]}>
           <View style={styles.inputColumn}>

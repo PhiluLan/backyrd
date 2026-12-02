@@ -1,9 +1,11 @@
 'use client';
 
 import {useState} from 'react';
+import {parseNuknukFailureDiagnostic} from '../../../packages/decision-vnext-core/src/admin-nuknuk-activity';
 import {supabase} from '@/lib/supabaseClient';
 
-type Run={index:number;status:'running'|'complete'|'error';payload?:Record<string,unknown>;error?:string};
+type Run={index:number;status:'running'|'complete'|'error';payload?:Record<string,unknown>;error?:string;failure?:{stage:string;diagnostic:NonNullable<ReturnType<typeof parseNuknukFailureDiagnostic>>}};
+class DiagnosticFailure extends Error { constructor(readonly failure:NonNullable<Run['failure']>){super('Der Test wurde nicht abgeschlossen. Der konkrete Fehlergrund steht unten.');} }
 function diagnostic(value:unknown,index:number):Record<string,unknown>{
  if(!value||typeof value!=='object'||Array.isArray(value)||!('contractVersion'in value)||value.contractVersion!=='backyrd.admin-decision-diagnostic@1.0'||!('caseIndex'in value)||value.caseIndex!==index||!('meaning'in value)||!('search'in value)||!('response'in value))throw Error('Die Antwort ist unvollständig. Der Test gilt nicht als abgeschlossen.');
  return value as Record<string,unknown>;
@@ -16,10 +18,17 @@ export default function DecisionDiagnostics(){
    setRuns(previous=>[...previous,{index,status:'running'}]);
    try{
     const {data,error}=await supabase.functions.invoke<unknown>('decision-admin-diagnostic',{body:customQuery===undefined?{caseIndex:index}:{query:customQuery},headers:{'x-region':'eu-central-2'}});
+    if(error && 'context' in error && error.context instanceof Response){
+      const payload:unknown=await error.context.clone().json().catch(()=>null);
+      if(payload && typeof payload==='object' && 'contractVersion' in payload && payload.contractVersion==='backyrd.admin-decision-failure@1.0' && 'stage' in payload && ['INTERPRETATION','EVALUATION','RESPONSE_BUILD','FINAL_OUTPUT'].includes(String(payload.stage)) && 'diagnostic' in payload){
+        const details=parseNuknukFailureDiagnostic(payload.diagnostic);
+        if(details)throw new DiagnosticFailure({stage:String(payload.stage),diagnostic:details});
+      }
+    }
     if(error)throw Error('Der Server konnte diesen Test nicht abschliessen. Der Lauf wurde angehalten; bereits fertige Ergebnisse bleiben erhalten.');
     const payload=diagnostic(data,index);
     setRuns(previous=>previous.map(r=>r.index===index?{index,status:'complete',payload}:r));
-   }catch(error){setRuns(previous=>previous.map(r=>r.index===index?{index,status:'error',error:error instanceof Error?error.message:'Der Test ist fehlgeschlagen.'}:r));break;}
+   }catch(error){setRuns(previous=>previous.map(r=>r.index===index?{index,status:'error',error:error instanceof Error?error.message:'Der Test ist fehlgeschlagen.',...(error instanceof DiagnosticFailure?{failure:error.failure}:{})}:r));break;}
   }
   setBusy(false);
  }
@@ -44,6 +53,6 @@ export default function DecisionDiagnostics(){
   </div>
   {runs.length>0&&<button disabled={busy} onClick={download} style={{minHeight:48,marginLeft:16}}>Ergebnisse herunterladen</button>}
   <p role="status" aria-live="polite">{runs.length>0?`${completed} Tests abgeschlossen${busy?' – bitte diese Seite geöffnet lassen.':'.'}`:''}</p>
-  {runs.map(run=><section key={run.index} style={{borderTop:'1px solid #403743',padding:'20px 0'}}><h2>{run.index===-1?'Eigene Anfrage':`Test ${run.index+1}`}:  {run.status==='running'?'Läuft …':run.status==='complete'?'Abgeschlossen':'Fehlgeschlagen'}</h2>{run.error&&<p role="alert">{run.error}</p>}{run.payload&&<><p>{String(run.payload.query)}</p><details><summary>KI-Auftrag, Suchprüfung und Ergebnisse ansehen</summary><pre style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{JSON.stringify(run.payload,null,2)}</pre></details></>}</section>)}
+  {runs.map(run=><section key={run.index} style={{borderTop:'1px solid #403743',padding:'20px 0'}}><h2>{run.index===-1?'Eigene Anfrage':`Test ${run.index+1}`}:  {run.status==='running'?'Läuft …':run.status==='complete'?'Abgeschlossen':'Fehlgeschlagen'}</h2>{run.error&&<p role="alert">{run.error}</p>}{run.failure&&<details><summary>Fehlergrund ansehen</summary><pre style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{JSON.stringify(run.failure,null,2)}</pre></details>}{run.payload&&<><p>{String(run.payload.query)}</p><details><summary>KI-Auftrag, Suchprüfung und Ergebnisse ansehen</summary><pre style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{JSON.stringify(run.payload,null,2)}</pre></details></>}</section>)}
  </div>;
 }

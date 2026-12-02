@@ -104,7 +104,7 @@ test('provisional results and a question are reported together without copying r
   const response = { primaryCandidateId: null, candidates: [{ name: 'a private spot' }], clarification: 'Private text?' };
   assert.deepEqual(summarizeNuknukActivity({ ...observation, response }), {
     outcome: 'PROVISIONAL', clarification: true, path: 'SIMPLE_TO_FULL', candidate_count: 1,
-    model_calls: 2, model_ms: 940, librarian_ms: 120, total_ms: 1341, failure_stage: null,
+    model_calls: 2, model_ms: 940, librarian_ms: 120, total_ms: 1341, failure_stage: null, failure_diagnostic: null,
   });
 });
 
@@ -119,4 +119,19 @@ test('provider timeout, unresolved request and question-only outcome stay distin
   assert.equal(summarize('DECISION_NUKNUK_UNRESOLVED').outcome, 'UNRESOLVED');
   assert.equal(summarize('DECISION_NEEDS_CLARIFICATION').clarification, true);
   assert.equal(summarize('DECISION_NUKNUK_OFF_TOPIC').failure_stage, null);
+});
+
+
+test('precise diagnostic failure details are returned only after Admin authorization',async()=>{
+ const {DecisionDiagnosticFailure,nuknukFailureDiagnostic}=await import('../dist/product-failure-diagnostics.js');
+ const detail=nuknukFailureDiagnostic({category:'CONTRACT',reason:'duplicate_id',providerStatus:null,referenceId:'11111111-1111-4111-8111-111111111111'},'DECISION_NUKNUK_OUTPUT_INVALID',{model:'nuknuk-9b-r14',profile:'r12'});
+ const diagnose=async()=>{throw new DecisionDiagnosticFailure('INTERPRETATION',detail,502);};
+ const authorized=setup({diagnose});
+ const response=await authorized.h(request({query:'Ein Café in Basel.'}));
+ assert.equal(response.status,502);
+ assert.deepEqual((await response.json()).diagnostic,detail);
+ const denied=setup({isAdmin:async()=>false,diagnose});
+ const forbidden=await denied.h(request({query:'Ein Café in Basel.'}));
+ assert.equal(forbidden.status,403);
+ assert.doesNotMatch(await forbidden.text(),/duplicate_id|nuknuk-9b|11111111/);
 });

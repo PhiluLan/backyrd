@@ -1,3 +1,4 @@
+import { DECISION_INPUT_FAILURE_CODES } from "../../mobile/packages/product-decision-contract/src/index.mjs";
 import { createWohinRequest, visibleWohinCandidates } from "../../mobile/lib/decision/wohinModel";
 
 type RequestVersion = "backyrd.decision-vnext.product-request@1.0";
@@ -139,13 +140,15 @@ async function invokeDecision(body: unknown, submittedQuery = "", options: { sig
     body: JSON.stringify(body),
   });
   if (!response.ok) {
+    const failure: unknown = await response.json().catch(() => null);
+    const payload = failure && typeof failure === "object" ? failure as Record<string, unknown> : {};
+    if (typeof payload.error === "string" && Object.values(DECISION_INPUT_FAILURE_CODES).includes(payload.error)) throw new Error(payload.error);
     if (response.status === 422) {
-      const failure = await response.json();
+      const failure = payload;
       if (failure?.route === "NEW_PLAN" || failure?.route === "OFF_TOPIC") throw new DecisionWebDialogue(failure.route);
       if (typeof failure?.clarification === "string" && /^[^?!<>\r\n]{9,239}\?$/u.test(failure.clarification)) {
         throw new DecisionWebClarification(failure.clarification, submittedQuery);
       }
-      if (failure?.error === "decision_nuknuk_unresolved") throw new Error("decision_nuknuk_unresolved");
     }
     if (response.status === 401) throw new Error("Bitte melde dich an, um Wohin zu nutzen.");
     throw unavailable();

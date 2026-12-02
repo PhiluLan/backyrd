@@ -1,14 +1,15 @@
+import { DecisionDiagnosticFailure, runtimeFailure, safeFailureCause, nuknukFailureDiagnostic } from "../../../packages/decision-vnext-core/dist/product-failure-diagnostics.js";
 import {createClient} from 'npm:@supabase/supabase-js@2.112.4';
 import type { NuknukActivityOverview } from '../../../packages/decision-vnext-core/dist/admin-nuknuk-activity.js';
 import {checkAdminNuknukStatus} from '../../../packages/decision-vnext-core/dist/admin-nuknuk-status.js';
 import {createAdminDiagnosticHandler,resolveAdminDiagnosticCase,DIAGNOSTIC_REFERENCE} from '../../../packages/decision-vnext-core/dist/admin-diagnostic.js';
 import {createDecisionProductProductionPorts,createDecisionProductRpcEvaluationProvider,createDecisionProductRpcInteractionAuthorityProvider,createDecisionProductRpcLearningPort,type DecisionProductRpcClient,type DecisionProductProductionConfiguration} from '../../../packages/decision-vnext-core/dist/product-decision-production-adapter.js';
 import {createDecisionProductNuknukProvider} from '../../../packages/decision-vnext-core/dist/product-nuknuk-provider.js';
-import {buildDecisionProductExecution} from '../../../packages/decision-vnext-core/dist/product-decision.js';
+import {buildDecisionProductExecution,DecisionProductError} from '../../../packages/decision-vnext-core/dist/product-decision.js';
 import {DecisionProductEvaluationSchema} from '../../../packages/decision-vnext-core/dist/product-v1-contracts.js';
 import type {LibrarianSearchResult} from '../../../packages/decision-vnext-core/dist/product-librarian-matching.js';
 
-const required=(name:string):string=>{const value=Deno.env.get(name);if(!value)throw Error('diagnostic_configuration_missing');return value;};
+const required=(name:string):string=>{const value=Deno.env.get(name);if(!value)throw Error(`diagnostic_configuration_missing:${name}`);return value;};
 function configuration():DecisionProductProductionConfiguration{
  // Shared production ports require numeric quota configuration. Their quota
  // port is never called by this Admin-only diagnostic; consumer policy is unchanged.
@@ -60,17 +61,21 @@ Deno.serve(async(request:Request)=>{
    const index=selected.caseIndex;
    const started=performance.now();const id=crypto.randomUUID();
    const productRequest={contractVersion:'backyrd.decision-vnext.product-request@1.0' as const,requestId:id,idempotencyKey:id,naturalLanguage:selected.query,includeEvents:true,explicit:{targetCity:'Basel',targetCityRole:'SEARCH_CONTEXT' as const,moods:[]},alternativeRequested:false,previouslyPresentedCandidateIds:[],rejectedCandidateIds:[]};
+   let failureStage: 'INTERPRETATION' | 'EVALUATION' | 'RESPONSE_BUILD' | 'FINAL_OUTPUT' = 'INTERPRETATION';
+   try {
    await ports.control.assertBoundary('INTERPRETATION',signal);
    const modelStarted=performance.now();
    if(!ports.understand)throw Error('diagnostic_provider_missing');
    const meaning=await ports.understand(productRequest,actor,signal);
    const modelMs=performance.now()-modelStarted;
    console.info("admin_diagnostic_stage:model_complete");
+   failureStage = 'EVALUATION';
    await ports.control.assertBoundary('EVALUATION',signal);
    const evaluationStarted=performance.now();
    const evaluated=await ports.evaluate(productRequest,actor,signal,meaning);
    const evaluationMs=performance.now()-evaluationStarted;
    console.info("admin_diagnostic_stage:evaluation_complete");
+   failureStage = 'RESPONSE_BUILD';
    const evaluation=DecisionProductEvaluationSchema.parse(evaluated.evaluation);
    const rankingStarted=performance.now();
    const execution=buildDecisionProductExecution({request:productRequest,actor,...evaluated});
@@ -81,8 +86,16 @@ Deno.serve(async(request:Request)=>{
    if(!context||!Array.isArray(context.worldSnapshots)||!search)throw Error('diagnostic_context_not_captured');
    if(search.ranked.length+search.excluded.length+search.unresolved.length!==evaluation.candidates.length)throw Error('diagnostic_candidate_trace_mismatch');
    const projection=execution.response.personalization;
+   failureStage = 'FINAL_OUTPUT';
    await ports.control.assertBoundary('FINAL_OUTPUT',signal);
    return {contractVersion:'backyrd.admin-decision-diagnostic@1.0',caseIndex:index,query:productRequest.naturalLanguage,reference,request:productRequest,meaning,search,response:execution.response,projection,usage,timings:{modelMs,evaluationMs,rankingMs,totalDiagnosticMs:performance.now()-started},runtime:{provider:'nuknuk',model:required('BACKYRD_NUKNUK_MODEL'),modelCalls,sourceSetHash:config.identity.sourceSetHash,evaluatorVersion:evaluation.evaluatorVersion,catalogProfiles:context.worldSnapshots.length,eventOccurrences:Array.isArray(context.eventOccurrences)?context.eventOccurrences.length:0,evaluatedCandidates:evaluation.candidates.length},boundaries:{adminAuthorized:true,learningPersisted:false,decisionPersisted:false,spotDataChanged:false,searchObservedWithoutRepeat:true,authenticationExecuted:true,adminTestQuotaApplied:false}};
+   } catch(error) {
+     const code = signal.aborted ? 'REQUEST_TIMEOUT' : error instanceof DecisionProductError ? error.code : 'DECISION_UNAVAILABLE';
+     const report = { ...safeFailureCause(error instanceof DecisionProductError && error.diagnostic ? error.diagnostic : runtimeFailure(error,code,failureStage)), referenceId: crypto.randomUUID() };
+     const diagnostic = nuknukFailureDiagnostic(report,code,{model:Deno.env.get('BACKYRD_NUKNUK_MODEL')??'',profile:'r12',weightsHash:Deno.env.get('BACKYRD_NUKNUK_WEIGHTS_HASH')});
+     console.error(JSON.stringify({event:'admin_diagnostic_failure',stage:failureStage,diagnostic}));
+     throw new DecisionDiagnosticFailure(failureStage,diagnostic,signal.aborted?504:error instanceof DecisionProductError?error.status:503);
+   }
   }});
   return await handler(request);
  }catch{return new Response(JSON.stringify({error:'diagnostic_configuration_unavailable'}),{status:503,headers:{'content-type':'application/json','cache-control':'no-store'}});}

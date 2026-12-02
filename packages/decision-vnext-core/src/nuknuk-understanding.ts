@@ -1,3 +1,4 @@
+import { NuknukMeaningContractError } from "./product-failure-diagnostics.js";
 /** Local development/training boundary, deliberately not exported by Product.
  * Reuses Luna's current language and Bibliothekar; never a second live route. */
 import { nuknukTrainingVocabularyInstructions } from './nuknuk-training-vocabulary.js';
@@ -1267,7 +1268,8 @@ function prepareNuknukSearch(value: unknown, input: { query: string; reference: 
   if (traceExclusion) capabilityGaps.push({factId: 'source:food-trace-exclusion', code: 'UNSUPPORTED_REQUIREMENT', allowedFamilies: []});
   if (walkIn.blocked) capabilityGaps.push({factId: 'source:booking-scope', code: 'UNSUPPORTED_REQUIREMENT', allowedFamilies: []});
   if (outdoor.blocked) capabilityGaps.push({factId: 'source:outdoor-component', code: 'UNSUPPORTED_REQUIREMENT', allowedFamilies: []});
-  if (issues.some(issue => issue.code !== 'UNSUPPORTED_REQUIREMENT')) throw Error('nuknuk_meaning_contract_failed');
+  const invalidMeaning = issues.find(issue => issue.code !== 'UNSUPPORTED_REQUIREMENT');
+  if (invalidMeaning) throw new NuknukMeaningContractError(invalidMeaning.code);
   let plan: Readonly<LibrarianRequest> | null = null;
   try {
     if (!boundary) plan = prepareLibrarianRequest({ contractVersion: LUNA_LIBRARIAN_CONTRACT_VERSION, sourceText: input.query, reference: input.reference, output: searchMeaning });

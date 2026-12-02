@@ -1,0 +1,26 @@
+{
+  "schemaVersion": "backyrd-database-evidence-v1",
+  "kind": "release",
+  "id": "nuknuk-failure-diagnostics-v1",
+  "previousEvidence": "nuknuk-beta-feedback",
+  "previousFingerprints": {
+    "publicAclSha256": "2c14640ed4be6968ac9ad711aaf2edff72af0a1f700296dc2d43db46845bdb90",
+    "applicationSchemaSha256": "c6bf8ead949830d090995aeb1cca1cd5db74392da28c033fdb246dd00755c3c2"
+  },
+  "migrations": [
+    {
+      "path": "supabase/migrations/20261202074124_nuknuk_failure_diagnostics.sql",
+      "sha256": "d9ecb20ddc8a2ea52b0cd82af43ad941dcb1088f6a7b557693d42f40e75cb3d5"
+    }
+  ],
+  "tests": [
+    {
+      "path": "supabase/tests/nuknuk_request_activity_v1.sql",
+      "sha256": "31b0d9be65995655bea04c633ae627709ef947f7d7df1ead021c2e27cefcc0d7"
+    }
+  ],
+  "fingerprints": {
+    "publicAclSha256": "2c14640ed4be6968ac9ad711aaf2edff72af0a1f700296dc2d43db46845bdb90",
+    "applicationSchemaSha256": "037a7fbdd2c2afdbc8782875e972b238f9eecc59808f8cbe2c26f8ee94fe2065"
+  }
+}

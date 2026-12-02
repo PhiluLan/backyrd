@@ -46,7 +46,7 @@ const encode = (value) => Buffer.from(JSON.stringify(value)).toString("base64url
 const token = `${encode({ alg: "none", typ: "JWT" })}.${encode({ sub: subject, exp: now + 3600, role: "authenticated", aud: "authenticated" })}.synthetic-only`;
 const user = { id: subject, aud: "authenticated", role: "authenticated", is_anonymous: false, user_metadata: {}, app_metadata: {}, created_at: new Date(now * 1000).toISOString() };
 const session = { access_token: token, refresh_token: "synthetic-refresh", expires_in: 3600, expires_at: now + 3600, token_type: "bearer", user };
-const state = { legalUnavailable: false, locked: false, favoriteFail: false, visibilityFail: false, placeUnavailable: false, favoriteWrites: 0, reviewCountsFail: false, visitTimeUnknown: false, consent: false, unavailable: false, allowSyntheticMoment: false, worldName: "Café Vorher", worldVersion: 1, decisions: [], interactions: [], unexpectedRemote: [] };
+const state = { modelOutputFailure: false, legalUnavailable: false, locked: false, favoriteFail: false, visibilityFail: false, placeUnavailable: false, favoriteWrites: 0, reviewCountsFail: false, visitTimeUnknown: false, consent: false, unavailable: false, allowSyntheticMoment: false, worldName: "Café Vorher", worldVersion: 1, decisions: [], interactions: [], unexpectedRemote: [] };
 const spots = [
   { spotId: "22222222-2222-4222-a222-000000000001", name: () => state.worldName, rank: 1 },
   { spotId: "22222222-2222-4222-a222-000000000002", name: () => "Café Alternative", rank: 2 },
@@ -251,7 +251,7 @@ try {
     if (path === "/rest/v1/rpc/get_my_legal_documents_overview_v1") return route.fulfill({status:200,contentType:"application/json",body:JSON.stringify([{document_id:"77777777-7777-4777-a777-777777777777",document_type:"privacy",version:"fixture-1",locale:"de-CH",title:"Test-Datenschutzhinweis",summary:"Synthetischer Hinweis für den Darstellungstest.",content_markdown:"# Deine Daten\n\nDieser **Testtext** bleibt vollständig erhalten.\n- Deine erste Information\n- Deine zweite Information",content_hash:"synthetic-only",requires_acceptance:true,accepted:true,accepted_at:new Date().toISOString(),effective_at:new Date().toISOString()}])});
     if (path === "/functions/v1/decision-v13") {
       assert.match(request.headers().authorization ?? "", /^Bearer\s+\S+$/);
-      if (state.unavailable) return route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ error: { code: "DECISION_UNAVAILABLE" } }) });
+      if (state.unavailable) return route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({contractVersion:"backyrd.decision-vnext.product-error@1.0",status:"UNAVAILABLE",legacyFallbackUsed:false,error:{code:"DECISION_UNAVAILABLE",message:"Synthetic outage"}}) });
       const body = JSON.parse(request.postData() ?? "{}");
       if (body.contractVersion === "backyrd.decision-vnext.product-interaction-request@1.0") {
         state.interactions.push(body);
@@ -260,6 +260,7 @@ try {
       const productRequest = validateDecisionProductRequest(body);
       state.decisions.push(productRequest);
       await pendingDecisionResponses.get(productRequest.naturalLanguage);
+      if (state.modelOutputFailure) return route.fulfill({status:502,contentType:"application/json",body:JSON.stringify({contractVersion:"backyrd.decision-vnext.product-error@1.0",status:"UNAVAILABLE",legacyFallbackUsed:false,error:{code:"DECISION_NUKNUK_OUTPUT_INVALID",message:"private provider text must never render",referenceId:"11111111-1111-4111-8111-111111111111"}})});
       return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(responseFor(productRequest)) });
     }
     if (path.startsWith("/rest/v1/")) return route.fulfill({ status: 200, contentType: "application/json", body: "[]" });
@@ -347,10 +348,11 @@ try {
   await page.waitForFunction(() => document.querySelector('textarea[aria-label="Dein Suchwunsch"]')?.getBoundingClientRect().height === 44);
   await wishComposer.fill("");
   await page.waitForFunction(() => document.querySelector('textarea[aria-label="Dein Suchwunsch"]')?.getBoundingClientRect().height === 44);
-  const firstWish = "Sonntag gemütlich Kaffee trinken";
+  const firstWish = "Wo kann ich heute Vormittag in Basel gemütlich Kaffee trinken?";
   await page.getByRole("textbox", { name: "Dein Suchwunsch", exact: true }).fill(firstWish);
   await page.getByText("Mit NukNuk · Bern", { exact: true }).waitFor();
   const releaseFirstDecision = holdDecisionResponse(firstWish);
+  state.modelOutputFailure = true;
   try {
     await page.getByRole("button", { name:"Orte finden", exact: true }).click();
     await page.getByRole("progressbar", { name: "NukNuk denkt über passende Orte nach." }).waitFor();
@@ -386,8 +388,8 @@ try {
       });
       assert.ok(figureBottom > .75 && figureBottom < .95, "Rive resizes the complete figure with the available space");
       const cancelAction = await page.getByRole("button", { name: "Wunsch anpassen", exact: true }).boundingBox();
-      const pendingDock = await page.getByTestId("wohin-composer-dock").boundingBox();
-      assert.ok(cancelAction && pendingDock && cancelAction.y + cancelAction.height <= pendingDock.y,
+      const pendingComposer = await page.getByRole("textbox").boundingBox();
+      assert.ok(cancelAction && pendingComposer && cancelAction.y >= 0 && cancelAction.y + cancelAction.height <= pendingComposer.y,
         `cancel remains visible above the composer at ${width} pixels`);
       if (process.env.BACKYRD_PRODUCT_SCREENSHOT_DIR) await page.screenshot({path:`${process.env.BACKYRD_PRODUCT_SCREENSHOT_DIR}/gedankenblitz-dark-${width}.png`});
     }
@@ -396,6 +398,15 @@ try {
   } finally {
     releaseFirstDecision();
   }
+  const malformedReport = page.waitForRequest(request => request.url().includes("/rpc/analytics_report_error_v1") && JSON.parse(request.postData() ?? "{}").p_context?.reference_id === "11111111-1111-4111-8111-111111111111");
+  await page.getByText("Da hat sich NukNuk kurz verheddert. Probieren wir’s noch einmal?",{exact:true}).waitFor();
+  assert.equal(await page.getByText("private provider text must never render",{exact:true}).count(),0);
+  assert.equal(await page.getByTestId("wohin-result-card").count(),0);
+  assert.equal(JSON.parse((await malformedReport).postData()).p_context.code,"decision_nuknuk_output_invalid");
+  await page.waitForTimeout(300);
+  assert.equal(state.decisions.length,1,"a model-output error never automatically resends the wish");
+  state.modelOutputFailure = false;
+  await page.getByRole("button",{name:"Noch einmal versuchen",exact:true}).click();
   await page.getByTestId("wohin-result-card").filter({hasText:"Café Vorher"}).first().waitFor();
   assert.equal(await page.getByTestId("nuknuk-motion-figure").count(), 0, "results immediately unmount the loader");
   const cards = page.getByTestId("wohin-result-card");
@@ -486,7 +497,7 @@ try {
   await cards.last().getByRole("button",{name:/Vor deinem Besuch/}).click();
   await page.getByRole("dialog").getByText(spots.at(-1).name(),{exact:true}).waitFor();
   await page.getByRole("button",{name:"Hinweise schliessen",exact:true}).click();
-  assert.equal(state.decisions.length,1,"view switches do not invoke the model");
+  assert.equal(state.decisions.length,2,"view switches do not invoke the model");
   assert.equal(state.interactions.some(row=>row.eventType==="candidate_rejected"),false);
   await page.setViewportSize({width:320,height:568});
   await page.getByRole("button",{name:"Kartenansicht",exact:true}).getByText("Karten",{exact:true}).waitFor({state:"hidden"});
@@ -511,7 +522,7 @@ try {
   await cards.first().getByText("Das Angebot hier passt zu deinem Plan.",{exact:true}).waitFor();
   assert.equal(await page.getByText(/World-Version 1/).count(),0);
   assert.equal(state.decisions.every(item=>item.contractVersion===DECISION_PRODUCT_CONTRACT.request),true);
-  assert.equal(state.decisions.length,1);
+  assert.equal(state.decisions.length,2);
 
   // A recommendation keeps its grounded context only when opened from this search.
   await page.getByRole("button", {name:"Café Vorher: Ort ansehen",exact:true}).click();
@@ -601,14 +612,14 @@ try {
   const failureReport = page.waitForRequest(request => request.url().includes("/rpc/analytics_report_error_v1") && JSON.parse(request.postData() ?? "{}").p_error_type === "wohin_request_failed", {timeout:15000});
   await openWishEditor();
   await page.getByRole("button", { name:"Orte finden", exact: true }).click();
-  await page.getByText(/Wohin kann gerade keine verlässlichen Vorschläge zeigen|Vorschläge nicht verfügbar/).waitFor();
+  await page.getByText("NukNuk ist gerade nicht erreichbar. Dein Wunsch bleibt hier – versuch es später noch einmal.",{exact:true}).waitFor();
   await page.getByText("Orte zum Entdecken", {exact:true}).waitFor();
   await page.getByRole("button", {name:/Katalogort Bern/}).waitFor();
   assert.equal(await page.getByTestId("wohin-result-card").count(), 0, "a general catalog spot is never presented as a Decision match");
   const diagnostic = JSON.parse((await failureReport).postData());
   assert.equal(diagnostic.p_context.phase,"LOAD");
   assert.equal(diagnostic.p_context.http_status,503);
-  assert.equal(diagnostic.p_message,"decision_transport_http_failure");
+  assert.equal(diagnostic.p_message,"decision_service_unavailable");
   assert.equal(JSON.stringify(diagnostic).includes("ruhiges Café nach Reload"),false,"handled diagnostics never send the search text");
   assert.equal(state.unexpectedRemote.length, 0);
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
@@ -1047,7 +1058,7 @@ try {
   assert.equal(await page.getByRole("textbox", { name: "Dein Suchwunsch", exact: true }).inputValue(), cancelledWish);
   assert.equal(await page.getByTestId("wohin-result-card").count(), 0, "a cancelled response never replaces the edited wish");
 
-  process.stdout.write(`${JSON.stringify({ suite: "product-wohin-web-bundle", canonicalRiveLoading: true, staticReduceMotion: true, animationAbortCleanup: true, status: "PASS", realExistingApp: true, localSyntheticTransport: true, passwordLogin: true, authenticatedSession: true, guestDiscovery: true, cameraFirstDraft: true, manualPlaceWithoutLocation: true, moodsPreservedOnPlaceChoice: true, noAutomaticMomentPublishing: true, explicitMomentConfirmation: true, connectedMomentDiscovery: true, groundedPlaceContext: true, directPlaceHasNoPersonalClaim: true, homeSafetyVisibility: true, protectedDraftDiscard: true, favoriteWriteRecovery: true, placeSafetyFailClosed: true, unavailablePlaceRetry: true, forwardedPlaceSearch: true, passwordVisibility: true, safetyLockPreserved: true, passwordRecoverySmallLarge: true, cancelledEventActions: true, chatLoadRecovery: true, chatDraftFailureRecovery: true, chatRetryIdempotency: true, chatPendingEditPreserved: true, decisionRequests: state.decisions.length, fiveServerRankedCandidates: true, verticalSpotList: true, fullScreenSwipe: true, touchSwipeVerified: true, viewPreferencePersists: true, resultFavoriteRecovery: true, currentOpeningAndVisitTimeSeparate: true, persistentConversation: true, requestHistory: true, requestReuseRequiresSend: true, requestDeletionPersists: true, composerGrowsAndShrinks: true, compactViewport: true, offscreenImpressionsSuppressed: true, noGuidedIntentLeak: true, consentTransition: true, reload: true, worldReaderVisibilityFixture: true, unavailableShowsCatalogWithoutDecisionMatch: true, utilityAppearanceSmallLarge: true, wholeUtilityTitleWords: true, stableMomentHeader: true, profileFeedback: true, feedbackRetryPreservesCorrection: true, explicitTrainingPermission: true, feedbackWithdrawal: true, historyOptIn: true, historyWithdrawal: true, productionActions: 0 })}\n`);
+  process.stdout.write(`${JSON.stringify({ suite: "product-wohin-web-bundle", canonicalRiveLoading: true, staticReduceMotion: true, animationAbortCleanup: true, status: "PASS", realExistingApp: true, localSyntheticTransport: true, passwordLogin: true, authenticatedSession: true, guestDiscovery: true, cameraFirstDraft: true, manualPlaceWithoutLocation: true, moodsPreservedOnPlaceChoice: true, noAutomaticMomentPublishing: true, explicitMomentConfirmation: true, connectedMomentDiscovery: true, groundedPlaceContext: true, directPlaceHasNoPersonalClaim: true, homeSafetyVisibility: true, protectedDraftDiscard: true, favoriteWriteRecovery: true, placeSafetyFailClosed: true, unavailablePlaceRetry: true, forwardedPlaceSearch: true, passwordVisibility: true, safetyLockPreserved: true, passwordRecoverySmallLarge: true, cancelledEventActions: true, chatLoadRecovery: true, chatDraftFailureRecovery: true, chatRetryIdempotency: true, chatPendingEditPreserved: true, decisionRequests: state.decisions.length, fiveServerRankedCandidates: true, verticalSpotList: true, fullScreenSwipe: true, touchSwipeVerified: true, viewPreferencePersists: true, resultFavoriteRecovery: true, currentOpeningAndVisitTimeSeparate: true, preciseModelFailureRecovery: true, manualRetryOnly: true, persistentConversation: true, requestHistory: true, requestReuseRequiresSend: true, requestDeletionPersists: true, composerGrowsAndShrinks: true, compactViewport: true, offscreenImpressionsSuppressed: true, noGuidedIntentLeak: true, consentTransition: true, reload: true, worldReaderVisibilityFixture: true, unavailableShowsCatalogWithoutDecisionMatch: true, utilityAppearanceSmallLarge: true, wholeUtilityTitleWords: true, stableMomentHeader: true, profileFeedback: true, feedbackRetryPreservesCorrection: true, explicitTrainingPermission: true, feedbackWithdrawal: true, historyOptIn: true, historyWithdrawal: true, productionActions: 0 })}\n`);
 } catch (error) {
   process.stderr.write(`${error instanceof Error ? error.stack : String(error)}\n`);
   if (process.env.BACKYRD_PRODUCT_SCREENSHOT_DIR) {

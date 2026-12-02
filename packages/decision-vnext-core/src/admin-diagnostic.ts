@@ -1,3 +1,4 @@
+import { DecisionDiagnosticFailure } from "./product-failure-diagnostics.js";
 import type { NuknukActivityOverview } from './admin-nuknuk-activity.js';
 import type { AdminNuknukStatus, NuknukCheck } from './admin-nuknuk-status.js';
 import type { DecisionProductAuthenticatedActor } from './product-decision.js';
@@ -44,6 +45,7 @@ export function createAdminDiagnosticHandler(ports:AdminDiagnosticPorts) {
     if(request.method==='OPTIONS')return new Response(null,{status:204,headers});
     if(request.method!=='POST')return reply(405,{error:'method_not_allowed'});
     const controller=new AbortController();
+    let authorized = false;
     const timer=setTimeout(()=>controller.abort(),30000);
     try{
       const authorization=request.headers.get('authorization')??'';
@@ -52,6 +54,7 @@ export function createAdminDiagnosticHandler(ports:AdminDiagnosticPorts) {
       const actor=await ports.authenticate(token,controller.signal);
       if(!actor)return reply(401,{error:'invalid_session'});
       if(!await ports.isAdmin(token,controller.signal))return reply(403,{error:'admin_required'});
+      authorized = true;
       if(!request.headers.get('content-type')?.toLowerCase().startsWith('application/json'))return reply(415,{error:'json_required'});
       const reader=request.body?.getReader();
       if(!reader)return reply(400,{error:'invalid_request'});
@@ -75,7 +78,10 @@ export function createAdminDiagnosticHandler(ports:AdminDiagnosticPorts) {
       const result=await ports.diagnose(input,actor,controller.signal);
       if(controller.signal.aborted)return reply(504,{error:'diagnostic_timeout'});
       return reply(200,result);
-    }catch{return reply(controller.signal.aborted?504:503,{error:controller.signal.aborted?'diagnostic_timeout':'diagnostic_unavailable'});}
+    }catch(error){
+      if(authorized && error instanceof DecisionDiagnosticFailure) return reply(error.status,{contractVersion:'backyrd.admin-decision-failure@1.0',error:'diagnostic_failed',stage:error.stage,diagnostic:error.diagnostic});
+      return reply(controller.signal.aborted?504:503,{error:controller.signal.aborted?'diagnostic_timeout':'diagnostic_unavailable'});
+    }
     finally{clearTimeout(timer);controller.abort();}
   };
 }

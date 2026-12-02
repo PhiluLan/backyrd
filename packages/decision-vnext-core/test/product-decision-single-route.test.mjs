@@ -591,7 +591,7 @@ test("AI World-query additions cross the HTTP boundary while unrelated or unsafe
     assert.equal(response.status, 503);
     return failures[0];
   };
-  assert.deepEqual(await probe(interpreted), { stage: "EVALUATION", code: "product_evaluation_probe" });
+  assert.deepEqual(await probe(interpreted), { stage: "EVALUATION", code: "DECISION_UNAVAILABLE" });
   assert.deepEqual(await probe({ ...interpreted, explicit: { ...interpreted.explicit, unresolvedTerms: ["NOT_A_REAL_CODE"] } }),
     { stage: "INTERPRETATION", code: "DECISION_UNAVAILABLE" });
   const withOriginalUnresolved = productRequest("Cocktails und Musik nach 22 Uhr", "ai-unresolved", { explicit: { unresolvedTerms: ["MUSIC_AT_VISIT_UNVERIFIED"] } });
@@ -613,7 +613,7 @@ test("AI World-query additions cross the HTTP boundary while unrelated or unsafe
     primaryIntent: "ACTIVITY_EXPERIENCE", softPreferences: ["ATMOSPHERE_QUIET", "WK:context.visit_situations:FAMILY"],
     hardConstraints: ["WHEELCHAIR_ACCESS", "INDOOR_REQUIRED"],
   } };
-  assert.deepEqual(await probe(augmented, explicit), { stage: "EVALUATION", code: "product_evaluation_probe" });
+  assert.deepEqual(await probe(augmented, explicit), { stage: "EVALUATION", code: "DECISION_UNAVAILABLE" });
   assert.deepEqual(await probe({ ...augmented, explicit: { ...augmented.explicit, secondaryIntent: "DRINKS" } }, explicit),
     { stage: "INTERPRETATION", code: "product_ai_intent_request_boundary_invalid" });
 });
@@ -869,7 +869,7 @@ test("NukNuk beta route passes a usable plan and question through the authentica
   assert.equal(clarification.status, 422);
   assert.deepEqual((await clarification.json()).error, { code: "DECISION_NEEDS_CLARIFICATION", message: question });
   finishReason = "length";
-  assert.equal((await invoke()).status, 503);
+  assert.equal((await invoke()).status, 502);
   assert.equal(evaluations, 1);
   assert.equal(commits, 1);
 });

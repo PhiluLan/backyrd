@@ -1,3 +1,4 @@
+import { runtimeFailure, safeFailureCause, type DecisionFailureCause, type DecisionFailureReport } from "./product-failure-diagnostics.js";
 import { projectMobileDecisionCandidatesV1, MOBILE_DECISION_FEEDBACK_PROJECTION_VERSION } from '../../shared/src/decision-feedback-candidates.mjs';
 import { LIBRARIAN_EVALUATOR_VERSIONS } from "./product-librarian-language.js";
 import { isEventCandidateId } from "./product-event-candidates.js";
@@ -443,22 +444,24 @@ export interface DecisionProductRuntimePorts {
     record(event: ProductDecisionLearningInput, signal: AbortSignal): Promise<unknown>;
   };
   readonly diagnostics?: {
+    readonly referenceId?: string;
     reportResult?(response: DecisionProductResponse): void;
-    reportFailure(stage: string, code: string): void;
+    reportFailure(stage: string, code: string, diagnostic?: DecisionFailureReport): void;
     reportTimings?(outcome: "SUCCESS" | "ERROR", stages: readonly DecisionProductRuntimeTiming[]): void;
   };
 }
 
 export class DecisionProductError extends Error {
-  constructor(readonly code: string, readonly status: number, readonly publicMessage: string) { super(code); this.name = "DecisionProductError"; }
+  constructor(readonly code: string, readonly status: number, readonly publicMessage: string, readonly diagnostic?: DecisionFailureCause) { super(code); this.name = "DecisionProductError"; }
 }
 
-const errorResponse = (error: DecisionProductError) => new Response(JSON.stringify({ contractVersion: PRODUCT_DECISION_VERSIONS.error, status: "UNAVAILABLE", error: { code: error.code, message: error.publicMessage }, legacyFallbackUsed: false }), { status: error.status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff", ...(error.code === "DECISION_NUKNUK_BUSY" ? { "retry-after": "2" } : {}) } });
+const errorResponse = (error: DecisionProductError, referenceId?: string) => new Response(JSON.stringify({ contractVersion: PRODUCT_DECISION_VERSIONS.error, status: "UNAVAILABLE", error: { code: error.code, message: error.publicMessage, ...(referenceId ? { referenceId } : {}) }, legacyFallbackUsed: false }), { status: error.status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff", ...(error.code === "DECISION_NUKNUK_BUSY" ? { "retry-after": "2" } : {}) } });
 
 /** Exactly one vNext product route. No allowlist, legacy invocation, dual run or fallback hook exists. */
 export function createDecisionProductHttpHandler(ports: DecisionProductRuntimePorts): (request: Request) => Promise<Response> {
   return async (request) => {
     const abort = new AbortController();
+    const referenceId = ports.diagnostics?.referenceId && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(ports.diagnostics.referenceId) ? ports.diagnostics.referenceId : crypto.randomUUID();
     const timings: DecisionProductRuntimeTiming[] = [];
     const reportTimings = (outcome: "SUCCESS" | "ERROR") => {
       try { ports.diagnostics?.reportTimings?.(outcome, timings); } catch { /* Diagnostics may never affect a Decision. */ }
@@ -590,11 +593,14 @@ export function createDecisionProductHttpHandler(ports: DecisionProductRuntimePo
       return new Response(JSON.stringify(resolved.response), { status: 200, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" } });
     } catch (error) {
       const known = error instanceof DecisionProductError ? error : error instanceof Error && error.message === "product_luna_understanding_unresolved"
-        ? new DecisionProductError("DECISION_UNAVAILABLE", 503, "Deine Anfrage konnte noch nicht zuverlässig zugeordnet werden. Bitte formuliere sie anders oder versuche es erneut.") : new DecisionProductError("DECISION_UNAVAILABLE", 503, "Decision ist momentan nicht verfügbar. Bitte versuche es später erneut.");
-      const internalCode = error instanceof Error && /^product_[a-z0-9_]{1,75}$/.test(error.message) ? error.message : known.code;
-      try { ports.diagnostics?.reportFailure(stage, internalCode); } catch { /* Diagnostics may never change the fail-closed response. */ }
+        ? new DecisionProductError("DECISION_UNAVAILABLE", 503, "Da hat sich NukNuk kurz verheddert. Probieren wir’s noch einmal?") : new DecisionProductError("DECISION_UNAVAILABLE", 503, "Decision ist momentan nicht verfügbar. Bitte versuche es später erneut.");
+      const cause = safeFailureCause(known.diagnostic ?? runtimeFailure(error, known.code, stage));
+      const internalCode = cause.reason.startsWith("product_") ? cause.reason : known.code;
+      const diagnostic = ["DECISION_NEEDS_CLARIFICATION", "DECISION_NUKNUK_NEW_PLAN", "DECISION_NUKNUK_OFF_TOPIC"].includes(known.code)
+        ? undefined : { ...cause, referenceId };
+      try { ports.diagnostics?.reportFailure(stage, internalCode, diagnostic); } catch { /* Diagnostics may never change the fail-closed response. */ }
       reportTimings("ERROR");
-      return errorResponse(known);
+      return errorResponse(known, diagnostic?.referenceId);
     } finally { if (timeout) clearTimeout(timeout); abort.abort(); }
   };
 }

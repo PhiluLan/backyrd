@@ -46,6 +46,17 @@ export class DecisionProductDialogueRoute extends Error {
   }
 }
 
+export const DECISION_INPUT_FAILURE_CODES = Object.freeze({
+  DECISION_NUKNUK_BUSY: "decision_nuknuk_busy",
+  DECISION_NUKNUK_UNRESOLVED: "decision_nuknuk_unresolved",
+  DECISION_NUKNUK_OUTPUT_INVALID: "decision_nuknuk_output_invalid",
+  DECISION_NUKNUK_MEANING_INVALID: "decision_nuknuk_meaning_invalid",
+  DECISION_UNSUPPORTED_CAPABILITY: "decision_unsupported_capability",
+  REQUEST_TIMEOUT: "decision_request_timeout",
+  DECISION_UNAVAILABLE: "decision_service_unavailable",
+  RATE_LIMITED: "decision_rate_limited",
+});
+
 export function decisionProductInputFailure(value) {
   if (value?.contractVersion !== "backyrd.decision-vnext.product-error@1.0"
     || value.status !== "UNAVAILABLE" || value.legacyFallbackUsed !== false) return null;
@@ -55,8 +66,12 @@ export function decisionProductInputFailure(value) {
   }
   if (code === "DECISION_NUKNUK_NEW_PLAN") return new DecisionProductDialogueRoute("NEW_PLAN");
   if (code === "DECISION_NUKNUK_OFF_TOPIC") return new DecisionProductDialogueRoute("OFF_TOPIC");
-  if (code === "DECISION_NUKNUK_BUSY") return new DecisionProductUnavailableError("decision_nuknuk_busy");
-  if (code === "DECISION_NUKNUK_UNRESOLVED") return new DecisionProductUnavailableError("decision_nuknuk_unresolved");
+  if (typeof code === "string" && Object.hasOwn(DECISION_INPUT_FAILURE_CODES, code)) {
+    const failure = new DecisionProductUnavailableError(DECISION_INPUT_FAILURE_CODES[code]);
+    const reference = value.error?.referenceId;
+    if (typeof reference === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(reference)) failure.referenceId = reference;
+    return failure;
+  }
   return null;
 }
 
@@ -160,7 +175,7 @@ export async function executeDecisionProductSingleRoute({ binding, request, invo
   try { raw = await invoke(request); }
   catch (error) {
     if (error instanceof DecisionProductClarification || error instanceof DecisionProductDialogueRoute
-        || error instanceof DecisionProductUnavailableError && ["decision_nuknuk_unresolved", "decision_nuknuk_busy"].includes(error.code)) throw error;
+        || error instanceof DecisionProductUnavailableError && [...Object.values(DECISION_INPUT_FAILURE_CODES), "decision_request_transport_timeout", "decision_session_timeout"].includes(error.code)) throw error;
     throw new DecisionProductUnavailableError("decision_single_route_unavailable", error);
   }
   return Object.freeze(validateDecisionProductResponse(raw, request));

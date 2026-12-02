@@ -8,6 +8,7 @@ export type DecisionFailure = {
   code: string;
   httpStatus: number | null;
   errorName: string;
+  referenceId?: string;
   occurredAt: string;
   updateId: string | null;
 };
@@ -17,15 +18,18 @@ const machineCode = /^(?:decision_[a-z_]{1,90}|wohin_(?:query_invalid|city_unava
 
 /** Only fixed machine codes, error classes and status numbers leave the catch.
  * Never serialize an Error, provider body, request, query, token or URL. */
-export function classifyDecisionFailure(error: unknown, phase: DecisionFailurePhase): Pick<DecisionFailure, "phase" | "code" | "httpStatus" | "errorName"> {
+export function classifyDecisionFailure(error: unknown, phase: DecisionFailurePhase): Pick<DecisionFailure, "phase" | "code" | "httpStatus" | "errorName" | "referenceId"> {
   let current = error;
   let code = "decision_unexpected_client_error";
   let httpStatus: number | null = null;
   let errorName = "Error";
+  let referenceId: string | undefined;
   const visited = new Set<unknown>();
   for (let depth = 0; depth < 4 && current && typeof current === "object" && !visited.has(current); depth++) {
     visited.add(current);
-    const value = current as { name?: unknown; code?: unknown; cause?: unknown; context?: { status?: unknown } };
+    const value = current as { name?: unknown; code?: unknown; cause?: unknown; referenceId?: unknown; httpStatus?: unknown; context?: { status?: unknown } };
+    if (typeof value.referenceId === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(value.referenceId)) referenceId = value.referenceId;
+    if (typeof value.httpStatus === "number" && Number.isInteger(value.httpStatus) && value.httpStatus >= 400 && value.httpStatus <= 599) httpStatus = value.httpStatus;
     if (typeof value.name === "string" && names.has(value.name)) errorName = value.name;
     if (value.name === "DecisionProductUnavailableError" && typeof value.code === "string" && machineCode.test(value.code)) code = value.code;
     if (value.name === "Error" && current instanceof Error && machineCode.test(current.message)) code = current.message;
@@ -38,7 +42,7 @@ export function classifyDecisionFailure(error: unknown, phase: DecisionFailurePh
     }
     current = value.cause;
   }
-  return { phase, code, httpStatus, errorName };
+  return { phase, code, httpStatus, errorName, ...(referenceId ? { referenceId } : {}) };
 }
 
 export async function recordDecisionFailure(error: unknown, phase: DecisionFailurePhase): Promise<void> {
@@ -46,7 +50,7 @@ export async function recordDecisionFailure(error: unknown, phase: DecisionFailu
   // Diagnostics must never change the request outcome, even offline.
   await Promise.allSettled([
     AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(summary)),
-    reportAnalyticsError({ error: new Error(summary.code), errorType: "wohin_request_failed", screenName: "wohin", handled: true, context: { phase: summary.phase, code: summary.code, http_status: summary.httpStatus, error_name: summary.errorName, update_id: summary.updateId } }),
+    reportAnalyticsError({ error: new Error(summary.code), errorType: "wohin_request_failed", screenName: "wohin", handled: true, context: { phase: summary.phase, code: summary.code, http_status: summary.httpStatus, error_name: summary.errorName, update_id: summary.updateId, reference_id: summary.referenceId ?? null } }),
   ]);
 }
 
@@ -59,6 +63,7 @@ export async function readLastDecisionFailure(): Promise<DecisionFailure | null>
     const row = value as DecisionFailure;
     const time = Date.parse(row.occurredAt);
     if (!["REQUEST", "LOAD", "DISPLAY"].includes(row.phase) || typeof row.code !== "string" || !machineCode.test(row.code) || !names.has(row.errorName) || !Number.isFinite(time) || time > Date.now() || Date.now() - time > 86_400_000) return null;
-    return { phase: row.phase, code: row.code, errorName: row.errorName, httpStatus: typeof row.httpStatus === "number" && row.httpStatus >= 400 && row.httpStatus <= 599 ? row.httpStatus : null, occurredAt: row.occurredAt, updateId: typeof row.updateId === "string" && /^[0-9a-f-]{36}$/i.test(row.updateId) ? row.updateId : null };
+    const referenceId = typeof row.referenceId === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(row.referenceId) ? row.referenceId : null;
+    return { ...(referenceId ? { referenceId } : {}), phase: row.phase, code: row.code, errorName: row.errorName, httpStatus: typeof row.httpStatus === "number" && row.httpStatus >= 400 && row.httpStatus <= 599 ? row.httpStatus : null, occurredAt: row.occurredAt, updateId: typeof row.updateId === "string" && /^[0-9a-f-]{36}$/i.test(row.updateId) ? row.updateId : null };
   } catch { return null; }
 }
