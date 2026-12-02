@@ -9,7 +9,7 @@ import { feedbackInboxReady } from "@/lib/productFeedback";
 type NavigationItem = { href: string; label: string; icon: string; paths: readonly string[]; children: readonly [string,string][] };
 const navigationItems: NavigationItem[] = [
   {href:"/dashboard",label:"Übersicht",icon:"◫",paths:["/dashboard"],children:[]},
-  {href:"/spots",label:"Spots",icon:"⌖",paths:["/spots","/world-knowledge","/spot-crawler","/spot-engine"],children:[["/spots","Alle Spots"],["/world-knowledge","Wissen ergänzen"],["/spot-crawler","Neue Orte finden"],["/spots/import","Quellen & Import"],["/spot-engine","Recherchebetrieb"]]},
+  {href:"/spots",label:"Spots",icon:"⌖",paths:["/spots","/world-knowledge","/spot-crawler","/spot-engine"],children:[["/spots","Alle Spots"],["/spots/profile-status","Profilstand & Massenänderungen"],["/world-knowledge","Wissen ergänzen"],["/spot-crawler","Neue Orte finden"],["/spots/import","Quellen & Import"],["/spot-engine","Recherchebetrieb"]]},
   {href:"/events",label:"Events",icon:"◷",paths:["/events"],children:[["/events","Alle Events"],["/events/new","Event anlegen"],["/events/seasonal","Saisonale Events"]]},
   {href:"/nuknuk",label:"Decision & NukNuk",icon:"✦",paths:["/nuknuk","/decision-diagnostics","/feedback"],children:[["/nuknuk","Anfragen & Status"],["/feedback","Produkt-Feedback"],["/decision-diagnostics","Anfrage testen"]]},
   {href:"/users",label:"Menschen & Owner",icon:"◎",paths:["/users","/user-intelligence","/claims","/partners"],children:[["/users","Nutzer"],["/claims","Owner-Anfragen"],["/partners","Owner & Spots"],["/user-intelligence","Geschmack & Lernsignale"],["/users/invite","Konto einladen"]]},

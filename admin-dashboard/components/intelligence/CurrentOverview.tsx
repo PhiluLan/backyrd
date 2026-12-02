@@ -132,11 +132,11 @@ export default function CurrentOverview({ technical = false }: { technical?: boo
         </div>
       </section>}
 
-      <section className="fcc-liveSection">
+      {technical ? <section className="fcc-liveSection">
         <div className="fcc-liveSectionHead"><div><span className="fcc-overline">Spotprofile</span><h2>Spotwissen auf einen Blick</h2></div><Link href="/world-knowledge">Recherche öffnen →</Link></div>
         <div className="fcc-liveCoverage">
           <div className="fcc-liveCoverageDial" style={{ "--coverage": `${data.world.snapshotCoveragePercent}%` } as CSSProperties}>
-            <strong>{data.world.snapshotCoveragePercent}%</strong><span>mit Wissensstand</span>
+            <strong>{data.world.snapshotCoveragePercent}%</strong><span>mit Suchindex</span>
           </div>
           <div className="fcc-liveCoverageStats">
             <LiveFact label="Freigegebene Spots" value={founderNumber(data.world.approvedSpots)} />
@@ -153,7 +153,7 @@ export default function CurrentOverview({ technical = false }: { technical?: boo
             <p>{data.world.failedRebuilds > 0 ? `${founderNumber(data.world.failedRebuilds)} fehlgeschlagene Rebuilds benötigen Prüfung.` : "Keine fehlgeschlagenen Rebuilds."}</p>
           </div>
         </div>
-      </section>
+      </section> : <section className="fcc-liveSection"><div className="fcc-liveSectionHead"><div><span className="fcc-overline">Spotprofile</span><h2>Welche Angaben fehlen noch?</h2></div><Link href="/spots/profile-status">Profilstand öffnen →</Link></div><p>Prüfe die Vollständigkeit nach Kategorie, finde fehlende Angaben und ergänze mehrere Spots gemeinsam.</p><div className="fcc-liveCoverageStats"><LiveFact label="Freigegebene Spots" value={founderNumber(data.world.approvedSpots)} /><LiveFact label="Davon Basel" value={founderNumber(data.world.approvedBaselSpots)} /></div><p>Die Vollständigkeit wird aus den passenden Fragen jedes Profils ermittelt. Ein vorhandener Suchindex bedeutet noch kein vollständig gepflegtes Profil.</p></section>}
 
       <section className="fcc-liveSection">
         <div className="fcc-liveSectionHead"><div><span className="fcc-overline">Betrieb und Sicherheit</span><h2>Was jetzt Aufmerksamkeit braucht</h2></div><strong className={platform.status === "healthy" ? "good" : "warning"}>{platform.status === "healthy" ? "Keine Betriebsalarme in dieser Prüfung" : "Prüfung nötig"}</strong></div>
@@ -161,13 +161,13 @@ export default function CurrentOverview({ technical = false }: { technical?: boo
           <div className="fcc-attentionList">{data.attention.length===0&&<p>Keine aktuellen Hinweise aus dieser Prüfung. Offene Moderationsfälle und Wissensaufgaben bleiben separat sichtbar.</p>}
             {data.attention.map((item) => <article key={item.code} className={`fcc-attention ${item.severity.toLowerCase()}`}><span>{attentionIcon(item.severity)}</span><div><strong>{item.title}</strong><p>{item.detail}</p></div></article>)}
           </div>
-          <div className="fcc-liveOpsFacts">
+          {technical ? <div className="fcc-liveOpsFacts">
             <LiveFact label="Offene Incidents" value={founderNumber(platform.open_incidents)} warning={platform.open_incidents > 0} />
             <LiveFact label="Kritische Incidents" value={founderNumber(platform.critical_incidents)} warning={platform.critical_incidents > 0} />
             <LiveFact label="Überfällige Eskalationen" value={founderNumber(platform.overdue_escalations)} warning={platform.overdue_escalations > 0} />
             <LiveFact label="Aktives Break Glass" value={founderNumber(data.trust.governance.break_glass.active_count)} warning={data.trust.governance.break_glass.active_count > 0} />
-            <LiveFact label="Trust-Fälle in Prüfung" value={founderNumber(data.trust.needs_human_review)} warning={data.trust.needs_human_review > 0} />
-          </div>
+            <LiveFact label="Fälle für menschliche Prüfung" value={founderNumber(data.trust.needs_human_review)} warning={data.trust.needs_human_review > 0} />
+          </div> : <div className="fcc-liveOpsFacts"><LiveFact label="Fälle zur Prüfung" value={founderNumber(data.trust.needs_human_review)} warning={data.trust.needs_human_review > 0} /><Link href="/safety-integrity">Fälle ansehen →</Link><Link href="/system">Technische Details →</Link></div>}
         </div>
       </section>
 

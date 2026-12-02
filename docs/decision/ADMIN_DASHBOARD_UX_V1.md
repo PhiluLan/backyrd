@@ -104,3 +104,47 @@ exact-Main, source-aware migration release; unrelated pending Booking migrations
 must remain deferred. UI and migration can be staged independently because the
 source marker fails honestly. No migration has been applied merely by committing
 this document.
+
+## Profile coverage and explicit bulk changes
+
+`/spots/profile-status` is the Spots submenu for factual profile coverage. It
+uses the same category/offer/area-aware checks as the editor, not the number of
+projection pointers. A fully answered profile does not establish factual truth
+or recommendation quality. Unreadable/unapproved profiles are separate from
+missing answers; chosen covers, generic placeholders and missing covers are
+reported separately. Partial loading never claims a complete catalogue.
+
+Filters combine category, place type (for example Restaurant inside EAT), name,
+city, profile state, cover state, and any/all selected missing questions. Selection
+is an explicit set of Spot IDs, retained visibly across filter changes. Entire
+filtered groups can be added only after the catalogue has been checked.
+
+Bulk edits stage one shared factual attribute or one generic cover image at a
+time. They reuse the canonical field controls and category relevance rules.
+Identity, coordinates, classification and complete offer/area documents are
+excluded. The safe default fills only missing/expired answers or absent covers;
+existing false/zero answers and held values are protected. Explicit replace is
+available with a per-Spot before/after preview. Images upload once to an
+actor-bound Admin namespace in spot-photos; shared placeholders do not create
+fake gallery records or delete existing media.
+
+The authenticated same-origin API bounds batches to 25 reads and signs each
+30-minute preview for the actor, operation, Spot, change and expected profile.
+The server-only signing key is never returned. The transactional Admin RPC
+serializes with canonical publishing, rejects stale previews, invokes the
+existing claim/publish or cover writer, verifies readback and records a private,
+RLS-protected per-Spot audit. Idempotency binds actor plus exact payload.
+Results distinguish applied, held, conflict, skipped and unconfirmed. Retrying
+unconfirmed requests reuses the same preview/operation; successful requests are
+not sent again. A replay is a historical acknowledgement, not a claim that a
+later independent edit never happened. There is no global all-Spots transaction.
+
+The default overview replaces the misleading coverage ring with an entry to
+this workspace. Technical projection coverage and incident/emergency-access
+counters remain in Product/System operations rather than the everyday overview.
+
+Acceptance: planner/signature tests, real local SQL allow/deny, drift,
+idempotency, missing-vs-replace and canonical publication tests, plus isolated
+mobile/desktop browser selection/preview/partial-failure/retry journeys. No
+Production Spot is a test fixture. Publication requires the normal manual SQL
+and Admin release; merely adding this workspace does not activate it live.
