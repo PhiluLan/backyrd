@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 
-const page = await readFile(new URL("../app/founder/page.tsx", import.meta.url), "utf8");
+const page = await readFile(new URL("../components/intelligence/CurrentOverview.tsx", import.meta.url), "utf8");
 const migration = await readFile(new URL("../../supabase/migrations/20260922165937_founder_live_product_cockpit_v2.sql", import.meta.url), "utf8");
 
 test("Founder Cockpit reads the canonical live Product projection and refreshes it", () => {
@@ -11,8 +11,8 @@ test("Founder Cockpit reads the canonical live Product projection and refreshes 
   assert.match(page, /visibilitychange/);
   assert.match(page, /Live-Daten aktuell/);
   assert.match(page, /Decision vNext/);
-  assert.match(page, /World Knowledge im Product-Pfad/);
-  assert.match(page, /Historische Basel-Launchbereitschaft/);
+  assert.match(page, /Spotwissen auf einen Blick/);
+  assert.doesNotMatch(page, /Launch-Archiv öffnen/);
   assert.doesNotMatch(page, /founder_launch_overview_v1|Launchbereitschaft.*%/s);
 });
 

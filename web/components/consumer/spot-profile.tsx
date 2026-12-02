@@ -1,3 +1,4 @@
+import { spotImageUrl } from "@/lib/spot-image-url";
 import Link from "next/link";
 import type { PublicSpotDetailDTO } from "@/lib/public-spot-detail";
 import type { EventRow } from "@/lib/events-public";
@@ -88,7 +89,7 @@ export function SpotProfile({
     name: spot.name,
     address: addressLines.join(", "),
     url: `${process.env.NEXT_PUBLIC_SITE_URL || "https://www.backyrd.ch"}/spots/${spot.id}`,
-    image: spot.header_photo_path || undefined,
+    image: spotImageUrl(spot.header_photo_path) || undefined,
   };
   return (
     <article className={styles.profile}>

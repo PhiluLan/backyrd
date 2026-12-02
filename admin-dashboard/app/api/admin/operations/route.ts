@@ -22,9 +22,9 @@ export async function GET(request: Request) {
     return NextResponse.json({
       ...data,
       recovery: {
-        databaseDailyBackup: "VERIFIED_PROVIDER_DAILY_7_DAYS",
-        pointInTimeRecovery: "NOT_ENABLED",
-        storageObjectBackup: "VERIFIED_AWS_DAILY_AND_WEEKLY",
+        databaseDailyBackup: "NOT_CHECKED",
+        pointInTimeRecovery: "NOT_CHECKED",
+        storageObjectBackup: "NOT_CHECKED",
       },
       runbook: "/founder/operations#runbook",
     }, { headers: { "Cache-Control": "private, no-store" } });

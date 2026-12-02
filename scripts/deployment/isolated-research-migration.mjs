@@ -1,5 +1,5 @@
 // A narrowly bounded first isolated release. Other release modes remain unchanged.
-import { BETA_FEEDBACK_SCOPE, scopeBetaFeedbackMigrations } from './nuknuk-beta-feedback-release.mjs';
+import { ADMIN_PROFILE_SCOPE, BETA_FEEDBACK_SCOPE, scopeBetaFeedbackMigrations } from './nuknuk-beta-feedback-release.mjs';
 import { createHash } from "node:crypto";
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { basename, resolve } from "node:path";
@@ -388,7 +388,7 @@ export function voltaAppliedReceipt(state, read, isAncestor) {
 }
 /** Copy config + exact tracked migrations; remove only the four explicitly deferred files. */
 export function prepareResearchMigrationWorkspace(plan,root,output) {
-  const scoped=plan.isolatedResearchScope?.contractVersion === BETA_FEEDBACK_SCOPE
+  const scoped=[ADMIN_PROFILE_SCOPE,BETA_FEEDBACK_SCOPE].includes(plan.isolatedResearchScope?.contractVersion)
     ? scopeBetaFeedbackMigrations({pending:[...plan.pendingMigrations,...(plan.deferredMigrations??[])],scope:plan.isolatedResearchScope,
       baseSha:plan.baseSha,deployFunctions:plan.deployFunctions,authDeploy:plan.authConfig?.deploy===true,retiredFunctions:plan.retiredFunctions})
     : plan.isolatedResearchScope?.contractVersion === "backyrd.beta-social-delivery-scope@1.0"

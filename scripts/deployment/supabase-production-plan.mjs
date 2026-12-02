@@ -10,7 +10,7 @@ import { NOV14_ADMIN_MIGRATIONS, NOV16_EAT_MIGRATIONS } from "./preapplied-admin
 import { nuknukFailureAppliedReceipt, spotKnowledgeAppliedReceipt, adminFeedbackInboxAppliedReceipt, DECISION_FEEDBACK_IDENTITY_SCOPE, DECISION_FEEDBACK_IDENTITY_MIGRATION, decisionFeedbackIdentityAppliedReceipt, nuknukActivityAppliedReceipt, scopeNuknukActivityMigrations, analyticsPageviewsAppliedReceipt, scopeAnalyticsPageviewsMigrations, ANALYTICS_PAGEVIEWS_MIGRATION, spotSearchFreshnessAppliedReceipt, baselPlaceSourcesAppliedReceipt, baselOvertureAppliedReceipt, worldResearchBatchesAppliedReceipt, baselPlaceImportCreateAppliedReceipt, spotCategoryApprovalAppliedReceipt, spotCrawlerAppliedReceipt, crawlerApprovalAppliedReceipt, crawlerBasicsAppliedReceipt, crawlerShortlistAppliedReceipt, crawlerVisitAppliedReceipt, decisionContextTimeoutAppliedReceipt, decisionProductFeedbackAppliedReceipt } from "./isolated-research-migration.mjs";
 import { betaSocialAppliedReceipt, scopeBetaSocialMigrations, BETA_SOCIAL_FUNCTIONS, ANALYTICS_PRIVACY_REPAIR_MIGRATION, analyticsPrivacyAppliedReceipt, betaSecurityAppliedReceipt, scopeBetaSecurityMigrations, seasonalEventAppliedReceipt, scopeSeasonalEventMigrations, regionalDecisionAppliedReceipt, scopeRegionalDecisionMigrations, AREA_RESERVATION_MIGRATION, areaReservationAppliedReceipt, ADMIN_CATEGORY_MIGRATION, adminCategoryAppliedReceipt, researchAppliedReceipt, scopeResearchMigrations, scopeVoltaMigrations, voltaAppliedReceipt, RESEARCH_SAFETY_MIGRATION, RESEARCH_RHASSOUL_MIGRATION, researchRhassoulAppliedReceipt, RESEARCH_SAFETY_DEFERRED_FUNCTION_CHANGES } from "./isolated-research-migration.mjs";
 
-import { scopeBetaFeedbackMigrations, betaFeedbackAppliedReceipt } from './nuknuk-beta-feedback-release.mjs';
+import { adminProfileAppliedReceipt, scopeBetaFeedbackMigrations, betaFeedbackAppliedReceipt } from './nuknuk-beta-feedback-release.mjs';
 
 const sha256 = (value) => createHash("sha256").update(value).digest("hex");
 const HASH = /^[0-9a-f]{64}$/;
@@ -633,16 +633,19 @@ export const buildProductionPlan = ({ repo, baseSha, headSha }) => {
     try { git(repo, ["merge-base", "--is-ancestor", source, headSha]); return true; } catch { return false; }
   });
   for (const migration of appliedBetaFeedback?.migrations ?? []) preappliedPaths.add(migration.path);
+  const appliedAdminProfile=adminProfileAppliedReceipt(state,head.read,source=>{try{git(repo,["merge-base","--is-ancestor",source,headSha]);return true;}catch{return false;}});
+  for(const migration of appliedAdminProfile?.migrations??[])preappliedPaths.add(migration.path);
   const allPending = migrations.filter((entry) => !preappliedPaths.has(entry.path));
   const authority = head.files.has("delivery/product-authority-v1.json") ? JSON.parse(head.text("delivery/product-authority-v1.json")) : null;
   const codeOnlyScope = authority?.codeOnlyDeliveryScope ?? null;
   if (authority?.spotKnowledgeDeliveryScope && (["nuknukActivityDeliveryScope", "codeOnlyDeliveryScope", "analyticsPageviewsDeliveryScope", "isolatedResearchMigrationScope", "isolatedVoltaMigrationScope", "betaSocialDeliveryScope", "betaSecurityDeliveryScope", "seasonalEventDeliveryScope", "regionalDecisionDeliveryScope", "weatherContextDeliveryScope"].some(key => authority[key]))) throw new Error("spot_knowledge_release_scope_conflict");
   const nuknukActivityScope = authority?.spotKnowledgeDeliveryScope ?? authority?.nuknukActivityDeliveryScope ?? null;
   const analyticsPageviewsScope = authority?.analyticsPageviewsDeliveryScope ?? null;
-  const betaFeedbackScope = authority?.nuknukBetaFeedbackDeliveryScope ?? null;
+  const betaFeedbackScope = authority?.adminProfileDeliveryScope ?? authority?.nuknukBetaFeedbackDeliveryScope ?? null;
+  if(authority?.adminProfileDeliveryScope && authority?.nuknukBetaFeedbackDeliveryScope)throw Error("admin_profile_release_scope_conflict");
   if (betaFeedbackScope && ["spotKnowledgeDeliveryScope", "nuknukActivityDeliveryScope", "codeOnlyDeliveryScope", "analyticsPageviewsDeliveryScope", "isolatedResearchMigrationScope", "isolatedVoltaMigrationScope", "betaSocialDeliveryScope", "betaSecurityDeliveryScope", "seasonalEventDeliveryScope", "regionalDecisionDeliveryScope", "weatherContextDeliveryScope"].some(key => authority[key])) throw new Error("nuknuk_beta_feedback_release_scope_conflict");
   const boundedFunctionScope = betaFeedbackScope ?? analyticsPageviewsScope ?? nuknukActivityScope ?? codeOnlyScope;
-  const functionReceipts = [boundedFunctionScope?.existingFunctionReceipt, boundedFunctionScope?.researchWorkerReceipt];
+  const functionReceipts = [boundedFunctionScope?.existingFunctionReceipt, boundedFunctionScope?.researchWorkerReceipt,boundedFunctionScope?.preservedProductFunctionReceipt];
   if (boundedFunctionScope?.decisionFunctionReceipt) functionReceipts.push(boundedFunctionScope.decisionFunctionReceipt);
   const codeOnlyDeferredFunctions = [];
   for (const receipt of functionReceipts.filter(Boolean)) {

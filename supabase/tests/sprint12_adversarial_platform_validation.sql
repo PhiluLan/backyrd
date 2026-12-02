@@ -277,9 +277,10 @@ begin
     and (select not public from storage.buckets where id='data-rights-exports')
     and (select not public from storage.buckets where id='social-post-media'),
     'private Storage buckets remain private');
-  perform pg_temp.s12_assert((select count(*)=22 from pg_policies
+  perform pg_temp.s12_assert((select count(*)=23 from pg_policies
     where schemaname='storage' and tablename in('objects','buckets')),
     'canonical Storage policy set is complete');
+  perform pg_temp.s12_assert(exists(select 1 from pg_policies where schemaname='storage' and tablename='objects' and policyname='spot_bulk_images_admin_insert' and cmd='INSERT' and roles=array['authenticated'::name]),'bulk asset policy is authenticated insert only');
   perform pg_temp.s12_assert(not exists(
     select 1 from pg_policies where schemaname='storage' and tablename='objects'
       and policyname in('chat_uploads_insert_participant_v1','review_photos_upload_own_review',

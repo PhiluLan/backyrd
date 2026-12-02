@@ -1,0 +1,38 @@
+{
+  "schemaVersion": "backyrd-database-evidence-v1",
+  "kind": "release",
+  "id": "admin-current-data-2026-12-02",
+  "previousEvidence": "nuknuk-failure-diagnostics-v1",
+  "previousFingerprints": {
+    "publicAclSha256": "2c14640ed4be6968ac9ad711aaf2edff72af0a1f700296dc2d43db46845bdb90",
+    "applicationSchemaSha256": "037a7fbdd2c2afdbc8782875e972b238f9eecc59808f8cbe2c26f8ee94fe2065"
+  },
+  "migrations": [
+    {
+      "path": "supabase/migrations/20261202174203_admin_current_metrics.sql",
+      "sha256": "ac234e8f1af04352e3bfb2023c4fde5750f1b03b8252d73f2d77dc8a27ce9647"
+    },
+    {
+      "path": "supabase/migrations/20261202185138_admin_spot_bulk_changes.sql",
+      "sha256": "253a677327d251e13e2cbaa5df2639f6e5ec0b6412ef67fcaf637f3a3c5d9a71"
+    }
+  ],
+  "tests": [
+    {
+      "path": "supabase/tests/admin_current_metrics.sql",
+      "sha256": "dbb03bfbc4a7ebe4136731d47c38da657290ed4a1eb7e1ff4313df8e7eb5fe64"
+    },
+    {
+      "path": "supabase/tests/admin_spot_bulk_changes.sql",
+      "sha256": "57017044bf8e1533fdb0b389fc0de09fefa63c476fa94d13b48e9ac410f591ec"
+    },
+    {
+      "path": "supabase/tests/sprint12_adversarial_platform_validation.sql",
+      "sha256": "3e3b23e275814bd747923973fdcab47baa9db334d0e85d88dab2c779a4eac131"
+    }
+  ],
+  "fingerprints": {
+    "publicAclSha256": "d0b3a230f259424e7f83b7d229b7b90fc818e972fd9e32e5b9d2b3f719b1caa3",
+    "applicationSchemaSha256": "4c73dc6d97e639d1a3deadbb5e0adcfa2011c9474e39ae4dfdf910251b8cd946"
+  }
+}

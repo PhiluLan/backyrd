@@ -6,86 +6,28 @@ import { Fragment, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabaseClient";
 import { feedbackInboxReady } from "@/lib/productFeedback";
 
-type NavigationItem = {
-  href: string;
-  label: string;
-  icon: string;
-  groupLabel?: string;
-};
-
+type NavigationItem = { href: string; label: string; icon: string; paths: readonly string[]; children: readonly [string,string][] };
 const navigationItems: NavigationItem[] = [
-  { href: "/dashboard", label: "Übersicht", icon: "◫", groupLabel: "Überblick" },
-  { href: "/founder", label: "Founder Cockpit", icon: "B" },
-  { href: "/growth", label: "Analytics", icon: "↗" },
-  { href: "/feedback", label: "Produkt-Feedback", icon: "♡" },
-  { href: "/spots", label: "Spots", icon: "⌖", groupLabel: "Spots" },
-  { href: "/world-knowledge", label: "Aufgaben & Recherche", icon: "◇" },
-  { href: "/spot-crawler", label: "Backyrd Crawler", icon: "⌕" },
-  { href: "/spots/presentation", label: "Detail-Darstellung", icon: "▤" },
-  { href: "/events", label: "Events", icon: "◷" },
-  { href: "/spot-engine", label: "Import & Research", icon: "◎" },
-  { href: "/spot-quality", label: "Spot Health (historisch)", icon: "◈" },
-  { href: "/reviews", label: "Reviews", icon: "✎" },
-  { href: "/moods", label: "Mood Engine", icon: "◌" },
-  { href: "/taxonomy", label: "Kategorien", icon: "◆" },
-  { href: "/users", label: "Nutzer", icon: "◎", groupLabel: "Menschen" },
-  { href: "/user-intelligence", label: "User Intelligence", icon: "◉" },
-  { href: "/claims", label: "Owner-Anfragen", icon: "◇" },
-  { href: "/partners", label: "Owner & Partner", icon: "◈" },
-  { href: "/safety-integrity", label: "Safety & Moderation", icon: "!", groupLabel: "Sicherheit" },
-  { href: "/privacy", label: "Datenschutz", icon: "▣" },
-  { href: "/decision", label: "Decisions", icon: "✦", groupLabel: "System" },
-  { href: "/nuknuk", label: "NukNuk", icon: "◈" },
-  { href: "/reference-locations", label: "Referenzorte", icon: "⌖" },
-  { href: "/moments", label: "Moments", icon: "◉" },
-  { href: "/errors", label: "Fehler", icon: "!" },
-  { href: "/system", label: "Systemstatus", icon: "⚙" },
-  { href: "/founder/operations", label: "Betriebsstatus", icon: "◉" },
-  { href: "/founder/launch-readiness", label: "Launch-Status", icon: "◎" },
-  { href: "/founder/engineering", label: "Entwicklung", icon: "⌘" },
+  {href:"/dashboard",label:"Übersicht",icon:"◫",paths:["/dashboard"],children:[]},
+  {href:"/spots",label:"Spots",icon:"⌖",paths:["/spots","/world-knowledge","/spot-crawler","/spot-engine"],children:[["/spots","Alle Spots"],["/spots/profile-status","Profilstand & Massenänderungen"],["/world-knowledge","Wissen ergänzen"],["/spot-crawler","Neue Orte finden"],["/spots/import","Quellen & Import"],["/spot-engine","Recherchebetrieb"]]},
+  {href:"/events",label:"Events",icon:"◷",paths:["/events"],children:[["/events","Alle Events"],["/events/new","Event anlegen"],["/events/seasonal","Saisonale Events"]]},
+  {href:"/nuknuk",label:"Decision & NukNuk",icon:"✦",paths:["/nuknuk","/decision-diagnostics","/feedback"],children:[["/nuknuk","Anfragen & Status"],["/feedback","Produkt-Feedback"],["/decision-diagnostics","Anfrage testen"]]},
+  {href:"/users",label:"Menschen & Owner",icon:"◎",paths:["/users","/user-intelligence","/claims","/partners"],children:[["/users","Nutzer"],["/claims","Owner-Anfragen"],["/partners","Owner & Spots"],["/user-intelligence","Geschmack & Lernsignale"],["/users/invite","Konto einladen"]]},
+  {href:"/safety-integrity",label:"Moderation",icon:"!",paths:["/safety-integrity","/trust-moderation","/reviews","/moments"],children:[["/safety-integrity","Meldungen & Fälle"],["/trust-moderation","Owner-Änderungen"],["/reviews","Reviews"],["/moments","Momente"],["/safety-integrity/overview","Bearbeitungsqualität"],["/safety-integrity/enforcement","Kontomaßnahmen"]]},
+  {href:"/growth",label:"Analytics",icon:"↗",paths:["/growth"],children:[["/growth","Nutzung & Messabdeckung"],["/growth/pages","Seiten & Screens"],["/growth/seo","Website & SEO"]]},
+  {href:"/system",label:"System & Einstellungen",icon:"⚙",paths:["/system","/founder","/errors","/founder/operations","/founder/engineering","/privacy","/moods","/taxonomy","/reference-locations","/spots/presentation","/decision"],children:[["/founder","Product-Betrieb"],["/system","App-Telemetrie"],["/errors","Fehler"],["/founder/operations","Betriebswerte"],["/founder/engineering","Entwicklung"],["/privacy","Datenschutz & Recht"],["/moods","Mood-Begriffe"],["/taxonomy","Kategorien"],["/reference-locations","Referenzorte & Nähe"],["/spots/presentation","Spot-Darstellung"],["/decision","Decision-Archiv"]]},
 ];
-
-function isActivePath(pathname: string, href: string): boolean {
-  if (href === "/founder") {
-    return pathname === href;
-  }
-  if (href === "/dashboard") {
-    return pathname === "/" || pathname === "/dashboard";
-  }
-
-  return pathname === href || pathname.startsWith(`${href}/`);
+const exactSections = new Set(["/dashboard","/founder","/spots","/events","/users","/safety-integrity","/growth","/system"]);
+function isActivePath(pathname:string,href:string):boolean { return pathname===href || (!exactSections.has(href)&&pathname.startsWith(`${href}/`)); }
+function currentSection(pathname:string) {
+  return [...navigationItems].reverse().find(item=>item.paths.some(path=>pathname===path||pathname.startsWith(`${path}/`)));
 }
-
-function NavigationLinks({
-  pathname,
-  onNavigate,
-  feedbackReady,
-}: {
-  pathname: string;
-  onNavigate?: () => void;
-  feedbackReady: boolean;
-}) {
-  return (
-    <>
-      {navigationItems.filter(item => item.href !== "/feedback" || feedbackReady).map(({ href, label, icon, groupLabel }) => {
-        const active = isActivePath(pathname, href);
-
-        return (
-          <Fragment key={href}>
-            {groupLabel ? <div className="bi-navGroup">{groupLabel}</div> : null}
-            <Link
-              href={href}
-              onClick={onNavigate}
-              className={`bi-navItem ${active ? "active" : ""}`}
-            >
-              <span aria-hidden="true">{icon}</span>
-              {label}
-            </Link>
-          </Fragment>
-        );
-      })}
-    </>
-  );
+function NavigationLinks({pathname,onNavigate,feedbackReady}:{pathname:string;onNavigate?:()=>void;feedbackReady:boolean}) {
+ const current=currentSection(pathname);
+ return <>{navigationItems.map(item=><Fragment key={item.href}>
+  <Link href={item.href} onClick={onNavigate} className={`bi-navItem ${current===item?"active":""}`} aria-current={pathname===item.href?"page":undefined}><span aria-hidden="true">{item.icon}</span>{item.label}</Link>
+  {current===item&&item.children.length>0&&<div className="bi-contextNav" aria-label={`${item.label}: Unterseiten`}>{item.children.filter(([href])=>href!=="/feedback"||feedbackReady).map(([href,label])=><Link key={href} href={href} onClick={onNavigate} aria-current={isActivePath(pathname,href)?"page":undefined} className={isActivePath(pathname,href)?"selected":""}>{label}</Link>)}</div>}
+ </Fragment>)}</>;
 }
 
 export function IntelligenceSidebar() {
@@ -145,13 +87,13 @@ export function IntelligenceSidebar() {
           </div>
         </div>
 
-        <nav className="bi-nav" aria-label="Founder-Navigation">
+        <nav className="bi-nav" aria-label="Admin-Navigation">
           <NavigationLinks pathname={pathname} feedbackReady={feedbackReady} />
         </nav>
 
         <div className="bi-sidebarFooter">
           <span className="bi-liveDot" />
-          Live-Daten
+          Geschützter Admin-Bereich
         </div>
       </aside>
 
@@ -180,8 +122,8 @@ export function IntelligenceSidebar() {
       <nav className="bi-mobileQuickNav" aria-label="Schnellnavigation">
         <Link href="/dashboard" className={isActivePath(pathname, "/dashboard") ? "active" : ""}><span>◫</span>Übersicht</Link>
         <Link href="/spots" className={isActivePath(pathname, "/spots") ? "active" : ""}><span>⌖</span>Spots</Link>
-        <Link href="/reviews" className={isActivePath(pathname, "/reviews") ? "active" : ""}><span>✎</span>Reviews</Link>
-        <Link href="/safety-integrity" className={isActivePath(pathname, "/safety-integrity") ? "active" : ""}><span>!</span>Safety</Link>
+        <Link href="/nuknuk" className={isActivePath(pathname, "/nuknuk") ? "active" : ""}><span>✦</span>Decision</Link>
+        <Link href="/safety-integrity" className={isActivePath(pathname, "/safety-integrity") ? "active" : ""}><span>!</span>Moderation</Link>
       </nav>
 
       <button
@@ -198,7 +140,7 @@ export function IntelligenceSidebar() {
       >
         <div className="bi-mobileDrawerHead">
           <div>
-            <span>Founder Cockpit</span>
+            <span>Backyrd Admin</span>
             <strong>Navigation</strong>
           </div>
 
@@ -212,7 +154,7 @@ export function IntelligenceSidebar() {
           </button>
         </div>
 
-        <nav className="bi-nav bi-mobileNav" aria-label="Mobile Founder-Navigation">
+        <nav className="bi-nav bi-mobileNav" aria-label="Mobile Admin-Navigation">
           <NavigationLinks
             pathname={pathname}
             feedbackReady={feedbackReady}
@@ -222,7 +164,7 @@ export function IntelligenceSidebar() {
 
         <div className="bi-mobileDrawerFooter">
           <span className="bi-liveDot" />
-          Live-Daten verfügbar
+          Geschützter Admin-Bereich
         </div>
       </aside>
     </>
