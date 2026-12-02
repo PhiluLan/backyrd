@@ -171,6 +171,7 @@ export default function ProfileStatusPage() {
         try {
             const tasks = preview.filter(r => r.token && r.action === 'APPLY' && (!results[r.id] || results[r.id].status === 'ERROR'));
             let cursor = 0;
+            const changed:string[]=[];
             await Promise.all(Array.from({ length: 2 }, async () => { while (cursor < tasks.length) {
                 const row = tasks[cursor++];
                 let result: Result;
@@ -182,8 +183,16 @@ export default function ProfileStatusPage() {
                 catch (cause) {
                     result = { status: 'ERROR', message: cause instanceof Error ? cause.message : 'Nicht bestätigt.' };
                 }
+                if(['APPLIED','HELD'].includes(result.status))changed.push(row.id);
                 setResults(prev => ({ ...prev, [row.id]: result }));
             } }));
+            try {
+                for(let i=0;i<changed.length;i+=25){
+                    const fresh=await post<{rows:ProfileOverviewRow[]}>({action:'status',ids:changed.slice(i,i+25)});
+                    const updates=new Map(fresh.rows.map(row=>[row.id,row]));
+                    setRows(previous=>previous.map(row=>updates.get(row.id)??row));
+                }
+            }catch{setError('Die Änderungen sind verarbeitet. Der Profilstand konnte nicht aktualisiert werden. Bitte „Neu prüfen“ nutzen.');}
             setNotice('Durchlauf beendet. Das Ergebnis steht bei jedem Spot. „Gespeichert“ bestätigt die Änderung zum Zeitpunkt dieses Durchlaufs.');
         }
         finally {

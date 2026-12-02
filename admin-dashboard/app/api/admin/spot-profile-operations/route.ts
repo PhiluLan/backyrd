@@ -41,6 +41,7 @@ export async function POST(request: Request) {
             throw Error('Bitte 1 bis 25 eindeutige Spots pro Prüfung auswählen.');
         const ids = body.ids as string[];
         const change = body.action === 'preview' ? bulkChange(body.change) : null;
+        if(change&&!process.env.SUPABASE_SERVICE_ROLE_KEY)return response({error:'Massenänderungen sind noch nicht eingerichtet. Die Profilübersicht bleibt verfügbar.'},503);
         if (change?.kind === 'IMAGE') {
             const bucket = auth.client.storage.from('spot-photos');
             if (!change.path.split('/')[1] || change.path.split('/')[1] !== auth.userId || change.url !== bucket.getPublicUrl(change.path).data.publicUrl)
