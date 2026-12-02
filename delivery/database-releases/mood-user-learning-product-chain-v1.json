@@ -1,0 +1,26 @@
+{
+  "schemaVersion": "backyrd-database-evidence-v1",
+  "kind": "release",
+  "id": "mood-user-learning-product-chain-v1",
+  "previousEvidence": "admin-current-data-2026-12-02",
+  "previousFingerprints": {
+    "publicAclSha256": "d0b3a230f259424e7f83b7d229b7b90fc818e972fd9e32e5b9d2b3f719b1caa3",
+    "applicationSchemaSha256": "4c73dc6d97e639d1a3deadbb5e0adcfa2011c9474e39ae4dfdf910251b8cd946"
+  },
+  "migrations": [
+    {
+      "path": "supabase/migrations/20261202190532_connect_community_moods_and_user_learning.sql",
+      "sha256": "4e0387a4c73db5335467d1c12c81ae5bc6164788de18653dcc6d0e71c812143d"
+    }
+  ],
+  "tests": [
+    {
+      "path": "supabase/tests/mood_user_learning_product_chain.sql",
+      "sha256": "9d6b9f5a373a8631e56f0ff42677d99619c85b344fbe19a4baa572f369d562f2"
+    }
+  ],
+  "fingerprints": {
+    "publicAclSha256": "da9bf826a9f211f56f9d3c21f8998528b04def265ce03a60e74d98d4f168d3dd",
+    "applicationSchemaSha256": "ab99aa6a7f42595be1050e8394d7365c8cf88861e69e0f7013a36f4748809af5"
+  }
+}
