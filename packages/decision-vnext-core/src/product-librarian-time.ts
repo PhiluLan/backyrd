@@ -87,6 +87,18 @@ export function createLibrarianVisitWindow(facts: readonly LibrarianFact[], time
             else
                 complete = false;
         }
+    // A lone exact start establishes arrival, not an invented stay until the
+    // end of the day/daypart. Keep explicit end bounds and onsite duration
+    // obligations on their existing interval path; never erase those duties.
+    const exactStarts = clocks.flatMap(f => f.key === "time.clock_start" && f.value.kind === "CLOCK" && f.value.operator === "EQ"
+        ? [minute(f.value.time)] : []);
+    const hasEnd = clocks.some(f => f.key === "time.clock_end");
+    const hasOnsiteDuration = facts.some(f => f.modality === "REQUIRED"
+        && f.value.kind === "DURATION" && ["ACTIVITY", "VISIT", "UNSPECIFIED"].includes(f.value.measurementScope));
+    if (exactStarts.length && !hasEnd && !hasOnsiteDuration) {
+        end = Math.min(end, ...exactStarts.map(n => n + 1));
+        if (new Set(exactStarts).size !== 1) complete = false;
+    }
     const weekdays = facts.filter(f => f.key === "time.weekday" && f.modality !== "NOT_REQUIRED");
     const weekdayNames: Readonly<Record<string, number>> = { montag: 1, monday: 1, dienstag: 2, tuesday: 2, mittwoch: 3, wednesday: 3, donnerstag: 4, thursday: 4, freitag: 5, friday: 5, samstag: 6, saturday: 6, sonntag: 7, sunday: 7 };
     for (const f of weekdays) {
