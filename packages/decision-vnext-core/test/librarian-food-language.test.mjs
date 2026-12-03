@@ -563,21 +563,22 @@ test('a real bistro meal remains eligible regardless of cafe venue classificatio
  row.decisionProjection.facts=row.decisionProjection.facts.map(f=>f.key==='classification.place_types'?worldFact(f.key,['CAFE','BISTRO']):f);
  assert.equal(search(mealAtSix(),[row]).ranked[0]?.status,'CONFIRMED');
 });
-test('30 minutes before closing cannot confirm a flexible evening meal; 60 minutes can',()=>{
+test('a planned evening meal needs 90 minutes rather than a short closing overlap',()=>{
  for(const kind of ['DINNER','GASTRONOMY','CAFE']) {
   const p=offer('food',kind,['inside'],[prop('food.meal_extent','Essen')]);
   const short=search(mealAtSix(),diningCatalog(p,'18:30'));
   assert.equal(short.ranked.length,0,kind);
-  assert.equal(short.unresolved[0]?.facts.find(f=>f.factId==='from')?.reason,'MEAL_VISIT_WINDOW_TOO_SHORT_TO_CONFIRM');
-  assert.equal(search(mealAtSix(),diningCatalog(p,'19:00')).ranked[0]?.status,'CONFIRMED',kind);
+  assert.equal(short.unresolved[0]?.facts.find(f=>f.factId==='from')?.reason,'MEAL_VISIT_RESERVE_NOT_PROVEN');
+  assert.equal(search(mealAtSix(),diningCatalog(p,'19:00')).ranked.length,0,kind);
+  assert.equal(search(mealAtSix(),diningCatalog(p,'19:30')).ranked[0]?.status,'CONFIRMED',kind);
  }
 });
-test('an explicitly bounded short visit and an exact arrival keep their declared semantics',()=>{
+test('an explicitly bounded short visit overrides the reserve; arrival alone does not',()=>{
  const catalog=diningCatalog(offer('food','DINNER'),'18:30');
  const bounded=mealAtSix([fact('to','time.clock_end',{time:'18:20',operator:'LTE',timezone:'Europe/Zurich'},'REQUIRED',[])]);
  assert.equal(search(bounded,catalog).ranked[0]?.status,'CONFIRMED');
  const exact=request([date(),fact('meal','food.meal','meal'),fact('at','time.clock',{time:'18:00',operator:'EQ',timezone:'Europe/Zurich'},'REQUIRED',[])]);
- assert.equal(search(exact,catalog).ranked[0]?.status,'CONFIRMED');
+ assert.equal(search(exact,catalog).ranked.length,0);
 });
 test('coffee and snacks can still use a short opening overlap',()=>{
  for(const [key,value,kind,props] of [['food.drink','coffee','CAFE',[prop('food.drink','Kaffee')]],['food.meal','snacks','GASTRONOMY',[prop('food.meal_extent','Snacks')]]]) {
@@ -618,10 +619,13 @@ test('an optional collection service does not exclude an actual on-site meal',()
   assert.equal(search(mealAtSix(),diningCatalog({...offer('food','DINNER'),name})).ranked[0]?.status,'CONFIRMED',name);
  }
 });
-test('the kitchen overlap limits the meal confirmation window independently of venue opening',()=>{
+test('kitchen service must accept arrival but need not continue until the guest leaves',()=>{
  const catalog=diningCatalog(offer('dinner','DINNER'),'23:00');
  catalog[0].decisionProjection.facts.push(worldFact('hours.kitchen',[{day:'THURSDAY',intervals:[{start:'11:00',end:'18:30'}]}]));
- assert.equal(search(mealAtSix(),catalog).ranked.length,0);
+ assert.equal(search(mealAtSix(),catalog).ranked[0]?.status,'CONFIRMED');
+ const closedAtArrival=diningCatalog(offer('dinner','DINNER'),'23:00');
+ closedAtArrival[0].decisionProjection.facts.push(worldFact('hours.kitchen',[{day:'THURSDAY',intervals:[{start:'11:00',end:'18:00'}]}]));
+ assert.equal(search(mealAtSix(),closedAtArrival).ranked.length,0);
 });
 
 test('the recorded Basel evening meaning rejects the reported bakery and short-hours bistro profiles',()=>{
@@ -663,6 +667,6 @@ test('an explicitly snack-only extent wins over a generic eating activity',()=>{
 test('explicit dinner requests use the same meal and useful-time rules as generic eating',()=>{
  const q=request([date(),fact('dinner','food.meal','dinner'),fact('from','time.clock_start',{time:'18:00',operator:'GTE',timezone:'Europe/Zurich'},'REQUIRED',[])]);
  assert.equal(search(q,diningCatalog(offer('food','DINNER'),'18:30')).ranked.length,0);
- assert.equal(search(q,diningCatalog(offer('food','DINNER'),'19:00')).ranked[0]?.status,'CONFIRMED');
+ assert.equal(search(q,diningCatalog(offer('food','DINNER'),'19:30')).ranked[0]?.status,'CONFIRMED');
  assert.equal(search(q,diningCatalog(offer('food','DINNER',['inside'],[prop('food.meal_extent','Snacks')]))).ranked.length,0);
 });

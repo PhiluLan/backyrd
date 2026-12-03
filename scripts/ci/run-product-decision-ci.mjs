@@ -22,6 +22,7 @@ const productTests = [
   "packages/decision-vnext-core/test/librarian-required-evidence.test.mjs",
   "packages/decision-vnext-core/test/librarian-semantic-improvements.test.mjs",
   "packages/decision-vnext-core/test/librarian-domain-evaluation.test.mjs",
+  "packages/decision-vnext-core/test/meal-visit-reserve.test.mjs",
   "packages/decision-vnext-core/test/nuknuk-understanding.test.mjs",
 ];
 

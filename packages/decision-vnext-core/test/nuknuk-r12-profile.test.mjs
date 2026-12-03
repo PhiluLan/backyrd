@@ -97,7 +97,7 @@ test('uncovered words, contexts and overrides never enter the deterministic meal
   'Essen gehen heute Abend in Basel oder Riehen',
   'Essen gehen in Ruhe', 'Essen gehen heute Abend in New York',
   'Essen gehen heute Abend in Basel, falls es nicht regnet',
-  'Essen gehen morgen Abend in Basel um 19 Uhr',
+  'Essen gehen nächsten Freitag in Basel um 19 Uhr',
   'Essen gehen heute Abend in Basel maximal 20 CHF',
  ]) { const before=calls;await assert.rejects(understand(simpleRequest(query),{},new AbortController().signal),e=>e.code==='DECISION_UNAVAILABLE',query);assert.equal(calls,before+1); }
  const query='Lecker essen gehen heute Abend in Basel';

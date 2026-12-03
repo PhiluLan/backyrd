@@ -271,6 +271,15 @@ function assessment(candidate: LibrarianCandidate, world: ProductWorldView, cont
   const availability = temporal.length ? temporal.some(f => f.state === "FAILED") ? "closed" : temporal.every(f => f.state === "MET") ? "open" : "unknown" : "not_requested";
   if (temporal.some(f => f.reason === "VISIT_TIME_UNCONFIRMED")) reasons.push({reasonCode:"librarian-visit-time-unconfirmed",domain:"LIMITATION",sourceHash:candidate.candidateHash,statementDe:"Der Spot passt zu deinem Wunsch. Öffnungs- und Angebotszeiten für den gewünschten Besuch sind noch nicht bestätigt.",confirmed:false});
   if (temporal.some(f => f.reason === "MEAL_VISIT_WINDOW_TOO_SHORT_TO_CONFIRM")) reasons.push({reasonCode:"librarian-meal-window-too-short",domain:"LIMITATION",sourceHash:candidate.candidateHash,statementDe:"Die bestätigten Öffnungs- und Angebotszeiten lassen nur einen kurzen Zeitraum für dein Essen. Ein ausreichend langer Besuch ist noch nicht bestätigt.",confirmed:false});
+  const reserves = candidate.facts.flatMap(f => f.mealVisitReserve ? [f.mealVisitReserve] : []);
+  for (const reserve of [...new Map(reserves.map(r => [r.sourceHash,r])).values()]) reasons.push({reasonCode:"librarian-meal-planning-reserve",domain:"LIMITATION",sourceHash:reserve.sourceHash,
+    statementDe: reserve.mode === "QUICK"
+      ? "Für einen kurzen Essensbesuch berücksichtigen wir 45 Minuten Zeit vor Ort. Die tatsächliche Bedienzeit ist damit nicht garantiert."
+      : `Für dein Abendessen berücksichtigen wir ${reserve.minimumStayMinutes} Minuten Zeit vor Ort.${reserve.offerDurationMinutes && reserve.offerDurationMinutes > 90 ? " Die angegebene Angebotsdauer ist länger als unsere Standardreserve." : ""}${reserve.leadMinutes ? " Dazu kommen heute 30 Minuten Vorlauf für die Ankunft." : ""} Das ist eine Planungsreserve, keine garantierte Bedienzeit.`,confirmed:false});
+  if (temporal.some(f => f.reason === "MEAL_VISIT_RESERVE_NOT_PROVEN")) reasons.push({reasonCode:"librarian-meal-reserve-unconfirmed",domain:"LIMITATION",sourceHash:candidate.candidateHash,
+    statementDe:"Nach der möglichen Ankunft bleibt laut den bestätigten Öffnungszeiten nicht genügend belegte Zeit für diesen Essensbesuch.",confirmed:false});
+  if (temporal.some(f => f.reason === "QUICK_MEAL_DURATION_NOT_SUITABLE")) reasons.push({reasonCode:"librarian-quick-meal-duration",domain:"LIMITATION",sourceHash:candidate.candidateHash,
+    statementDe:"Die angegebene Dauer dieses Angebots passt nicht zu einem kurzen Essensbesuch.",confirmed:false});
   // Inherited hours are an explicit product rule, not a separately researched
   // timetable or confirmation of a free slot / course admission.
   const inheritedOffers = explanatoryProfile?.offers.filter(o => candidate.offerIds.includes(o.id) && o.schedule.length === 0).map(o => o.id) ?? [];

@@ -4,6 +4,17 @@ import { evaluateOpeningDay } from "./opening-state.js";
 import type { LibrarianFact } from "./product-luna-librarian.js";
 import type { ProductWorldView } from "./product-world-resolver-binding.js";
 export type MatchTruth = "MET" | "FAILED" | "UNKNOWN";
+export const MEAL_VISIT_RESERVE_POLICY = "backyrd.meal-visit-reserve@1" as const;
+export const MEAL_VISIT_RESERVE_RULES = Object.freeze({quickMinutes:45,plannedMinutes:90,leadMinutes:30} as const);
+export type MealVisitReserve = {
+    readonly policy: typeof MEAL_VISIT_RESERVE_POLICY;
+    readonly mode: "QUICK" | "PLANNED";
+    readonly minimumStayMinutes: number;
+    readonly offerDurationMinutes?: number;
+    readonly leadMinutes: 0 | 30;
+    readonly arrivalNotBeforeMinute: number;
+    readonly sourceHash: string;
+};
 export type VisitWindow = {
     readonly dates: readonly string[];
     readonly start: number;
@@ -18,6 +29,8 @@ export type VisitWindow = {
     readonly expired?: boolean;
     /** Below this usable overlap, confirmation is withheld; not a closure claim. */
     readonly minimumContinuousMinutes?: number;
+    /** Selection assumption, never an invented user fact or a service-time guarantee. */
+    readonly mealVisitReserve?: MealVisitReserve;
 };
 const DAYPART_RANGES: Readonly<Record<string, readonly [number, number]>> = { MORNING: [360, 720], MIDDAY: [660, 900], AFTERNOON: [720, 1080], EVENING: [1020, 1440], NIGHT: [0, 360] };
 // Semantic service periods constrain inherited venue hours. They are not
@@ -28,6 +41,10 @@ const INHERITED_SERVICE_PHASES: Readonly<Record<string, readonly string[]>> = {
     BREAKFAST: ["MORNING"], BRUNCH: ["MORNING", "MIDDAY"], LUNCH: ["MIDDAY"], DINNER: ["EVENING"],
 };
 const minute = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
+export function librarianLocalMinute(now: string, timezone: string): number {
+    const parts = new Intl.DateTimeFormat("en-GB", {timeZone: timezone, hour: "2-digit", minute: "2-digit", hourCycle: "h23"}).formatToParts(new Date(now));
+    return Number(parts.find(part => part.type === "hour")!.value) * 60 + Number(parts.find(part => part.type === "minute")!.value);
+}
 export const visitWeekday = (day: string) => ((new Date(day + "T12:00:00Z").getUTCDay() + 6) % 7) + 1;
 export function createLibrarianVisitWindow(facts: readonly LibrarianFact[], timezone: string | null, now?: string): VisitWindow {
     const dates = facts.filter(f => f.modality !== "EXCLUDED" && f.modality !== "NOT_REQUIRED" && f.value.kind === "DATE");
@@ -131,8 +148,7 @@ export function createLibrarianVisitWindow(facts: readonly LibrarianFact[], time
     let expired = false;
     if (now && timezone && days.length === 1) {
         const today = librarianLocalDate(now, timezone);
-        const parts = new Intl.DateTimeFormat("en-GB", {timeZone: timezone, hour: "2-digit", minute: "2-digit", hourCycle: "h23"}).formatToParts(new Date(now));
-        const currentMinute = Number(parts.find(part => part.type === "hour")!.value) * 60 + Number(parts.find(part => part.type === "minute")!.value);
+        const currentMinute = librarianLocalMinute(now, timezone);
         expired = days[0]! < today || days[0] === today && (end <= currentMinute || exact && start < currentMinute);
         if (days[0] === today && !exact) start = Math.max(start, currentMinute);
     }
@@ -208,6 +224,7 @@ export function librarianOfferAvailability(offer: ExperienceOffer, world: Produc
     state: MatchTruth;
     hashes: readonly string[];
     reason: string;
+    mealVisitReserve?: MealVisitReserve;
 } {
     // The offer profile can carry a current closure even without a requested
     // visit date. A timetable or a sibling offer must not override it.
@@ -318,6 +335,20 @@ export function librarianOfferAvailability(offer: ExperienceOffer, world: Produc
         return from < to && to - from > visit.excludedMinutes.filter(n => from <= n && n < to).length;
     })));
     const minimum = visit.minimumContinuousMinutes;
+    const reserve = visit.mealVisitReserve;
+    if (compatible && reserve?.mode === "QUICK" && reserve.offerDurationMinutes !== undefined && reserve.offerDurationMinutes > MEAL_VISIT_RESERVE_RULES.quickMinutes)
+        return {state:"UNKNOWN",hashes:[...venue.hashes,...kitchenHashes,reserve.sourceHash],reason:"QUICK_MEAL_DURATION_NOT_SUITABLE"};
+    if (compatible && reserve && !intervals.some(o => venueIntervals.some(v => serviceIntervals.some(service => venue.intervals.some(stay => {
+        // The kitchen and offer must accept arrival; the venue must remain
+        // continuously open for the planning reserve. Kitchen closing is not
+        // automatically the time a guest must leave the table.
+        const from = Math.max(o[0], v[0], service[0], stay[0], visit.start, reserve.arrivalNotBeforeMinute);
+        const to = Math.min(o[1], v[1], service[1], visit.end);
+        const latest = Math.min(to - 1, Math.min(stay[1],o[1]) - reserve.minimumStayMinutes);
+        return visit.exact
+            ? from <= visit.start && visit.start <= latest && !visit.excludedMinutes.includes(visit.start)
+            : from <= latest && latest - from + 1 > visit.excludedMinutes.filter(n => from <= n && n <= latest).length;
+    }))))) return {state:"UNKNOWN", hashes:[...venue.hashes,...kitchenHashes,reserve.sourceHash],reason:"MEAL_VISIT_RESERVE_NOT_PROVEN"};
     if (compatible && minimum && !intervals.some(o => venueIntervals.some(v => serviceIntervals.some(service => {
         const from = Math.max(o[0], v[0], service[0], visit.start), to = Math.min(o[1], v[1], service[1], visit.end);
         return to - from - visit.excludedMinutes.filter(n => from <= n && n < to).length >= minimum;
