@@ -30,7 +30,7 @@ on window focus; no automatic request/email retry loop.
 
 Owner has four primary destinations: Overview, My Spots, Insights, Account & Help.
 Subpages appear in their context. The old generic editor URL redirects to My Spots;
-exact Spot editor URLs remain compatible. The original Booking Console remains
+exact Spot editor URLs remain compatible. Explicit same-tab link navigation asks before discarding a dirty canonical authoring draft; new tabs, same-page anchors and contact links remain unobstructed. The existing browser-unload guard remains active. The original Booking Console remains
 addressable on its existing URL but is not a primary profile-care task.
 
 Basic/Pro field permissions remain in canonical authoring. Nothing is unlocked
@@ -38,7 +38,7 @@ by the new shell, paid status, a claim label or a UI toggle. Existing billing an
 invoice routes stay unchanged and receive regression coverage.
 
 Admin uses the same request/access labels, a three-step review explanation and
-one readable card per request. Loaded counts are not global totals. Unverified
+one readable card per request, ten per page. Loaded counts are not global totals. Unverified
 email prevents approval in UI as well as in the existing backend. Rejection and
 access termination require an explicit human reason. Decision responses must
 match the request identity and intended status before success is shown.

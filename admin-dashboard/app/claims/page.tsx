@@ -92,6 +92,7 @@ export default function ClaimsPage() {
     [decision, setDecision] = useState<Decision | null>(null),
     [busy, setBusy] = useState(false),
     [mailRetry, setMailRetry] = useState<Claim | null>(null);
+  const [page, setPage] = useState(0);
   const running = useRef(false),
     dialog = useRef<HTMLDialogElement>(null);
   const refresh = useCallback(() => setRevision((r) => r + 1), []);
@@ -259,6 +260,11 @@ export default function ClaimsPage() {
         .toLocaleLowerCase("de-CH")
         .includes(q),
   );
+  const activePage = Math.min(
+    page,
+    Math.max(0, Math.ceil(filtered.length / 10) - 1),
+  );
+  const visibleClaims = filtered.slice(activePage * 10, activePage * 10 + 10);
   return (
     <div className="bi-page admin-owner-requests">
       <header className="bi-header">
@@ -317,7 +323,10 @@ export default function ClaimsPage() {
           Anfragen durchsuchen
           <input
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setPage(0);
+            }}
             placeholder="Spot, Name oder E-Mail"
           />
         </label>
@@ -328,6 +337,7 @@ export default function ClaimsPage() {
             value={status}
             onChange={(e) => {
               setStatus(e.target.value as ClaimStatus | "all");
+              setPage(0);
               setDecision(null);
             }}
           >
@@ -382,7 +392,7 @@ export default function ClaimsPage() {
         </div>
       ) : (
         <div className="admin-owner-request-list">
-          {filtered.map((claim) => (
+          {visibleClaims.map((claim) => (
             <article key={claim.claim_id}>
               <header>
                 <div>
@@ -487,6 +497,28 @@ export default function ClaimsPage() {
             </article>
           ))}
         </div>
+      )}
+      {filtered.length > 10 && (
+        <nav className="admin-owner-pagination" aria-label="Anfrageseiten">
+          <button
+            className="bi-actionButton"
+            disabled={busy || activePage === 0}
+            onClick={() => setPage(activePage - 1)}
+          >
+            Zurück
+          </button>
+          <span>
+            Seite {activePage + 1} von {Math.ceil(filtered.length / 10)} · 10
+            pro Seite
+          </span>
+          <button
+            className="bi-actionButton"
+            disabled={busy || (activePage + 1) * 10 >= filtered.length}
+            onClick={() => setPage(activePage + 1)}
+          >
+            Weiter
+          </button>
+        </nav>
       )}
       {decision && (
         <dialog

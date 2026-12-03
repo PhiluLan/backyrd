@@ -120,6 +120,10 @@ for (const width of [390, 1280])
     await expect(
       unverified.getByRole("button", { name: "Anfrage ablehnen", exact: true }),
     ).toBeDisabled();
+    await page.screenshot({
+      path: info.outputPath(`owner-admin-queue-${width}.png`),
+      fullPage: true,
+    });
     const verified = page.locator(".admin-owner-request-list>article").filter({
       has: page.getByRole("heading", {
         name: "Beispielbetrieb",
@@ -131,6 +135,9 @@ for (const width of [390, 1280])
       .click();
     const dialog = page.getByRole("dialog");
     await expect(dialog).toBeVisible();
+    await page.screenshot({
+      path: info.outputPath(`owner-admin-decision-${width}.png`),
+    });
     await dialog
       .getByRole("button", { name: "Zugang jetzt freigeben", exact: true })
       .click();
@@ -181,3 +188,45 @@ for (const width of [390, 1280])
       fullPage: true,
     });
   });
+
+test("Owner-Prüfliste begrenzt die Ansicht und durchsucht alle geladenen Anfragen", async ({
+  page,
+}) => {
+  await setup(page);
+  await page.route("**/rest/v1/rpc/get_spot_claim_queue_v2", (r) =>
+    r.fulfill({
+      json: Array.from({ length: 13 }, (_, index) => ({
+        claim_id: index + 100,
+        claim_status: "pending",
+        spot_id: `41000000-0000-4000-8000-${String(index + 1).padStart(12, "0")}`,
+        spot_name: `Betrieb ${String(index + 1).padStart(2, "0")}`,
+        spot_city: "Basel",
+        user_id: userId,
+        email_verified_at: "2026-12-03T09:00:00Z",
+      })),
+    }),
+  );
+  await page.goto("/claims");
+  await expect(page.locator(".admin-owner-request-list>article")).toHaveCount(
+    10,
+  );
+  await page
+    .getByRole("navigation", { name: "Anfrageseiten" })
+    .getByRole("button", { name: "Weiter", exact: true })
+    .click();
+  await expect(page.locator(".admin-owner-request-list>article")).toHaveCount(
+    3,
+  );
+  await expect(
+    page.getByRole("heading", { name: "Betrieb 13", exact: true }),
+  ).toBeVisible();
+  await page
+    .getByRole("textbox", { name: "Anfragen durchsuchen", exact: true })
+    .fill("Betrieb 01");
+  await expect(page.locator(".admin-owner-request-list>article")).toHaveCount(
+    1,
+  );
+  await expect(
+    page.getByRole("heading", { name: "Betrieb 01", exact: true }),
+  ).toBeVisible();
+});

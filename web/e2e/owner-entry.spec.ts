@@ -1,3 +1,4 @@
+import { ownerApprovalEmail } from "../../supabase/functions/send-spot-claim-approved-email/email";
 import { expect, test, type Page } from "@playwright/test";
 
 test("owner entry is public, discoverable, and keeps private navigation behind sign-in", async ({
@@ -58,16 +59,14 @@ async function ownerFixture(page: Page) {
     expires_at: exp,
     user,
   };
-  await page
-    .context()
-    .addCookies([
-      {
-        name: "sb-127-auth-token",
-        value: `base64-${encode(session)}`,
-        domain: "127.0.0.1",
-        path: "/",
-      },
-    ]);
+  await page.context().addCookies([
+    {
+      name: "sb-127-auth-token",
+      value: `base64-${encode(session)}`,
+      domain: "127.0.0.1",
+      path: "/",
+    },
+  ]);
   const state: {
     status: string | null;
     verified: boolean;
@@ -420,4 +419,84 @@ test("Eine abgewiesene Unternehmens-Mail lässt Eingaben erhalten und öffnet no
     page.getByLabel("Bestätigungscode", { exact: true }),
   ).toHaveCount(0);
   expect(fixture.writes.map((w) => w.path)).toEqual(["send"]);
+});
+
+for (const width of [390, 600])
+  test(`Freigabemail enthält einen klaren sicheren Einstieg bei ${width}px`, async ({
+    page,
+  }, info) => {
+    await page.setViewportSize({ width, height: 900 });
+    const email = ownerApprovalEmail({
+      spotId,
+      spotName: "Beispielbetrieb",
+      claimantName: "Beispiel Person",
+    });
+    await page.setContent(email.html);
+    await expect(
+      page.getByRole("link", { name: "Deinen Spot öffnen →", exact: true }),
+    ).toHaveAttribute("href", `https://www.backyrd.ch/owner/spots/${spotId}`);
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth + 1,
+      ),
+    ).toBe(true);
+    await page.screenshot({
+      path: info.outputPath(`owner-email-${width}.png`),
+      fullPage: true,
+    });
+  });
+
+test("Ungespeicherte Spotangaben bleiben beim abgebrochenen Seitenwechsel erhalten", async ({
+  page,
+}) => {
+  const fixture = await ownerFixture(page);
+  fixture.state.verified = true;
+  await page.route("**/rest/v1/rpc/world_product_authoring_detail_v1", (r) =>
+    r.fulfill({
+      json: {
+        contractVersion: "backyrd.world-knowledge.product-authoring-detail@1.0",
+        spotId,
+        name: "Beispielbetrieb",
+        status: "approved",
+        actor: {
+          role: "VERIFIED_OWNER",
+          entitlement: "OWNER_BASIC",
+          allowedAttributeKeys: [
+            "identity.name",
+            "classification.primary_category",
+            "classification.place_types",
+          ],
+        },
+        answers: {
+          "identity.name": {
+            claimId: "name",
+            knowledgeState: "KNOWN_VALUE",
+            value: "Beispielbetrieb",
+          },
+          "classification.primary_category": {
+            claimId: "category",
+            knowledgeState: "KNOWN_VALUE",
+            value: "EAT",
+          },
+        },
+        manifest: null,
+        openConflicts: [],
+      },
+    }),
+  );
+  await page.goto(`/owner/spots/${spotId}`);
+  await page
+    .locator('[id="wk-editor-identity.name"]')
+    .getByRole("textbox")
+    .fill("Noch nicht gespeicherter Name");
+  page.once("dialog", (dialog) => dialog.dismiss());
+  await page.getByRole("link", { name: "← Meine Spots", exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`/owner/spots/${spotId}$`));
+  await expect(
+    page.locator('[id="wk-editor-identity.name"]').getByRole("textbox"),
+  ).toHaveValue("Noch nicht gespeicherter Name");
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.getByRole("link", { name: "← Meine Spots", exact: true }).click();
+  await expect(page).toHaveURL(/\/owner\/spots$/);
+  expect(fixture.writes).toEqual([]);
 });
