@@ -740,12 +740,16 @@ export const buildProductionPlan = ({ repo, baseSha, headSha }) => {
     const canonical = rows => rows.map(({path,sha256})=>({path,sha256})).sort((a,b)=>a.path.localeCompare(b.path));
     const workerChange = functionChanges.find(change=>change.slug === "decision-engine-worker");
     const workerOnly = codeOnlyScope.functions?.length === 1 && codeOnlyScope.functions[0] === "decision-engine-worker";
+    const ownerAccessOnly = codeOnlyScope.functions?.length === 1 && codeOnlyScope.functions[0] === "send-spot-claim-approved-email";
+    const ownerAccessChange = functionChanges.find(change=>change.slug === "send-spot-claim-approved-email");
     if (codeOnlyScope.contractVersion !== "backyrd.code-only-delivery-scope@1.0"
       || !Array.isArray(codeOnlyScope.functions) || !codeOnlyScope.functions.length
       || new Set(codeOnlyScope.functions).size !== codeOnlyScope.functions.length
       || (workerOnly
         ? !workerChange || workerChange.sourceSetHash !== codeOnlyScope.workerSourceSetHash
-        : codeOnlyScope.functions.some(slug=>!["decision-v13","decision-admin-diagnostic"].includes(slug)))
+        : ownerAccessOnly
+          ? !ownerAccessChange || ownerAccessChange.sourceSetHash !== codeOnlyScope.ownerAccessSourceSetHash
+          : codeOnlyScope.functions.some(slug=>!["decision-v13","decision-admin-diagnostic"].includes(slug)))
       || functionChanges.some(change=>!codeOnlyScope.functions.includes(change.slug))
       || functions.some(item=>item.deploy && item.verifyJwt !== true)
       || !Array.isArray(codeOnlyScope.deferredMigrations)

@@ -5,7 +5,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { buildProductionPlan } from "./supabase-production-plan.mjs";
+import { buildProductionPlan, getFunctionSourceIdentity } from "./supabase-production-plan.mjs";
 
 const git = (repo, args) => execFileSync("git", ["-C", repo, ...args], { encoding: "utf8" }).trim();
 const write = (repo, path, contents) => { mkdirSync(join(repo, path, ".."), { recursive: true }); writeFileSync(join(repo, path), contents); };
@@ -455,4 +455,35 @@ test("the imported November 14 ledger requires all four exact remote statement h
   const changed = [...rows];
   changed[0] = { ...changed[0], statement_sha256: "0".repeat(64) };
   assert.throws(() => verifyNov14AdminLedger(changed), /remote_ledger_identity_mismatch/);
+});
+
+
+const ownerAccessFixture=()=>{
+ const f=fixture();
+ const config=readFileSync(join(f.repo,'supabase/config.toml'),'utf8')+'\n[functions.send-spot-claim-approved-email]\nenabled = true\nverify_jwt = true\nentrypoint = "./functions/send-spot-claim-approved-email/index.ts"\n';
+ write(f.repo,'supabase/config.toml',config);
+ write(f.repo,'supabase/functions/send-spot-claim-approved-email/index.ts','export const email = "old";\n');
+ f.base=commit(f.repo,'existing Owner function');
+ write(f.repo,'supabase/functions/send-spot-claim-approved-email/index.ts','export const email = "safe direct Owner link";\n');
+ const candidate=commit(f.repo,'Owner template candidate');
+ const identity=getFunctionSourceIdentity({repo:f.repo,ref:candidate,slug:'send-spot-claim-approved-email'});
+ const scope={contractVersion:'backyrd.code-only-delivery-scope@1.0',functions:['send-spot-claim-approved-email'],ownerAccessSourceSetHash:identity.sourceSetHash,deferredMigrations:[]};
+ write(f.repo,'delivery/product-authority-v1.json',JSON.stringify({codeOnlyDeliveryScope:scope}));
+ return {...f,scope};
+};
+test('Owner access release binds one exact authenticated email Function without SQL, Auth or Decision deployment',()=>{
+ const f=ownerAccessFixture(),p=plan(f,commit(f.repo));
+ assert.deepEqual(p.deployFunctions,['send-spot-claim-approved-email']);assert.deepEqual(p.pendingMigrations,[]);assert.equal(p.authConfig,null);
+});
+test('Owner access scope rejects missing/hash-drifted authority, altered source, extra functions, JWT relaxation and new SQL',()=>{
+ for(const edit of [
+  f=>{delete f.scope.ownerAccessSourceSetHash;write(f.repo,'delivery/product-authority-v1.json',JSON.stringify({codeOnlyDeliveryScope:f.scope}));},
+  f=>{f.scope.ownerAccessSourceSetHash='f'.repeat(64);write(f.repo,'delivery/product-authority-v1.json',JSON.stringify({codeOnlyDeliveryScope:f.scope}));},
+  f=>write(f.repo,'supabase/functions/send-spot-claim-approved-email/index.ts','export const email = "unreviewed";\n'),
+  f=>write(f.repo,'packages/shared/runtime.mjs','export const value = 3;\n'),
+  f=>{f.scope.functions.push('decision-v13');write(f.repo,'delivery/product-authority-v1.json',JSON.stringify({codeOnlyDeliveryScope:f.scope}));},
+  f=>write(f.repo,'supabase/config.toml',readFileSync(join(f.repo,'supabase/config.toml'),'utf8').replace(/(\[functions.send-spot-claim-approved-email\][\s\S]*?)verify_jwt = true/,'$1verify_jwt = false')),
+  f=>write(f.repo,'supabase/migrations/20261203000100_unapproved.sql','select 1;\n'),
+  f=>write(f.repo,'supabase/production/auth-config.json',authConfig()),
+ ]){const f=ownerAccessFixture();edit(f);assert.throws(()=>plan(f,commit(f.repo)),/code_only_delivery_scope_invalid/);}
 });
