@@ -1,14 +1,11 @@
-// admin-dashboard/app/claims/page.tsx
 "use client";
-
-import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
 
 type ClaimStatus = "pending" | "approved" | "rejected" | "revoked";
-
-type ClaimQueueItem = {
+type Claim = {
   claim_id: number;
   claim_status: ClaimStatus;
   spot_id: string;
@@ -26,706 +23,547 @@ type ClaimQueueItem = {
   note: string | null;
   submitted_at: string | null;
   created_at: string | null;
-  updated_at: string | null;
 };
-
-type DecisionModal =
-  | {
-      mode: "approve" | "reject" | "revoke";
-      claim: ClaimQueueItem;
-      reason: string;
-    }
-  | null;
-
-const STATUS_LABELS: Record<ClaimStatus, string> = {
+type Decision = {
+  mode: "approve" | "reject" | "revoke";
+  claim: Claim;
+  reason: string;
+};
+const labels: Record<ClaimStatus, string> = {
   pending: "In Prüfung",
-  approved: "Genehmigt",
-  rejected: "Abgelehnt",
-  revoked: "Entzogen",
+  approved: "Freigegeben",
+  rejected: "Nicht freigegeben",
+  revoked: "Zugang beendet",
 };
-
-function statusBadgeClass(status: ClaimStatus) {
-  if (status === "approved") return "by-badge by-badge-green";
-  if (status === "rejected") return "by-badge by-badge-red";
-  if (status === "revoked") return "by-badge by-badge-red";
-  return "by-badge by-badge-yellow";
-}
-
-function formatDate(value: string | null) {
-  if (!value) return "—";
-
-  try {
-    return new Date(value).toLocaleString("de-CH", {
-      day: "2-digit",
-      month: "2-digit",
-      year: "2-digit",
-      hour: "2-digit",
-      minute: "2-digit",
-    });
-  } catch {
-    return value;
-  }
-}
-
-function scoreLabel(value: string | number | null) {
-  if (value === null || value === undefined) return "—";
-
-  const numeric = Number(value);
-  if (!Number.isFinite(numeric)) return String(value);
-
-  return `${Math.round(numeric * 100)}%`;
-}
-
-function errorMessage(err: unknown) {
-  const details = err && typeof err === "object" ? err as Record<string, unknown> : {};
+const statuses = Object.keys(labels) as ClaimStatus[];
+function message(cause: unknown) {
+  const row =
+    cause && typeof cause === "object"
+      ? (cause as Record<string, unknown>)
+      : {};
   const raw =
-    details.message ||
-    details.details ||
-    details.hint ||
-    details.error_description ||
-    String(err ?? "");
-  const message = String(raw);
-
-  if (message.includes("not_authenticated")) return "Nicht eingeloggt.";
-  if (message.includes("admin_required")) return "Admin-Rechte erforderlich.";
-  if (message.includes("claim_not_found")) return "Claim wurde nicht gefunden.";
-  if (message.includes("business_email_not_verified")) {
-    return "Die Business-Mail wurde noch nicht per Code bestätigt.";
-  }
-  if (message.includes("invalid_decision")) return "Ungültige Entscheidung.";
-  if (message.includes("claim_not_approved")) {
-    return "Nur genehmigte Betreiberzugänge können entzogen werden.";
-  }
-
-  return message || "Etwas ist schiefgelaufen.";
+    cause instanceof Error ? cause.message : String(row.message ?? "");
+  if (raw.includes("business_email_not_verified"))
+    return "Die Unternehmens-Mailadresse ist noch nicht bestätigt. Der Zugang wurde nicht freigegeben.";
+  if (raw.includes("claim_not_approved"))
+    return "Dieser Zugang ist nicht mehr freigegeben. Aktualisiere die Ansicht.";
+  if (raw.includes("admin_required") || raw.includes("not_authenticated"))
+    return "Bitte melde dich erneut mit deinem Admin-Konto an.";
+  if (raw.includes("claim_not_found"))
+    return "Diese Anfrage ist nicht mehr verfügbar. Aktualisiere die Ansicht.";
+  return "Das hat gerade nicht geklappt. Prüfe den aktuellen Stand und versuche es erneut.";
 }
-
-export default function ClaimsPage() {
-  const pathname = usePathname();
-  const router = useRouter();
-  const searchParams = useSearchParams();
-  const initialStatus = searchParams.get("status");
-  const [claims, setClaims] = useState<ClaimQueueItem[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [savingClaimId, setSavingClaimId] = useState<number | null>(null);
-  const [statusFilter, setStatusFilter] = useState<ClaimStatus | "all">(
-    initialStatus === "all" || initialStatus === "pending" || initialStatus === "approved" || initialStatus === "rejected" || initialStatus === "revoked"
-      ? initialStatus
-      : "pending"
+function date(value: string | null) {
+  return value && Number.isFinite(Date.parse(value))
+    ? new Intl.DateTimeFormat("de-CH", {
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+        timeZone: "Europe/Zurich",
+      }).format(new Date(value))
+    : "Zeitpunkt offen";
+}
+async function approvalEmail(claimId: number) {
+  const { data, error } = await supabase.functions.invoke(
+    "send-spot-claim-approved-email",
+    { body: { claimId } },
   );
-  const [search, setSearch] = useState(() => searchParams.get("q") ?? "");
-  const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
-  const [decisionModal, setDecisionModal] = useState<DecisionModal>(null);
-
+  if (error || !data || data.ok !== true)
+    throw Error("approval_email_unconfirmed");
+}
+export default function ClaimsPage() {
+  const params = useSearchParams(),
+    router = useRouter(),
+    pathname = usePathname();
+  const initial = params.get("status");
+  const [status, setStatus] = useState<ClaimStatus | "all">(
+    initial === "all" || statuses.includes(initial as ClaimStatus)
+      ? (initial as ClaimStatus | "all")
+      : "pending",
+  );
+  const [search, setSearch] = useState(params.get("q") ?? ""),
+    [claims, setClaims] = useState<Claim[]>([]),
+    [loading, setLoading] = useState(true),
+    [revision, setRevision] = useState(0),
+    [error, setError] = useState(""),
+    [notice, setNotice] = useState(""),
+    [decision, setDecision] = useState<Decision | null>(null),
+    [busy, setBusy] = useState(false),
+    [mailRetry, setMailRetry] = useState<Claim | null>(null);
+  const running = useRef(false),
+    dialog = useRef<HTMLDialogElement>(null);
+  const refresh = useCallback(() => setRevision((r) => r + 1), []);
   useEffect(() => {
-    void loadClaims();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [statusFilter]);
-
-  useEffect(() => {
-    const timeout = window.setTimeout(() => {
-      const params = new URLSearchParams(searchParams.toString());
-      if (search.trim()) params.set("q", search.trim());
-      else params.delete("q");
-      if (statusFilter === "pending") params.delete("status");
-      else params.set("status", statusFilter);
-      const query = params.toString();
-      router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
-    }, 250);
-    return () => window.clearTimeout(timeout);
-  }, [pathname, router, search, searchParams, statusFilter]);
-
-  async function loadClaims() {
-    setLoading(true);
-    setError(null);
-
-    const { data, error } = await supabase.rpc("get_spot_claim_queue_v2", {
-      p_status: statusFilter === "all" ? null : statusFilter,
-      p_limit: 100,
-    });
-
-    if (error) {
-      console.error("Fehler beim Laden der Claims:", error);
-      setError(errorMessage(error));
-      setClaims([]);
-    } else {
-      setClaims((data ?? []) as ClaimQueueItem[]);
-    }
-
-    setLoading(false);
-  }
-
-  async function sendApprovalEmail(claimId: number) {
-    const { data: sessionData } = await supabase.auth.getSession();
-    const token = sessionData.session?.access_token;
-
-    if (!token) throw new Error("not_authenticated");
-
-    const response = await fetch(
-      "https://hjgcrrzfjchzqoegcywn.supabase.co/functions/v1/send-spot-claim-approved-email",
-      {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${token}`,
-          apikey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? "",
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ claimId }),
-      }
-    );
-
-    const payload = await response.json().catch(() => null);
-
-    if (!response.ok || payload?.ok === false) {
-      throw new Error(payload?.message || payload?.error || "approval_email_failed");
-    }
-  }
-
-  async function confirmDecisionModal() {
-    if (!decisionModal) return;
-
-    const { claim, mode, reason } = decisionModal;
-
-    try {
-      setSavingClaimId(claim.claim_id);
-      setError(null);
-      setNotice(null);
-
-      if (mode === "revoke") {
-        const { data, error } = await supabase.rpc("revoke_spot_operator_access_v1", {
-          p_claim_id: claim.claim_id,
-          p_reason: reason || "Betreiberzugang durch Admin entzogen.",
-        });
-
+    const controller = new AbortController();
+    void (async () => {
+      setLoading(true);
+      setError("");
+      try {
+        const { data, error } = await supabase
+          .rpc("get_spot_claim_queue_v2", {
+            p_status: status === "all" ? null : status,
+            p_limit: 100,
+          })
+          .abortSignal(controller.signal);
         if (error) throw error;
-
-        const row = Array.isArray(data) ? data[0] : data;
-        if (!row?.ok) throw new Error("Zugang konnte nicht entzogen werden.");
-
-        setDecisionModal(null);
-        setNotice("Betreiberzugang wurde entzogen.");
-        await loadClaims();
-        return;
+        if (
+          !Array.isArray(data) ||
+          data.some((v: unknown) => {
+            if (!v || typeof v !== "object") return true;
+            const row = v as Record<string, unknown>;
+            return (
+              !Number.isSafeInteger(row.claim_id) ||
+              typeof row.spot_name !== "string" ||
+              typeof row.spot_id !== "string" ||
+              !statuses.includes(row.claim_status as ClaimStatus)
+            );
+          })
+        ) {
+          throw Error("invalid_claim_response");
+        }
+        if (!controller.signal.aborted) setClaims(data as Claim[]);
+      } catch (cause) {
+        if (!controller.signal.aborted) {
+          setClaims([]);
+          setError(message(cause));
+        }
+      } finally {
+        if (!controller.signal.aborted) setLoading(false);
       }
-
-      const decision = mode === "approve" ? "approved" : "rejected";
-
-      const { data, error } = await supabase.rpc("decide_spot_claim_v2", {
-        p_claim_id: claim.claim_id,
-        p_decision: decision,
-        p_rejection_reason:
-          mode === "reject"
-            ? reason || "Business-Mail konnte nicht eindeutig geprüft werden."
-            : null,
+    })();
+    return () => controller.abort();
+  }, [status, revision]);
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      const next = new URLSearchParams();
+      if (status !== "pending") next.set("status", status);
+      if (search.trim()) next.set("q", search.trim());
+      router.replace(`${pathname}${next.size ? "?" + next.toString() : ""}`, {
+        scroll: false,
       });
-
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [status, search, pathname, router]);
+  useEffect(() => {
+    if (decision && !dialog.current?.open) dialog.current?.showModal();
+  }, [decision]);
+  async function save() {
+    if (!decision || running.current) return;
+    if (decision.mode !== "approve" && decision.reason.trim().length < 10) {
+      setError("Bitte begründe die Entscheidung mit mindestens zehn Zeichen.");
+      return;
+    }
+    if (decision.mode !== "revoke" && !decision.claim.email_verified_at) {
+      setError(
+        "Diese Anfrage kann erst nach der E-Mail-Bestätigung entschieden werden.",
+      );
+      return;
+    }
+    running.current = true;
+    setBusy(true);
+    setError("");
+    setNotice("");
+    const current = decision;
+    try {
+      const { data, error } =
+        current.mode === "revoke"
+          ? await supabase.rpc("revoke_spot_operator_access_v1", {
+              p_claim_id: current.claim.claim_id,
+              p_reason: current.reason.trim(),
+            })
+          : await supabase.rpc("decide_spot_claim_v2", {
+              p_claim_id: current.claim.claim_id,
+              p_decision: current.mode === "approve" ? "approved" : "rejected",
+              p_rejection_reason:
+                current.mode === "reject" ? current.reason.trim() : null,
+            });
       if (error) throw error;
-
       const row = Array.isArray(data) ? data[0] : data;
-      if (!row?.ok) throw new Error("Entscheidung konnte nicht gespeichert werden.");
-
-      if (mode === "approve") {
+      if (
+        row?.ok !== true ||
+        row.claim_id !== current.claim.claim_id ||
+        row.spot_id !== current.claim.spot_id ||
+        row.user_id !== current.claim.user_id ||
+        row.status !==
+          (current.mode === "approve"
+            ? "approved"
+            : current.mode === "reject"
+              ? "rejected"
+              : "revoked")
+      )
+        throw Error("decision_unconfirmed");
+      setDecision(null);
+      if (current.mode === "approve") {
+        setNotice(
+          "Zugang freigegeben. Die Person kann ihren Spot im Owner-Bereich öffnen.",
+        );
         try {
-          await sendApprovalEmail(claim.claim_id);
-          setNotice("Claim wurde genehmigt und die Erfolgs-Mail wurde versendet.");
-        } catch (mailErr) {
-          console.warn("Approval gespeichert, aber Mail konnte nicht gesendet werden:", mailErr);
-          setError(
-            "Claim wurde genehmigt, aber die Erfolgs-Mail konnte nicht gesendet werden."
+          await approvalEmail(current.claim.claim_id);
+          setMailRetry(null);
+          setNotice(
+            "Zugang freigegeben. Die Benachrichtigungs-Mail wurde angefordert.",
+          );
+        } catch {
+          setMailRetry(current.claim);
+          setNotice(
+            "Zugang freigegeben. Die Benachrichtigungs-Mail wurde noch nicht bestätigt. Der Zugang bleibt gültig.",
           );
         }
-      }
-
-      if (mode === "reject") {
-        setNotice("Claim wurde abgelehnt.");
-      }
-
-      setDecisionModal(null);
-      await loadClaims();
-    } catch (err: unknown) {
-      console.error("Claim decision error:", err);
-      setError(errorMessage(err));
+      } else
+        setNotice(
+          current.mode === "reject"
+            ? "Anfrage mit Begründung abgelehnt."
+            : "Betreiberzugang beendet.",
+        );
+      refresh();
+    } catch (cause) {
+      setError(message(cause));
     } finally {
-      setSavingClaimId(null);
+      running.current = false;
+      setBusy(false);
     }
   }
-
-  const filteredClaims = useMemo(() => {
-    const q = search.trim().toLowerCase();
-
-    if (!q) return claims;
-
-    return claims.filter((claim) => {
-      return (
-        claim.spot_name.toLowerCase().includes(q) ||
-        (claim.spot_city ?? "").toLowerCase().includes(q) ||
-        (claim.spot_address ?? "").toLowerCase().includes(q) ||
-        (claim.claimant_name ?? "").toLowerCase().includes(q) ||
-        (claim.claimant_role ?? "").toLowerCase().includes(q) ||
-        (claim.business_email ?? "").toLowerCase().includes(q) ||
-        (claim.business_domain ?? "").toLowerCase().includes(q)
+  async function resend() {
+    if (!mailRetry || running.current) return;
+    running.current = true;
+    setBusy(true);
+    setError("");
+    try {
+      await approvalEmail(mailRetry.claim_id);
+      setNotice("Die Benachrichtigungs-Mail wurde erneut angefordert.");
+      setMailRetry(null);
+    } catch {
+      setError(
+        "Die Mail konnte noch nicht bestätigt werden. Die Zugangsfreigabe bleibt gespeichert.",
       );
-    });
-  }, [claims, search]);
-
-  const counts = useMemo(() => {
-    return {
-      total: claims.length,
-      pending: claims.filter((c) => c.claim_status === "pending").length,
-      approved: claims.filter((c) => c.claim_status === "approved").length,
-      rejected: claims.filter((c) => c.claim_status === "rejected").length,
-      revoked: claims.filter((c) => c.claim_status === "revoked").length,
-    };
-  }, [claims]);
-
+    } finally {
+      running.current = false;
+      setBusy(false);
+    }
+  }
+  const q = search.trim().toLocaleLowerCase("de-CH");
+  const filtered = claims.filter(
+    (c) =>
+      !q ||
+      [
+        c.spot_name,
+        c.spot_city,
+        c.claimant_name,
+        c.claimant_role,
+        c.business_email,
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .toLocaleLowerCase("de-CH")
+        .includes(q),
+  );
   return (
-    <div className="by-page">
-      <div className="by-header">
+    <div className="bi-page admin-owner-requests">
+      <header className="bi-header">
         <div>
-          <h1 className="by-title">Spot Claims</h1>
-          <div className="by-subtitle">
-            Betreiber-Anfragen prüfen, genehmigen oder ablehnen.
+          <span className="bi-eyebrow">Menschen & Owner</span>
+          <h1>Owner-Anfragen</h1>
+          <p>
+            Prüfe die Zuordnung. Danach findet die Person ihren Spot direkt im
+            Owner-Bereich.
+          </p>
+        </div>
+        <button
+          className="bi-actionButton"
+          disabled={busy || loading}
+          onClick={refresh}
+        >
+          Stand aktualisieren
+        </button>
+      </header>
+      <section
+        className="admin-owner-guide"
+        aria-label="So funktioniert die Freigabe"
+      >
+        <article>
+          <b>1</b>
+          <div>
+            <strong>E-Mail bestätigt</strong>
+            <p>
+              Der Code bestätigt den Zugriff auf die Unternehmens-Mailadresse.
+            </p>
           </div>
-        </div>
-
-        <div className="by-toolbar">
-          <button
-            type="button"
-            onClick={() => void loadClaims()}
-            className="by-btn by-btn-soft"
-          >
-            {loading ? "Lade…" : "Neu laden"}
-          </button>
-        </div>
-      </div>
-
-      <div className="by-card by-section">
-        <div className="by-toolbar">
+        </article>
+        <article>
+          <b>2</b>
+          <div>
+            <strong>Zuordnung prüfen</strong>
+            <p>
+              Name, Rolle und Betrieb vergleichen. Der Domain-Hinweis ersetzt
+              deine Prüfung nicht.
+            </p>
+          </div>
+        </article>
+        <article>
+          <b>3</b>
+          <div>
+            <strong>Zugang freigeben</strong>
+            <p>
+              Die Person kann danach ihr Profil und ihre erlaubten Angaben
+              pflegen.
+            </p>
+          </div>
+        </article>
+      </section>
+      <div className="admin-owner-toolbar">
+        <label>
+          Anfragen durchsuchen
           <input
-            type="text"
-            placeholder="Suche nach Spot, Mail, Domain oder Name…"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="by-input"
-            style={{ maxWidth: 420 }}
+            placeholder="Spot, Name oder E-Mail"
           />
-
+        </label>
+        <label>
+          Bearbeitungsstand
           <select
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value as ClaimStatus | "all")}
-            className="by-select"
-            style={{ maxWidth: 220 }}
-          >
-            <option value="pending">Nur in Prüfung</option>
-            <option value="approved">Nur genehmigt</option>
-            <option value="rejected">Nur abgelehnt</option>
-            <option value="revoked">Nur entzogen</option>
-            <option value="all">Alle Claims</option>
-          </select>
-
-          <div className="by-muted by-small" style={{ marginLeft: "auto" }}>
-            {filteredClaims.length} Claims
-          </div>
-        </div>
-
-        <div
-          className="admin-claimsSummary"
-          style={{
-            display: "grid",
-            gridTemplateColumns: "repeat(5, minmax(0, 1fr))",
-            gap: 12,
-            marginTop: 16,
-          }}
-        >
-          <div className="card p-3">
-            <div className="by-muted by-small">Geladen</div>
-            <div style={{ fontSize: 24, fontWeight: 950 }}>{counts.total}</div>
-          </div>
-          <div className="card p-3">
-            <div className="by-muted by-small">In Prüfung</div>
-            <div style={{ fontSize: 24, fontWeight: 950 }}>{counts.pending}</div>
-          </div>
-          <div className="card p-3">
-            <div className="by-muted by-small">Genehmigt</div>
-            <div style={{ fontSize: 24, fontWeight: 950 }}>{counts.approved}</div>
-          </div>
-          <div className="card p-3">
-            <div className="by-muted by-small">Abgelehnt</div>
-            <div style={{ fontSize: 24, fontWeight: 950 }}>{counts.rejected}</div>
-          </div>
-          <div className="card p-3">
-            <div className="by-muted by-small">Entzogen</div>
-            <div style={{ fontSize: 24, fontWeight: 950 }}>{counts.revoked}</div>
-          </div>
-        </div>
-      </div>
-
-      {notice ? (
-        <div className="by-card by-section" style={{ borderColor: "rgba(34,197,94,0.35)" }}>
-          <div style={{ color: "#16a34a", fontWeight: 900 }}>Erfolg</div>
-          <div className="by-muted by-small" style={{ marginTop: 6 }}>
-            {notice}
-          </div>
-        </div>
-      ) : null}
-
-      {error ? (
-        <div className="by-card by-section" style={{ borderColor: "rgba(239,68,68,0.35)" }}>
-          <div style={{ color: "#ef4444", fontWeight: 900 }}>Fehler</div>
-          <div className="by-muted by-small" style={{ marginTop: 6 }}>
-            {error}
-          </div>
-        </div>
-      ) : null}
-
-      <div className="by-card by-section">
-        {loading ? (
-          <div className="by-muted by-small">Lade Claims…</div>
-        ) : filteredClaims.length === 0 ? (
-          <div className="by-muted by-small">
-            Keine Claims für diesen Filter gefunden.
-          </div>
-        ) : (
-          <div className="by-tableWrap admin-responsiveTable">
-            <table className="by-table">
-              <thead>
-                <tr>
-                  <th>Spot</th>
-                  <th>Antragsteller</th>
-                  <th>Business-Mail</th>
-                  <th>Domain</th>
-                  <th>Status</th>
-                  <th>Eingereicht</th>
-                  <th style={{ textAlign: "right" }}>Aktion</th>
-                </tr>
-              </thead>
-
-              <tbody>
-                {filteredClaims.map((claim) => {
-                  const isSaving = savingClaimId === claim.claim_id;
-                  const isPending = claim.claim_status === "pending";
-                  const isApproved = claim.claim_status === "approved";
-
-                  return (
-                    <tr key={claim.claim_id}>
-                      <td data-label="Spot">
-                        <div style={{ fontWeight: 950 }}>{claim.spot_name}</div>
-                        <div className="by-muted by-small">
-                          {claim.spot_city ?? "—"}
-                          {claim.spot_address ? ` · ${claim.spot_address}` : ""}
-                        </div>
-                        <div style={{ marginTop: 6 }}>
-                          <Link href={`/spots/${claim.spot_id}`} className="by-link">
-                            Spot öffnen
-                          </Link>
-                        </div>
-                      </td>
-
-                      <td data-label="Antragsteller">
-                        <div style={{ fontWeight: 850 }}>
-                          {claim.claimant_name ?? "—"}
-                        </div>
-                        <div className="by-muted by-small">
-                          {claim.claimant_role ?? "Keine Rolle angegeben"}
-                        </div>
-                        {claim.note ? (
-                          <div
-                            className="by-muted by-small"
-                            style={{
-                              marginTop: 6,
-                              maxWidth: 260,
-                              whiteSpace: "normal",
-                              lineHeight: 1.4,
-                            }}
-                          >
-                            „{claim.note}“
-                          </div>
-                        ) : null}
-                      </td>
-
-                      <td data-label="Business-Mail">
-                        <div style={{ fontWeight: 850 }}>
-                          {claim.business_email ?? "—"}
-                        </div>
-                        <div className="by-muted by-small">
-                          Code bestätigt: {claim.email_verified_at ? "Ja" : "Nein"}
-                        </div>
-                      </td>
-
-                      <td data-label="Domain">
-                        <div style={{ fontWeight: 850 }}>
-                          {claim.business_domain ?? "—"}
-                        </div>
-                        <div className="by-muted by-small">
-                          Match: {scoreLabel(claim.domain_match_score)}
-                        </div>
-                        <div className="by-muted by-small">
-                          {claim.domain_match_reason ?? "—"}
-                        </div>
-                      </td>
-
-                      <td data-label="Status">
-                        <span className={statusBadgeClass(claim.claim_status)}>
-                          {STATUS_LABELS[claim.claim_status]}
-                        </span>
-                      </td>
-
-                      <td data-label="Eingereicht" className="by-muted">
-                        {formatDate(claim.submitted_at ?? claim.created_at)}
-                      </td>
-
-                      <td data-label="Aktion" style={{ textAlign: "right" }}>
-                        {isPending ? (
-                          <div
-                            style={{
-                              display: "flex",
-                              justifyContent: "flex-end",
-                              gap: 8,
-                              flexWrap: "wrap",
-                            }}
-                          >
-                            <button
-                              type="button"
-                              disabled={isSaving}
-                              onClick={() =>
-                                setDecisionModal({
-                                  mode: "approve",
-                                  claim,
-                                  reason: "",
-                                })
-                              }
-                              className="by-btn by-btn-blue"
-                            >
-                              {isSaving ? "Speichere…" : "Genehmigen"}
-                            </button>
-
-                            <button
-                              type="button"
-                              disabled={isSaving}
-                              onClick={() =>
-                                setDecisionModal({
-                                  mode: "reject",
-                                  claim,
-                                  reason:
-                                    "Business-Mail konnte nicht eindeutig geprüft werden.",
-                                })
-                              }
-                              className="by-btn by-btn-soft"
-                            >
-                              Ablehnen
-                            </button>
-                          </div>
-                        ) : isApproved ? (
-                          <div
-                            style={{
-                              display: "flex",
-                              justifyContent: "flex-end",
-                              gap: 8,
-                              flexWrap: "wrap",
-                            }}
-                          >
-                            <button
-                              type="button"
-                              disabled={isSaving}
-                              onClick={() =>
-                                setDecisionModal({
-                                  mode: "revoke",
-                                  claim,
-                                  reason: "Betreiberzugang durch Admin entzogen.",
-                                })
-                              }
-                              className="by-btn by-btn-soft"
-                            >
-                              {isSaving ? "Speichere…" : "Zugang entziehen"}
-                            </button>
-                          </div>
-                        ) : (
-                          <span className="by-muted by-small">
-                            Keine Aktion nötig
-                          </span>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
-
-      {decisionModal ? (
-        <div
-          style={{
-            position: "fixed",
-            inset: 0,
-            zIndex: 1000,
-            background: "rgba(0,0,0,0.45)",
-            backdropFilter: "blur(14px)",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            padding: 24,
-          }}
-        >
-          <div
-            style={{
-              width: "100%",
-              maxWidth: 540,
-              borderRadius: 28,
-              background: "rgba(255,255,255,0.96)",
-              border: "1px solid rgba(0,0,0,0.08)",
-              boxShadow: "0 30px 80px rgba(0,0,0,0.25)",
-              padding: 24,
-              color: "#111",
+            disabled={busy}
+            value={status}
+            onChange={(e) => {
+              setStatus(e.target.value as ClaimStatus | "all");
+              setDecision(null);
             }}
           >
-            <div
-              style={{
-                width: 52,
-                height: 52,
-                borderRadius: 18,
-                background:
-                  decisionModal.mode === "approve"
-                    ? "rgba(34,197,94,0.14)"
-                    : "rgba(239,68,68,0.12)",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                fontSize: 26,
-                marginBottom: 16,
-              }}
+            <option value="all">Alle Anfragen</option>
+            {statuses.map((s) => (
+              <option key={s} value={s}>
+                {labels[s]}
+              </option>
+            ))}
+          </select>
+        </label>
+        <span>
+          {filtered.length} von {claims.length} geladenen Anfragen
+        </span>
+      </div>
+      {claims.length === 100 && (
+        <p>
+          Die neuesten 100 Anfragen dieser Ansicht. Nutze den Bearbeitungsstand
+          zur Eingrenzung.
+        </p>
+      )}
+      {notice && (
+        <div
+          className="admin-owner-notice"
+          role="status"
+          aria-label="Ergebnis der Bearbeitung"
+        >
+          {notice}
+          {mailRetry && (
+            <button
+              className="bi-actionButton"
+              disabled={busy}
+              onClick={() => void resend()}
             >
-              {decisionModal.mode === "approve"
-                ? "✅"
-                : decisionModal.mode === "revoke"
-                ? "⛔️"
-                : "↩️"}
-            </div>
-
-            <h2 style={{ fontSize: 24, fontWeight: 950, marginBottom: 8 }}>
-              {decisionModal.mode === "approve"
-                ? "Betreiberzugang genehmigen?"
-                : decisionModal.mode === "revoke"
-                ? "Betreiberzugang entziehen?"
-                : "Claim ablehnen?"}
-            </h2>
-
-            <p
-              style={{
-                color: "rgba(0,0,0,0.62)",
-                lineHeight: 1.55,
-                marginBottom: 18,
-              }}
-            >
-              {decisionModal.mode === "approve"
-                ? `Der Spot „${decisionModal.claim.spot_name}“ wird dem Betreiber zugewiesen. Danach erhält der Betreiber eine Erfolgs-Mail mit den nächsten Schritten.`
-                : decisionModal.mode === "revoke"
-                ? `Der Betreiber verliert den Zugriff auf „${decisionModal.claim.spot_name}“. Das verifizierte Badge wird entfernt.`
-                : `Der Claim für „${decisionModal.claim.spot_name}“ wird abgelehnt.`}
-            </p>
-
-            <div
-              style={{
-                borderRadius: 18,
-                background: "rgba(0,0,0,0.04)",
-                padding: 14,
-                marginBottom: 18,
-              }}
-            >
-              <div style={{ fontWeight: 900 }}>{decisionModal.claim.spot_name}</div>
-              <div
-                style={{
-                  color: "rgba(0,0,0,0.58)",
-                  fontSize: 13,
-                  marginTop: 4,
-                }}
-              >
-                {decisionModal.claim.business_email ?? "Keine Business-Mail"} · Match{" "}
-                {scoreLabel(decisionModal.claim.domain_match_score)}
-              </div>
-              <div
-                style={{
-                  color: "rgba(0,0,0,0.48)",
-                  fontSize: 13,
-                  marginTop: 4,
-                }}
-              >
-                {decisionModal.claim.claimant_name ?? "—"}
-                {decisionModal.claim.claimant_role
-                  ? ` · ${decisionModal.claim.claimant_role}`
-                  : ""}
-              </div>
-            </div>
-
-            {decisionModal.mode !== "approve" ? (
-              <>
-                <label
-                  style={{
-                    display: "block",
-                    fontSize: 13,
-                    fontWeight: 900,
-                    marginBottom: 8,
-                  }}
-                >
-                  Grund
-                </label>
-                <textarea
-                  value={decisionModal.reason}
-                  onChange={(e) =>
-                    setDecisionModal({
-                      ...decisionModal,
-                      reason: e.target.value,
-                    })
-                  }
-                  rows={4}
-                  style={{
-                    width: "100%",
-                    borderRadius: 16,
-                    border: "1px solid rgba(0,0,0,0.12)",
-                    padding: 12,
-                    resize: "vertical",
-                    marginBottom: 18,
-                    color: "#111",
-                    background: "#fff",
-                    outline: "none",
-                  }}
-                />
-              </>
-            ) : null}
-
-            <div style={{ display: "flex", justifyContent: "flex-end", gap: 10 }}>
-              <button
-                type="button"
-                onClick={() => setDecisionModal(null)}
-                className="by-btn by-btn-soft"
-              >
-                Abbrechen
-              </button>
-
-              <button
-                type="button"
-                onClick={() => void confirmDecisionModal()}
-                disabled={savingClaimId === decisionModal.claim.claim_id}
-                className={
-                  decisionModal.mode === "approve"
-                    ? "by-btn by-btn-blue"
-                    : "by-btn by-btn-soft"
-                }
-              >
-                {savingClaimId === decisionModal.claim.claim_id
-                  ? "Speichere…"
-                  : decisionModal.mode === "approve"
-                  ? "Genehmigen"
-                  : decisionModal.mode === "revoke"
-                  ? "Zugang entziehen"
-                  : "Ablehnen"}
-              </button>
-            </div>
-          </div>
+              Benachrichtigung für {mailRetry.spot_name} erneut anfordern
+            </button>
+          )}
         </div>
-      ) : null}
+      )}
+      {error && !decision && (
+        <div className="bi-error" role="alert">
+          {error}
+        </div>
+      )}
+      {loading ? (
+        <p role="status">Anfragen werden geladen …</p>
+      ) : !filtered.length ? (
+        <div className="bi-empty">
+          {error
+            ? "Der aktuelle Stand konnte nicht geladen werden."
+            : "Keine Anfragen in dieser Ansicht."}
+        </div>
+      ) : (
+        <div className="admin-owner-request-list">
+          {filtered.map((claim) => (
+            <article key={claim.claim_id}>
+              <header>
+                <div>
+                  <h2>{claim.spot_name}</h2>
+                  <p>
+                    {[claim.spot_address, claim.spot_city]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </p>
+                </div>
+                <span className="bi-badge">{labels[claim.claim_status]}</span>
+              </header>
+              <div className="admin-owner-request-detail">
+                <div>
+                  <span>Angefragt von</span>
+                  <strong>{claim.claimant_name || "Name fehlt"}</strong>
+                  <p>{claim.claimant_role || "Rolle nicht angegeben"}</p>
+                  <Link href={`/users/${claim.user_id}`}>Konto ansehen →</Link>
+                </div>
+                <div>
+                  <span>Unternehmens-Mailadresse</span>
+                  <strong>{claim.business_email || "Nicht angegeben"}</strong>
+                  <p>
+                    {claim.email_verified_at
+                      ? "Code bestätigt · " + date(claim.email_verified_at)
+                      : "Code noch nicht bestätigt"}
+                  </p>
+                </div>
+                <div>
+                  <span>Eingereicht</span>
+                  <strong>
+                    {date(claim.submitted_at ?? claim.created_at)}
+                  </strong>
+                  <Link href={`/spots/${claim.spot_id}/edit`}>
+                    Spotprofil prüfen →
+                  </Link>
+                </div>
+              </div>
+              {claim.note && <blockquote>{claim.note}</blockquote>}
+              <details className="admin-owner-evidence">
+                <summary>Hinweise zum Unternehmens-Abgleich</summary>
+                <p>Domain: {claim.business_domain || "Keine Angabe"}</p>
+                <p>
+                  {claim.domain_match_reason ||
+                    "Kein weiterer Abgleichshinweis gespeichert."}
+                </p>
+                <p>
+                  Automatische Hinweise belegen keine Betreiberberechtigung. Die
+                  Entscheidung triffst du nach eigener Prüfung.
+                </p>
+              </details>
+              <footer>
+                {claim.claim_status === "pending" ? (
+                  <>
+                    <button
+                      className="bi-primaryButton"
+                      disabled={busy || !claim.email_verified_at}
+                      onClick={() => {
+                        setError("");
+                        setDecision({ mode: "approve", claim, reason: "" });
+                      }}
+                    >
+                      Zugang freigeben
+                    </button>
+                    <button
+                      className="bi-actionButton"
+                      disabled={busy || !claim.email_verified_at}
+                      onClick={() => {
+                        setError("");
+                        setDecision({ mode: "reject", claim, reason: "" });
+                      }}
+                    >
+                      Anfrage ablehnen
+                    </button>
+                    {!claim.email_verified_at && (
+                      <p>
+                        Eine Entscheidung ist erst nach der E-Mail-Bestätigung
+                        möglich.
+                      </p>
+                    )}
+                  </>
+                ) : claim.claim_status === "approved" ? (
+                  <>
+                    <button
+                      className="bi-actionButton"
+                      disabled={busy}
+                      onClick={() => {
+                        setError("");
+                        setDecision({ mode: "revoke", claim, reason: "" });
+                      }}
+                    >
+                      Zugang beenden
+                    </button>
+                    <Link href={`/spots/${claim.spot_id}/owner`}>
+                      Zuordnung ansehen →
+                    </Link>
+                  </>
+                ) : (
+                  <p>Die Entscheidung ist gespeichert.</p>
+                )}
+              </footer>
+            </article>
+          ))}
+        </div>
+      )}
+      {decision && (
+        <dialog
+          ref={dialog}
+          className="admin-owner-dialog"
+          aria-labelledby="claim-decision-title"
+          onCancel={(e) => {
+            if (busy) e.preventDefault();
+            else setDecision(null);
+          }}
+        >
+          <h2 id="claim-decision-title">
+            {decision.mode === "approve"
+              ? "Betreiberzugang freigeben?"
+              : decision.mode === "reject"
+                ? "Anfrage ablehnen?"
+                : "Betreiberzugang beenden?"}
+          </h2>
+          <p>
+            <strong>{decision.claim.spot_name}</strong> ·{" "}
+            {decision.claim.claimant_name || "Antragstellende Person"}
+          </p>
+          <p>
+            {decision.mode === "approve"
+              ? "Die Person erhält Zugriff auf die erlaubte Pflege dieses Spots. Die Bestätigungs-Mail wird anschließend separat angefordert."
+              : "Die Entscheidung wird mit deiner Begründung gespeichert. Prüfe bitte die Auswirkungen auf den Betreiberzugang."}
+          </p>
+          {decision.mode !== "approve" && (
+            <label>
+              Begründung
+              <textarea
+                autoFocus
+                value={decision.reason}
+                maxLength={2000}
+                rows={4}
+                onChange={(e) =>
+                  setDecision({ ...decision, reason: e.target.value })
+                }
+              />
+              <small>
+                Mindestens zehn Zeichen. Beschreibe den tatsächlichen Grund.
+              </small>
+            </label>
+          )}
+          {error && (
+            <p className="bi-error" role="alert">
+              {error}
+            </p>
+          )}
+          <div>
+            <button
+              className="bi-actionButton"
+              disabled={busy}
+              onClick={() => setDecision(null)}
+            >
+              Abbrechen
+            </button>
+            <button
+              className="bi-primaryButton"
+              disabled={
+                busy ||
+                (decision.mode !== "approve" &&
+                  decision.reason.trim().length < 10)
+              }
+              onClick={() => void save()}
+            >
+              {busy
+                ? "Wird gespeichert …"
+                : decision.mode === "approve"
+                  ? "Zugang jetzt freigeben"
+                  : decision.mode === "reject"
+                    ? "Anfrage jetzt ablehnen"
+                    : "Zugang jetzt beenden"}
+            </button>
+          </div>
+        </dialog>
+      )}
     </div>
   );
 }

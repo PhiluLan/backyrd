@@ -1,4 +1,5 @@
 import Link from "next/link";
+import {CanonicalSpotImage} from "@/components/canonical-spot-image";
 import type { OwnerSpotListItem } from "@/lib/owner-api";
 
 function statusLabel(status: string | null): string {
@@ -13,6 +14,7 @@ export function OwnerSpotCard({ spot }: { spot: OwnerSpotListItem }) {
   const available = spot.status === "approved";
   const content = (
     <>
+      <CanonicalSpotImage spotId={spot.spot_id} spotName={spot.name} ownerAdminImageUrl={spot.header_photo_path} className="owner-card-image"/>
       <div className="owner-spot-card-top">
         <div>
           <div className="owner-spot-category">{spot.category_name ?? "DEIN ORT"}</div>
