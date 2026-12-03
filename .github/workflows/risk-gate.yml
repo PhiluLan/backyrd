@@ -110,7 +110,9 @@ jobs:
     name: Admin focused gate
     if: needs.classify.outputs.admin == 'true'
     needs: classify
-    runs-on: ubuntu-latest
+    # Keep browser system dependencies reproducible when GitHub moves latest.
+    # Ubuntu 26.04 runners exhausted this gate during Chromium apt setup.
+    runs-on: ubuntu-24.04
     timeout-minutes: 12
     defaults: { run: { working-directory: admin-dashboard } }
     env: { NEXT_PUBLIC_SUPABASE_URL: "https://example.invalid", NEXT_PUBLIC_SUPABASE_ANON_KEY: "ci-public-placeholder", NEXT_PUBLIC_SITE_URL: "https://example.invalid", NEXT_PUBLIC_GOOGLE_API_KEY: "ci-public-placeholder", SUPABASE_SERVICE_ROLE_KEY: "ci-server-placeholder" }
