@@ -863,7 +863,8 @@ single-meal fragments. It preserves relative calendar arithmetic, exact clocks,
 tempo, explicit company and numeric time budgets. Any extra diet, condition,
 negation, location, activity or unknown clause returns the whole query to NukNuk;
 no suffix may be silently dropped. Unrestricted requests retain R14 and its
-existing structured schema, with a bounded tempo instruction appended after the
-frozen prefix. The schema and native model configuration are unchanged. Model
+existing structured schema and unchanged prompt. An exploratory tempo prompt
+note showed no consistent improvement in free-language probes and is deliberately
+excluded from this release. The native model configuration is unchanged. Model
 interpretation remains separately evaluated; passing rule tests does not prove
 unrestricted language understanding or authenticated App acceptance.
