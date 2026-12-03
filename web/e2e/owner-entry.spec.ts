@@ -432,6 +432,9 @@ for (const width of [390, 600])
       claimantName: "Beispiel Person",
     });
     await page.setContent(email.html);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveCSS(
+      "color", "rgb(246, 240, 232)",
+    );
     await expect(
       page.getByRole("link", { name: "Deinen Spot öffnen →", exact: true }),
     ).toHaveAttribute("href", `https://www.backyrd.ch/owner/spots/${spotId}`);

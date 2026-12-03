@@ -1502,7 +1502,7 @@
       ]
     },
     "source": "Exact Owner access email candidate only. Web Owner routes must be live first. No SQL, Auth, Decision/model, retirement, billing or training change. The prior verified Decision-only scope is retained for restoration after a real email-function deployment receipt.",
-    "ownerAccessSourceSetHash": "27abd79acf154417deaddcf7fe71ed00baa074b92f37ac6d92e38a35b644f924",
+    "ownerAccessSourceSetHash": "033601120f20be073b9b9b064a76bb58d02cacd98637f137eef3739ab69394a0",
     "preservedProductFunctionReceipt": {
       "sourceSha": "5e00b3eb632516e991d04226688a8d7a7446b9be",
       "deploymentRunId": 46964803566,
