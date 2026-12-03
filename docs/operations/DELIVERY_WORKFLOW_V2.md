@@ -261,3 +261,21 @@ Manual exact-Main Product artifact certification and Production deployment stay
 mandatory. After verified apply, record `supabase.adminProfileRelease` with the
 exact pair, Main SHA, deployment run and manifest. That receipt excludes only
 the Admin pair; the full database baseline cannot advance across Booking.
+
+
+### Exact Owner access email delivery (2026-12-03)
+
+The existing code-only planner also accepts an Owner-access-only scope containing
+exactly `send-spot-claim-approved-email`, bound by `ownerAccessSourceSetHash`.
+This is a narrow Delivery Policy extension, not a general allowance for arbitrary
+functions. The declared candidate must be the actual changed source set and JWT
+verification remains mandatory. Extra Functions, new SQL, Auth changes, retirements
+or unbound source changes fail closed. Existing exact Function receipts preserve
+Decision and other unrelated live bundles. Canonical Main certification, manual
+Production release, audit and post-deploy checks remain unchanged; no gate is added
+or removed. Positive/negative planner and classifier contracts cover this path.
+
+Publish the compatible Web Owner routes before the email Function. After actual
+verification, record the new email Function identity as a preserved Function receipt
+and restore the prior Decision-only code-delivery scope. Never invent that receipt
+or apply the four deferred Booking migrations as part of Owner presentation work.

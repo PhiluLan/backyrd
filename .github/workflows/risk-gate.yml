@@ -64,6 +64,8 @@ jobs:
         with: { fetch-depth: 0 }
       - env: { CI_BASE_SHA: "${{ github.event.pull_request.base.sha || github.event.before }}" }
         run: scripts/ci/repository-sanity.sh
+      - name: Ensure canonical SQL scanner prerequisite
+        run: command -v rg >/dev/null || (sudo apt-get update && sudo apt-get install --no-install-recommends -y ripgrep)
       - run: scripts/ci/scan-canonical-secrets.sh
       - run: node scripts/ci/validate-client-secret-boundary.mjs
       - run: node scripts/ci/validate-production-state.mjs

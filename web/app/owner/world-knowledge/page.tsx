@@ -1,5 +1,4 @@
-import { OwnerWorldEditor } from "@/components/owner/owner-world-editor";
-
+import { redirect } from "next/navigation";
 export default function OwnerWorldKnowledgePage() {
-  return <OwnerWorldEditor />;
+  redirect("/owner/spots");
 }

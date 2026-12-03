@@ -17,14 +17,16 @@ type NavItem = { href: string; label: string; icon: string; exact?: boolean };
 
 const nav: NavItem[] = [
   { href: "/owner", label: "Übersicht", icon: "◫", exact: true },
-  { href: "/owner/analytics", label: "Einblicke", icon: "◈", exact: true },
-  { href: "/owner/analytics/decision", label: "Empfehlungs-Aufrufe", icon: "✦" },
-  { href: "/owner/analytics/moments", label: "Momente", icon: "◉" },
   { href: "/owner/spots", label: "Meine Spots", icon: "⌖" },
-  { href: "/booking/console", label: "Booking Console", icon: "▦" },
-  { href: "/owner/world-knowledge", label: "Spot-Angaben", icon: "◎" },
-  { href: "/owner/billing", label: "Owner Pro & Abrechnung", icon: "✳" },
+  { href: "/owner/analytics", label: "Einblicke", icon: "◈" },
+  { href: "/owner/account", label: "Konto & Hilfe", icon: "◎" },
 ];
+const subnav: Record<string,readonly [string,string][]> = {
+ "/owner/spots":[["/owner/spots","Spots & Anfragen"],["/owner/claims","Spot verbinden"]],
+ "/owner/analytics":[["/owner/analytics","Überblick"],["/owner/analytics/decision","Empfehlungs-Aufrufe"],["/owner/analytics/moments","Momente"]],
+ "/owner/account":[["/owner/account","Dein Konto & Hilfe"],["/owner/billing","Owner Pro & Abrechnung"]],
+};
+function sectionPath(pathname:string){if(pathname.startsWith('/owner/billing'))return '/owner/account';return pathname.startsWith('/owner/claims')||pathname==='/owner/world-knowledge'?'/owner/spots':pathname;}
 
 export function OwnerShell({ children, title, subtitle, eyebrow = "DEIN OWNER-BEREICH", actions }: Props) {
   const pathname = usePathname() ?? "";
@@ -43,7 +45,9 @@ export function OwnerShell({ children, title, subtitle, eyebrow = "DEIN OWNER-BE
         return;
       }
       if (!data.session) {
-        router.replace("/login?next=/owner");
+        setReady(false);
+        setEmail(null);
+        router.replace(`/login?next=${encodeURIComponent(pathname + window.location.search)}`);
         return;
       }
       setEmail(data.session.user.email ?? null);
@@ -54,28 +58,30 @@ export function OwnerShell({ children, title, subtitle, eyebrow = "DEIN OWNER-BE
     return () => {
       active = false;
     };
-  }, [router]);
+  }, [router, pathname]);
 
   const initials = useMemo(() => (email?.[0] ?? "B").toUpperCase(), [email]);
+  const activePath = sectionPath(pathname);
   const activeNavItem = nav.find((item) => item.exact
-    ? pathname === item.href
-    : pathname === item.href || pathname.startsWith(`${item.href}/`));
+    ? activePath === item.href
+    : activePath === item.href || activePath.startsWith(`${item.href}/`));
 
   const renderNavItems = (mobile: boolean) => nav.map((item) => {
     const active = item.exact
-      ? pathname === item.href
-      : pathname === item.href || pathname.startsWith(`${item.href}/`);
-    return (
-      <Link key={item.href} href={item.href} className={`owner-nav-item ${active ? "is-active" : ""}`}
-        onClick={mobile ? () => setMobileMenuOpen(false) : undefined} aria-current={active ? "page" : undefined}>
-        <span className="owner-nav-icon" aria-hidden="true">{item.icon}</span>
-        <span>{item.label}</span>
+      ? activePath === item.href
+      : activePath === item.href || activePath.startsWith(`${item.href}/`);
+    return <div key={item.href}>
+      <Link href={item.href} className={`owner-nav-item ${active ? "is-active" : ""}`}
+        onClick={mobile ? () => setMobileMenuOpen(false) : undefined} aria-current={pathname===item.href ? "page" : undefined}>
+        <span className="owner-nav-icon" aria-hidden="true">{item.icon}</span><span>{item.label}</span>
       </Link>
-    );
+      {active&&subnav[item.href]&&<div className="owner-context-nav">{subnav[item.href].map(([href,label])=><Link key={href} href={href} aria-current={pathname===href?'page':undefined} onClick={()=>setMobileMenuOpen(false)}>{label}</Link>)}</div>}
+    </div>;
   });
 
   async function logout() {
-    await supabase.auth.signOut();
+    const {error}=await supabase.auth.signOut();
+    if(error){setLoadError(true);return;}
     router.replace("/login?next=/owner");
   }
 
@@ -120,6 +126,7 @@ export function OwnerShell({ children, title, subtitle, eyebrow = "DEIN OWNER-BE
           </details>
 
           <div className="owner-sidebar-spacer" />
+          <a href="mailto:hello@backyrd.ch?subject=Hilfe%20zu%20meinem%20Spot" className="owner-support-link">Fragen? Wir helfen dir →</a>
 
           <div className="owner-account-card">
             <div className="owner-avatar">{initials}</div>
@@ -146,6 +153,7 @@ export function OwnerShell({ children, title, subtitle, eyebrow = "DEIN OWNER-BE
               {actions && <div className="owner-page-actions">{actions}</div>}
             </header>
           )}
+          <div className="owner-workspace-bar"><span>Backyrd für Betreiber:innen</span><Link href="/owner/claims">+ Spot verbinden</Link></div>
           {children}
         </section>
       </div>

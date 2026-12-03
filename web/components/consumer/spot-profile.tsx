@@ -376,13 +376,13 @@ export function SpotProfile({
             <h2 className="b-section-title">Ort verwalten</h2>
             <p className="b-muted">
               Du betreibst diesen Ort? Im Betreiberbereich kannst du deine
-              freigegebenen Orte pflegen.
+              Angaben und Angebote pflegen. Bestätige dafür zuerst deinen Zugang.
             </p>
             <Link
-              href={`/owner/spots/${encodeURIComponent(spot.id)}`}
+              href={`/owner/claims/${encodeURIComponent(spot.id)}`}
               className={styles.textLink}
             >
-              Zum Betreiberbereich <ArrowIcon />
+              Spot übernehmen oder verwalten <ArrowIcon />
             </Link>
           </section>
           <section
