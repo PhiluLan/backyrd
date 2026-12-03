@@ -290,3 +290,6 @@ runner isolates that environment change; it does not establish that every slow
 download is caused by the OS version. Keep the same dependency installation,
 browser tests, job timeout and merge requirements. Verify the actual browser
 journeys on the pinned runner before treating the repair as successful.
+The canonical routing policy therefore includes `risk-gate.yml` in the Admin
+surface: changing that gate must run its real browser checks, not only YAML and
+delivery-policy validation.

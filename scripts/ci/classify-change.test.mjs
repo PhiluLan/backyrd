@@ -286,6 +286,18 @@ test("workflow and package routing changes validate delivery policy without trig
   }
 });
 
+test("canonical browser-gate workflow changes exercise the Admin journeys", () => {
+  const actualPolicy = JSON.parse(readFileSync(new URL("../../delivery/change-policy.json", import.meta.url), "utf8"));
+  const {root,base} = fixture();
+  put(root,".github/workflows/risk-gate.yml","jobs: {admin: {runs-on: ubuntu-24.04}}\n");
+  const head = commit(root,"browser runner change");
+  const result = classifyChange({root,context:{baseSha:base,headSha:head},policy:{...actualPolicy,decisionTrustAnchor:policy.decisionTrustAnchor}});
+  assert.ok(result.requiredGates.includes("admin"));
+  assert.ok(result.requiredGates.includes("delivery-policy"));
+  assert.ok(result.requiredGates.includes("supply-chain"));
+  assert.equal(result.flags.productRelease,false);
+});
+
 test("unknown files and deleted tests cannot silently bypass routing", () => {
   const unknown = plan({ files: { "unclassified-surface/value.bin": "opaque\n" } });
   assert.equal(unknown.flags.unknown, true);
