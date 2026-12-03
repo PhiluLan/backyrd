@@ -191,6 +191,66 @@ test('an explicit start time earlier today is not presented as a new future plan
  assert.equal(createLibrarianVisitWindow(facts,'Europe/Zurich','2026-10-15T18:07:00Z').expired,true);
 });
 
+const exactStart=(time='20:30')=>fact('start','time.clock_start',{time,operator:'EQ',timezone:'Europe/Zurich'},'REQUIRED',[]);
+const dinnerUntil=(end='22:00')=>profile([{...offer(),schedule:[{weekday:4,start:'18:00',end}]}]);
+test('a start time without an end proves arrival availability, not service until midnight',()=>{
+ const facts=request([date(),exactStart()]).facts;
+ const visit=createLibrarianVisitWindow(facts,'Europe/Zurich');
+ assert.deepEqual([visit.start,visit.end,visit.exact,visit.complete],[1230,1231,true,true]);
+ assert.equal(search(request([meal(),date(),exactStart()]),[binding(1080,dinnerUntil())]).ranked[0]?.status,'CONFIRMED');
+});
+test('arrival at or after kitchen closing remains ineligible',()=>{
+ for(const time of ['20:30','21:00']){
+  const result=search(request([meal(),date(),exactStart(time)]),[binding(1081,dinnerUntil('20:30'))]);
+  assert.equal(result.ranked.length,0);
+  assert.ok(result.excluded.some(c=>c.failedFactIds.includes('start')));
+ }
+});
+test('arrival inside an offer break is not rescued by venue opening',()=>{
+ const data=dinnerUntil();data.offers[0].schedule=[{weekday:4,start:'18:00',end:'20:00'},{weekday:4,start:'21:00',end:'22:00'}];
+ assert.equal(search(request([meal(),date(),exactStart()]),[binding(1082,data)]).ranked.length,0);
+});
+test('a requested end still requires the whole explicit visit interval',()=>{
+ const end=fact('end','time.clock_end',{time:'22:30',operator:'EQ',timezone:'Europe/Zurich'},'REQUIRED',[]);
+ const visit=createLibrarianVisitWindow(request([date(),exactStart(),end]).facts,'Europe/Zurich');
+ assert.deepEqual([visit.start,visit.end],[1230,1350]);
+ assert.equal(search(request([meal(),date(),exactStart(),end]),[binding(1083,dinnerUntil())]).ranked.length,0);
+});
+test('an explicit onsite duration cannot be silently reduced to arrival availability',()=>{
+ const duration=fact('duration','time.duration',{amount:90,operator:'EQ',unit:'MINUTES',measurementScope:'VISIT',includes:['ACTIVITY']},'REQUIRED',[]);
+ const visit=createLibrarianVisitWindow(request([date(),exactStart(),duration]).facts,'Europe/Zurich');
+ assert.ok(visit.end-visit.start>=90);
+ assert.equal(search(request([meal(),date(),exactStart(),duration]),[binding(1084,dinnerUntil('21:00'))]).ranked.length,0);
+});
+test('a flexible lower bound remains a search interval and a contradictory daypart stays unresolved',()=>{
+ const lower={...exactStart('19:00'),value:{time:'19:00',operator:'GTE',timezone:'Europe/Zurich'}};
+ const flexible=createLibrarianVisitWindow(request([date(),lower]).facts,'Europe/Zurich');
+ assert.deepEqual([flexible.start,flexible.end,flexible.exact],[1140,1440,false]);
+ const morning=fact('phase','time.day_phase',{phase:'MORNING',timezone:'Europe/Zurich'},'REQUIRED',[]);
+ assert.equal(createLibrarianVisitWindow(request([date(),morning,exactStart()]).facts,'Europe/Zurich').complete,false);
+});
+test('an exact start just before midnight does not require an unrequested next-day visit',()=>{
+ const data=dinnerUntil('00:00');
+ const b=binding(1085,data);
+ b.decisionProjection.facts.find(f=>f.key==='hours.regular').value=[{day:'THURSDAY',intervals:[{start:'18:00',end:'00:00'}]}];
+ assert.equal(search(request([meal(),date(),exactStart('23:59')]),[b]).ranked[0]?.status,'CONFIRMED');
+});
+test('point arrival cannot bypass a separately proven kitchen closing or timezone mismatch',()=>{
+ const kitchen=worldFact('hours.kitchen',[{day:'THURSDAY',intervals:[{start:'18:00',end:'20:00'}]}]);
+ assert.equal(search(request([meal(),date(),exactStart()]),[binding(1086,dinnerUntil(),[kitchen])]).ranked.length,0);
+ const wrongZone={...exactStart(),value:{time:'20:30',operator:'EQ',timezone:'UTC'}};
+ assert.equal(createLibrarianVisitWindow(request([date(),wrongZone]).facts,'Europe/Zurich').complete,false);
+});
+test('conflicting exact starts and a stricter lower bound cannot move a point arrival',()=>{
+ const other={...exactStart('21:00'),id:'other'};
+ assert.equal(createLibrarianVisitWindow(request([date(),exactStart(),other]).facts,'Europe/Zurich').complete,false);
+ const lower={...exactStart('21:00'),id:'lower',value:{time:'21:00',operator:'GTE',timezone:'Europe/Zurich'}};
+ assert.equal(createLibrarianVisitWindow(request([date(),exactStart(),lower]).facts,'Europe/Zurich').complete,false);
+});
+test('a lone start earlier today remains expired after narrowing to arrival',()=>{
+ assert.equal(createLibrarianVisitWindow(request([date(),exactStart()]).facts,'Europe/Zurich','2026-10-15T18:31:00Z').expired,true);
+});
+
 test('a reservation wish for the party applies to its meal, not a nonexistent group offer',()=>{
  const f={...optional(),subjectIds:['g1']};
  const result=search(request([meal(),f]),[binding(1019,p([prop('participation.booking','Empfohlen')]))]);

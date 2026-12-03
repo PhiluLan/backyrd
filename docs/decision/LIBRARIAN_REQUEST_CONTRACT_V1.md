@@ -806,3 +806,25 @@ exceptions. It creates no automatic public recurrence. An Admin must verify the
 new official information before publication. The local SQL test runs against an
 explicit isolated container and rolls its migration, synthetic actors and data
 back: `BACKYRD_SEASONAL_TEST_CONTAINER=<local-container> node scripts/events/test-seasonal-edition.mjs`.
+
+## Exact arrival without an invented closing bound
+
+Matching revision 74 treats `time.clock_start EQ` with no explicit end and no
+required onsite duration as an arrival point, at the existing minute precision.
+For example, 20:30 does not require an offer to remain open until midnight.
+The venue, selected offer and separately known kitchen hours must all cover
+20:30; closing exactly at 20:30 is insufficient. Daypart, exclusion, timezone
+and elapsed-time checks still apply. Contradictory exact starts remain unresolved.
+
+An explicit end bound is never discarded. Required activity/visit durations
+stay on the existing conservative interval and duration-evidence path; this
+change does not calculate a new finishing time or turn an unknown duration
+into a confirmed stay. Flexible `GTE` start bounds retain their search interval.
+The arrival check makes no table, ticket, booking or unrequested stay-duration
+guarantee. Moods and personal preferences cannot override these eligibility rules.
+
+The ten recorded R14 meanings and frozen production catalog from the December 3
+chain audit are replayed unchanged against this revision. This separates the
+deterministic correction from any new language-model output, catalog update or
+training. Live provider smoke and authenticated App acceptance are separate
+checks; recorded-meaning replay must not be presented as either.
