@@ -7,6 +7,56 @@ const reference={now:'2026-12-01T17:00:00Z',timezone:'Europe/Zurich'};
 const input=query=>({naturalLanguage:query,explicit:{targetCity:'Basel',targetCityRole:'SEARCH_CONTEXT',moods:[]},alternativeRequested:false,previouslyPresentedCandidateIds:[],rejectedCandidateIds:[]});
 const options={endpoint:'https://nuknuk.fixture.test/v1/chat/completions',apiKey:'fixture-secret',model:'nuknuk-9b-r14',searchProfile:'r12',fastSimpleSearch:true,now:()=>new Date(reference.now)};
 
+test('complete meal phrases preserve tempo, company, calendar and numeric time without invented details',async()=>{
+ const understand=createDecisionProductNuknukProvider({...options,fetchImpl:()=>assert.fail('complete closed meal request must not invoke a model')});
+ const read=async text=>(await understand(input(text),{userId:'actor'},new AbortController().signal)).facts;
+ const quick=await read('Ich möchte jetzt schnell noch in Basel zu Abend essen.');
+ assert.equal(quick.find(f=>f.key==='time.duration_quality').value.text,'short');
+ assert.equal(quick.find(f=>f.key==='time.duration_quality').modality,'CONTEXT');
+ assert.equal(quick.find(f=>f.key==='time.clock_start').value.time,'18:00');
+ assert.ok(!quick.some(f=>f.key==='time.duration'));
+ const planned=await read('Ich möchte heute Abend mit meiner Frau in Basel zu Abend essen.');
+ assert.equal(planned.find(f=>f.key==='time.day_phase').value.phase,'EVENING');
+ assert.equal(planned.find(f=>f.key==='people.relationship').value.text,'wife');
+ assert.ok(!planned.some(f=>f.key==='time.clock_start'||f.key==='experience.occasion'||f.key==='time.duration'));
+ const relaxed=await read('Ich möchte heute Abend in Basel entspannt zu Abend essen.');
+ assert.equal(relaxed.find(f=>f.key==='time.day_phase').value.phase,'EVENING');
+ assert.ok(!relaxed.some(f=>f.key==='time.clock_start'));
+ const tomorrow=await read('Morgen um 19 Uhr in Basel schnell etwas essen.');
+ assert.equal(tomorrow.find(f=>f.key==='time.date').value.date,'2026-12-02');
+ assert.equal(tomorrow.find(f=>f.key==='time.clock_start').value.time,'19:00');
+ assert.ok(!tomorrow.some(f=>f.key==='time.duration'));
+ const duration=await read('Heute Abend mit meiner Frau in Basel essen, wir haben zwei Stunden Zeit.');
+ assert.equal(duration.find(f=>f.key==='time.duration').value.amount,120);
+ assert.deepEqual(duration.find(f=>f.key==='time.duration').value.includes,['ACTIVITY']);
+ assert.ok(!duration.some(f=>f.key==='people.count'));
+});
+test('meal fragment order changes do not discard requested atmosphere or company',async()=>{
+ const understand=createDecisionProductNuknukProvider({...options,fetchImpl:()=>assert.fail('complete closed meal request must not invoke a model')});
+ const plan=await understand(input('Ich möchte in Basel heute Abend mit meiner Frau lecker Abendessen.'),{userId:'actor'},new AbortController().signal);
+ assert.equal(plan.facts.find(f=>f.key==='food.quality').value.text,'lecker');
+ assert.equal(plan.facts.find(f=>f.key==='people.relationship').value.text,'wife');
+ assert.equal(plan.facts.find(f=>f.key==='time.day_phase').value.phase,'EVENING');
+});
+test('incomplete or additional meal clauses always retain the unrestricted model path',async()=>{
+ for(const query of [
+  'Ich möchte jetzt schnell noch in Basel vegan zu Abend essen.',
+  'Heute Abend nicht schnell in Basel Abendessen.',
+  'Heute Abend in Basel essen und danach ein Museum besuchen.',
+  'Heute Abend mit meiner Frau in Basel essen, aber nur draussen.',
+  'Heute Abend in Basel essen, wir haben zwei Stunden inklusive Anreise Zeit.',
+  'Schnell nach Basel fahren und Abendessen.',
+  'Morgen um 25 Uhr schnell in Basel essen.',
+  'Heute Abend um 7 Uhr in Basel essen.',
+  'Jetzt in Basel morgen Abendessen.',
+ ]){
+  let calls=0;
+  const understand=createDecisionProductNuknukProvider({...options,fetchImpl:async()=>{calls++;throw Error('test_unrestricted_path');}});
+  await assert.rejects(()=>understand(input(query),{userId:'actor'},new AbortController().signal));
+  assert.equal(calls,1,query);
+ }
+});
+
 test('consumer and Admin diagnosis have no alternate provider or OpenAI credential dependency',()=>{
  for(const file of ['../../../supabase/functions/decision-v13/vnext-only.ts','../../../supabase/functions/decision-admin-diagnostic/index.ts']){
   const source=readFileSync(new URL(file,import.meta.url),'utf8');

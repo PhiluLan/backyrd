@@ -828,3 +828,43 @@ chain audit are replayed unchanged against this revision. This separates the
 deterministic correction from any new language-model output, catalog update or
 training. Live provider smoke and authenticated App acceptance are separate
 checks; recorded-meaning replay must not be presented as either.
+
+## Quick and planned meal visits
+
+Matching 75 adds `backyrd.meal-visit-reserve@1`, with Founder-selected defaults
+on December 3: a quick meal needs 45 minutes of continuous venue/offer time;
+a planned dinner needs 90 minutes and, for an open arrival window today,
+30 minutes of preparation/arrival lead. An explicit arrival removes the default
+lead. Explicit end bounds and applicable numeric visit durations retain their
+existing hard validation path; the defaults must not overwrite them. A duration
+for walking or another activity must not cancel a meal's own reserve.
+
+The reserve is a versioned selection assumption, not a number invented by the
+language model, a new user fact, a routing estimate or a guaranteed service time.
+Known longer offer durations take precedence over the standard planned reserve;
+known long programmes are not confirmed as quick meals. Venue and offer hours
+must cover the stay. Separately documented kitchen hours must accept arrival;
+kitchen closing does not automatically mean the seated guest must leave.
+Unknown or insufficient evidence stays unconfirmed. No booking is implied.
+
+At 18:00, a 19:30-closing restaurant can fit a quick visit, but not a planned
+arrival at 18:30 plus 90 minutes. At 19:00, a 20:30 closing likewise does not
+confirm a planned visit with lead; an explicitly requested 19:00 arrival can
+fit 90 minutes. These rules do not categorically ban a particular closing time.
+
+Qualitative visit tempo uses the existing `time.duration_quality` input context.
+It is not a permanent taste signal and is not inferred from company or a cozy
+atmosphere. Scoped, unselected, negated or ambiguous other-activity cues must
+not shorten a meal. “With my wife” neither invents romance nor changes the
+default reserve. Public explanations identify the reserve as an assumption.
+
+The existing closed simple-search path consumes only fully recognized dated
+single-meal fragments. It preserves relative calendar arithmetic, exact clocks,
+tempo, explicit company and numeric time budgets. Any extra diet, condition,
+negation, location, activity or unknown clause returns the whole query to NukNuk;
+no suffix may be silently dropped. Unrestricted requests retain R14 and its
+existing structured schema and unchanged prompt. An exploratory tempo prompt
+note showed no consistent improvement in free-language probes and is deliberately
+excluded from this release. The native model configuration is unchanged. Model
+interpretation remains separately evaluated; passing rule tests does not prove
+unrestricted language understanding or authenticated App acceptance.

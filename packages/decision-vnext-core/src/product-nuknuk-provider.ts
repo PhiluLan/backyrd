@@ -13,11 +13,71 @@ import type { LibrarianReference } from './product-luna-librarian.js';
 
 const MAX_RESPONSE_BYTES = 65_536;
 const SIMPLE_SEARCH_TIMEOUT_MS = 6_000;
-type SimpleCriterion = readonly [key: string, modality: 'REQUIRED' | 'PREFERRED', value: string];
+type SimpleCriterion = readonly [key: string, modality: 'REQUIRED' | 'PREFERRED' | 'CONTEXT', value: string];
+
+/** Existing closed search grammar: every fragment must be consumed. Unknown
+ * food, negation, conditions or another activity return to the model. */
+function simpleMealVisitCriteria(text: string, reference: LibrarianReference): SimpleCriterion[] | null {
+  const introductory = /^(?:ich (?:möchte|will)|wir (?:möchten|wollen)) /u;
+  let rest = text.replace(introductory, ''), extended = rest !== text;
+  let meal: string | null = null, day: string | null = null, phase: string | null = null, city: string | null = null;
+  let clock: string | null = null, tempo: string | null = null, company: string | null = null, quality: string | null = null, atmosphere: string | null = null;
+  let immediate = false, duration: number | null = null, onceMore = false;
+  const cities = BASEL_DISCOVERY_LOCALITIES.join('|').toLocaleLowerCase('de-CH');
+  const place = new RegExp(`^in (${cities})(?=$|[ ,])`, 'u');
+  while (rest) {
+    rest = rest.replace(/^[ ,]+/u, '');
+    if (!rest) break;
+    let match: RegExpExecArray | null;
+    if ((match = /^(heute|morgen|übermorgen)(?: (abend))?(?=$|[ ,])/u.exec(rest))) {
+      if (day || immediate) return null; day = match[1]!; phase = match[2] ? 'EVENING' : null;
+    } else if ((match = /^(jetzt|sofort)(?=$|[ ,])/u.exec(rest))) {
+      if (immediate || day || clock) return null; immediate = true; extended = true;
+    } else if ((match = /^um (\d{1,2})(?::([0-5]\d))?(?: uhr)?(?=$|[ ,])/u.exec(rest))) {
+      if (clock || immediate || Number(match[1]) > 23) return null;
+      clock = `${match[1]!.padStart(2,'0')}:${match[2] ?? '00'}`; extended = true;
+    } else if ((match = /^(zu abend essen|abendessen|etwas essen|was essen|essen(?: gehen)?)(?=$|[ ,])/u.exec(rest))) {
+      if (meal) return null; meal = /abend/u.test(match[1]!) ? 'dinner' : 'meal'; extended ||= meal === 'dinner';
+    } else if ((match = /^(schnell|kurz|entspannt|ausgedehnt)(?=$|[ ,])/u.exec(rest))) {
+      if (tempo) return null; tempo = ['schnell','kurz'].includes(match[1]!) ? 'short' : match[1] === 'entspannt' ? 'relaxed' : 'long'; extended = true;
+      if (match[1] === 'entspannt') { if (atmosphere) return null; atmosphere = 'relaxed'; }
+    } else if ((match = /^(lecker|gemütlich)(?=$|[ ,])/u.exec(rest))) {
+      if (match[1] === 'lecker') { if (quality) return null; quality = 'lecker'; }
+      else { if (atmosphere) return null; atmosphere = 'cozy'; }
+    } else if ((match = /^mit (meiner frau|meinem mann|meiner partnerin|meinem partner)(?=$|[ ,])/u.exec(rest))) {
+      if (company) return null; company = match[1] === 'meiner frau' ? 'wife' : match[1] === 'meinem mann' ? 'husband' : 'partner'; extended = true;
+    } else if ((match = place.exec(rest))) {
+      if (city) return null; city = match[1]!;
+    } else if ((match = /^wir haben (\d{1,4}|zwei|drei|ein|eine|einen|eins) (stunden?|minuten?) zeit(?=$|[ ,])/u.exec(rest))) {
+      if (duration !== null) return null;
+      const words: Readonly<Record<string,number>> = {zwei:2,drei:3,ein:1,eine:1,einen:1,eins:1};
+      duration = (words[match[1]!] ?? Number(match[1])) * (match[2]!.startsWith('stunde') ? 60 : 1);
+      if (!(duration > 0 && duration <= 1440)) return null; extended = true;
+    } else if ((match = /^noch(?=$|[ ,])/u.exec(rest))) {
+      if (onceMore) return null; onceMore = true;
+    } else return null;
+    rest = rest.slice(match[0].length);
+  }
+  if (!meal || !extended || !day && !immediate || clock && (!day || phase && Number(clock.slice(0,2)) < 13)) return null;
+  const result: SimpleCriterion[] = [['food.meal','REQUIRED',meal]];
+  if (city) result.push(['location.destination','REQUIRED',city]);
+  if (immediate) { const time = calculateNuknukTime({kind:'NOW'},reference); result.push(['time.date','REQUIRED',time.date],['time.clock_start','REQUIRED',time.time!]); }
+  if (day) result.push(['time.date','REQUIRED',calculateNuknukTime({kind:'DAYS_FROM_TODAY',days:day==='heute'?0:day==='morgen'?1:2},reference).date]);
+  if (phase) result.push(['time.day_phase','REQUIRED',phase]);
+  if (clock) result.push(['time.clock_start','REQUIRED',clock]);
+  if (tempo) result.push(['time.duration_quality','CONTEXT',tempo]);
+  if (company) result.push(['people.relationship','CONTEXT',company]);
+  if (quality) result.push(['food.quality','PREFERRED',quality]);
+  if (atmosphere) result.push(['atmosphere.character','PREFERRED',atmosphere]);
+  if (duration !== null) result.push(['time.duration','REQUIRED',String(duration)]);
+  return result;
+}
 
 /** Match the entire wish. An extra word may carry a constraint the short prompt does not cover. */
 function simpleSearchCriteria(query: string, reference: LibrarianReference): SimpleCriterion[] | null {
   const text = query.normalize('NFC').trim().toLocaleLowerCase('de-CH').replace(/\s+/gu, ' ').replace(/[.?]$/u, '');
+  const mealVisit = simpleMealVisitCriteria(text, reference);
+  if (mealVisit) return mealVisit;
   const criteria: SimpleCriterion[] = [];
   // Closed whole-sentence grammar: never consume an unknown suffix as a city
   // or silently discard diet, negation, company, weather or another activity.
@@ -72,6 +132,8 @@ function deterministicSimpleMeaning(criteria: readonly SimpleCriterion[]): unkno
         key, modality, basis: 'EXPLICIT', value: key === 'time.date'
           ? {date:value, operator:'EQ', timezone:'Europe/Zurich'}
           : key === 'time.day_phase' ? {phase:value, timezone:'Europe/Zurich'}
+            : key === 'time.clock_start' ? {time:value, operator:'EQ', timezone:'Europe/Zurich'}
+              : key === 'time.duration' ? {amount:Number(value),operator:'LTE',unit:'MINUTES',measurementScope:'AVAILABLE_TOTAL',includes:['ACTIVITY']}
             : { text: textValue(key, value) },
       })),
     },
@@ -82,13 +144,17 @@ function matchesSimpleCriteria(plan: LibrarianRequest, expected: readonly Simple
   if (plan.facts.length !== expected.length || plan.entities.length > 1 || plan.entities.some(e => e.kind !== 'ACTIVITY')
     || plan.bindings.length || plan.weatherConditions.length || plan.extensions.length || plan.raw.uncertainties.length) return false;
   const clauses = plan.logic.kind === 'ALL' ? plan.logic.children : [plan.logic];
-  if (clauses.length !== plan.facts.length || !plan.facts.every(fact => clauses.some(c => c.kind === 'FACT' && c.factId === fact.id))) return false;
+  const duties = plan.facts.filter(fact => fact.modality !== 'CONTEXT');
+  if (clauses.length !== duties.length || !duties.every(fact => clauses.some(c => c.kind === 'FACT' && c.factId === fact.id))) return false;
   return expected.every(([key, modality, value]) => plan.facts.some(fact => {
     if (fact.key !== key || fact.modality !== modality || fact.basis !== 'EXPLICIT') return false;
     if (key === 'time.date') return fact.value.kind === 'DATE' && fact.value.date === value
       && fact.value.operator === 'EQ' && fact.value.timezone === 'Europe/Zurich';
     if (key === 'time.day_phase') return fact.value.kind === 'DAY_PHASE' && fact.value.phase === value
       && fact.value.timezone === 'Europe/Zurich';
+    if (key === 'time.clock_start') return fact.value.kind === 'CLOCK' && fact.value.time === value && fact.value.operator === 'EQ' && fact.value.timezone === 'Europe/Zurich';
+    if (key === 'time.duration') return fact.value.kind === 'DURATION' && fact.value.amount === Number(value) && fact.value.operator === 'LTE'
+      && fact.value.measurementScope === 'AVAILABLE_TOTAL' && fact.value.includes.length === 1 && fact.value.includes[0] === 'ACTIVITY';
     if (fact.value.kind !== 'TEXT') return false;
     const text = fact.value.text.trim().toLocaleLowerCase('de-CH');
     return (key === 'atmosphere.character' || key === 'food.drink' ? librarianConcept(text) : text) === value;

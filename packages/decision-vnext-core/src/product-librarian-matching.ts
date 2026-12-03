@@ -11,7 +11,7 @@ import { contentHash, deepFreeze } from "./canonical.js";
 import { prepareLibrarianRequest, LUNA_LIBRARIAN_CONTRACT_VERSION, type LibrarianFact, type LibrarianRequest, type LunaExpression } from "./product-luna-librarian.js";
 import { parseProductWorldResolverBinding, type ProductWorldView } from "./product-world-resolver-binding.js";
 import { LIBRARIAN_MATCHING_VERSION, LIBRARIAN_LANGUAGE, LIBRARIAN_FAMILY_STRATEGIES, OFFER_CONCEPTS, AREA_CONCEPTS, BOOLEAN_CONCEPTS, librarianConcept, sameLibrarianText, librarianTerm } from "./product-librarian-language.js";
-import { createLibrarianVisitWindow, librarianVenueAvailability, librarianConditions, librarianOfferAvailability, librarianLocalDate, type MatchTruth, type VisitWindow } from "./product-librarian-time.js";
+import { createLibrarianVisitWindow, librarianVenueAvailability, librarianConditions, librarianOfferAvailability, librarianLocalDate, librarianLocalMinute, MEAL_VISIT_RESERVE_POLICY, MEAL_VISIT_RESERVE_RULES, type MealVisitReserve, type MatchTruth, type VisitWindow } from "./product-librarian-time.js";
 import { regularOpeningWeek } from "./opening-state.js";
 export { LIBRARIAN_MATCHING_VERSION } from "./product-librarian-language.js";
 export type LibrarianFactAssessment = {
@@ -25,6 +25,7 @@ export type LibrarianFactAssessment = {
     readonly areaIds: readonly string[];
     readonly diagnosis?: LibrarianDiagnosis;
     readonly domainEvidence?: readonly DomainEvidence[];
+    readonly mealVisitReserve?: MealVisitReserve;
     readonly ageRequirement?: {readonly minimumAge:number;readonly scope:"OFFER"|"SPOT";readonly label:string|null};
     readonly propertyRead?: {
         readonly sourceKeys: readonly string[];
@@ -158,6 +159,41 @@ function offerDuty(fact: LibrarianFact): boolean {
 function fullMealDuty(fact: LibrarianFact): boolean {
     return offerDuty(fact) && fact.value.kind === "TEXT"
         && ["meal", "breakfast", "brunch", "lunch", "dinner"].includes(librarianConcept(fact.value.text) ?? "");
+}
+function mealVisitReserve(request: LibrarianRequest, selected: readonly LibrarianFact[], offer: ExperienceOffer, visit: VisitWindow, now: string): MealVisitReserve | null {
+    if (!visit.requested || !visit.complete || visit.expired || visit.dates.length !== 1 || !visit.timezone
+        || selected.some(f => f.modality === "REQUIRED" && f.key === "time.clock_end")) return null;
+    const meals = selected.filter(f => f.modality === "REQUIRED" && fullMealDuty(f));
+    if (!meals.length || !((OFFER_CONCEPTS[offer.kind] ?? []).includes("meal") || offer.properties.some(p => p.key === "food.meal_extent"
+        && p.state === "KNOWN" && typeof p.value === "string" && librarianConcept(p.value) === "meal"))) return null;
+    const physical = (ids: readonly string[]) => ids.filter(id => ["ACTIVITY","OFFER"].includes(request.entities.find(e => e.id === id)?.kind ?? ""));
+    const mealSubjects = new Set(meals.flatMap(f => physical(f.subjectIds)));
+    const activeSubjects = new Set(selected.flatMap(f => physical(f.subjectIds)));
+    const scopedToMeal = (fact: LibrarianFact) => fact.subjectIds.length
+        ? physical(fact.subjectIds).length === fact.subjectIds.length && mealSubjects.size === 1 && physical(fact.subjectIds).every(id => mealSubjects.has(id))
+        : activeSubjects.size <= 1;
+    if (selected.some(f => f.modality === "REQUIRED" && f.value.kind === "DURATION"
+        && ["ACTIVITY","VISIT","AVAILABLE_TOTAL","UNSPECIFIED"].includes(f.value.measurementScope) && scopedToMeal(f))) return null;
+    const alternatives = (node: LunaExpression): boolean => node.kind === "FACT" ? false : node.kind !== "ALL" || node.children.some(alternatives);
+    const globalSubjects = new Set(request.facts.flatMap(f => physical(f.subjectIds)));
+    const cues = selected.filter(f => f.key === "time.duration_quality" && ["CONTEXT","PREFERRED"].includes(f.modality) && f.value.kind === "TEXT"
+        && scopedToMeal(f) && (f.subjectIds.length || globalSubjects.size <= 1 && !alternatives(request.logic)));
+    const values = cues.flatMap(f => f.value.kind === "TEXT" ? [librarianTerm(f.value.text)] : []);
+    const quick = values.some(v => ["short","quick","kurz","schnell"].includes(v))
+        && !values.some(v => ["planned","relaxed","long","entspannt","lang","ausgedehnt"].includes(v));
+    const dinner = meals.some(f => f.value.kind === "TEXT" && librarianConcept(f.value.text) === "dinner")
+        || offer.kind === "DINNER" || selected.some(f => f.modality === "REQUIRED" && f.value.kind === "DAY_PHASE" && f.value.phase === "EVENING")
+        || visit.start >= 17 * 60 && !meals.some(f => f.value.kind === "TEXT" && ["breakfast","brunch","lunch"].includes(librarianConcept(f.value.text) ?? ""));
+    if (!quick && !dinner) return null;
+    const mode = quick ? "QUICK" : "PLANNED";
+    const leadMinutes = !quick && !visit.exact && visit.dates[0] === librarianLocalDate(now, visit.timezone) ? MEAL_VISIT_RESERVE_RULES.leadMinutes : 0;
+    const durations = offer.properties.filter(p => p.key === "time.duration" && p.state === "KNOWN" && typeof p.value === "number"
+        && p.value > 0 && librarianConditions(p.conditions,visit) === "MET");
+    const offerDurationMinutes = durations.length ? Math.max(...durations.map(p => Number(p.value))) : undefined;
+    const minimumStayMinutes = quick ? MEAL_VISIT_RESERVE_RULES.quickMinutes : Math.max(MEAL_VISIT_RESERVE_RULES.plannedMinutes,offerDurationMinutes ?? 0);
+    const arrivalNotBeforeMinute = leadMinutes ? Math.max(visit.start, librarianLocalMinute(now, visit.timezone) + leadMinutes) : visit.start;
+    const body = {policy:MEAL_VISIT_RESERVE_POLICY,mode,minimumStayMinutes,leadMinutes,arrivalNotBeforeMinute,...(offerDurationMinutes !== undefined ? {offerDurationMinutes} : {})} as const;
+    return {...body,sourceHash:contentHash({ ...body,dates:visit.dates,sourceFactIds:[...meals,...cues].map(f=>f.id).sort(),durationEvidence:durations })};
 }
 const openDiscoveryOffers: readonly string[] = OFFER_CATALOG.filter(offer =>
     ["CULTURE_ARTS", "OUTDOOR_NATURE", "ATTRACTIONS_LANDMARKS", "SPORT_MOVEMENT", "ACTIVITIES_PLAY"].includes(offer.group))
@@ -1293,16 +1329,17 @@ function assessScenario(request: LibrarianRequest, world: ProductWorldView, prep
         let cache = availabilityByVisit.get(window);
         if (!cache) { cache = new Map(); availabilityByVisit.set(window, cache); }
         let value = cache.get(offer.id);
-        if (!value) { value = snapshot.eventOccurrence ? eventVisitAvailability(snapshot.eventOccurrence, window) : librarianOfferAvailability(offer, snapshot, {
+        if (!value) { const reserve = snapshot.eventOccurrence ? null : mealVisitReserve(request, selected, offer, window, now);
+            value = snapshot.eventOccurrence ? eventVisitAvailability(snapshot.eventOccurrence, window) : librarianOfferAvailability(offer, snapshot, {
             ...window,
             // This is a confirmation policy, not an invented user constraint.
             // A brief overlap cannot confirm a relaxed, flexible meal visit.
-            ...(!window.exact && !selected.some(f => f.key === "time.duration" && f.modality === "REQUIRED")
+            ...(reserve ? {mealVisitReserve:reserve} : !window.exact && !selected.some(f => f.key === "time.duration" && f.modality === "REQUIRED")
                 && selected.some(f => f.modality === "REQUIRED" && fullMealDuty(f))
                 && ((OFFER_CONCEPTS[offer.kind] ?? []).includes("meal") || offer.properties.some(p => p.key === "food.meal_extent"
                     && p.state === "KNOWN" && typeof p.value === "string" && librarianConcept(p.value) === "meal"))
                 ? {minimumContinuousMinutes: Math.min(60, window.end - window.start)} : {}),
-        }); cache.set(offer.id, value); }
+        }); if (reserve) value = {...value,mealVisitReserve:reserve}; cache.set(offer.id, value); }
         return value;
     };
     let states: readonly State[] = [emptyState()], limited = false;
@@ -1373,7 +1410,9 @@ function assessScenario(request: LibrarianRequest, world: ProductWorldView, prep
                 if (!state.offerIds.length && !allAtoms.some(atom => selected.some(f => f.id === atom.report.factId && offerDuty(f)) && atom.report.offerIds.length > 0)) availability.push(world.eventOccurrence ? eventVisitAvailability(world.eventOccurrence, temporalVisit) : librarianVenueAvailability(world, temporalVisit));
                 const stateValue: MatchTruth = !temporalVisit.complete || !availability.length ? "UNKNOWN" : availability.some(a => a.state === "FAILED") ? "FAILED" : availability.some(a => a.state === "UNKNOWN") ? "UNKNOWN" : "MET";
                 if (stateValue === "UNKNOWN" && temporalVisit.complete)
-                    return { ...r, state: "UNKNOWN" as const, reason: availability.some(a => a.reason === "MEAL_VISIT_WINDOW_TOO_SHORT_TO_CONFIRM") ? "MEAL_VISIT_WINDOW_TOO_SHORT_TO_CONFIRM" : "VISIT_TIME_UNCONFIRMED", evidenceHashes: sorted(availability.flatMap(a => a.hashes)), offerIds: state.offerIds, areaIds: state.areaIds };
+                    return { ...r, state: "UNKNOWN" as const, reason: availability.some(a => a.reason === "QUICK_MEAL_DURATION_NOT_SUITABLE") ? "QUICK_MEAL_DURATION_NOT_SUITABLE"
+                        : availability.some(a => a.reason === "MEAL_VISIT_RESERVE_NOT_PROVEN") ? "MEAL_VISIT_RESERVE_NOT_PROVEN"
+                        : availability.some(a => a.reason === "MEAL_VISIT_WINDOW_TOO_SHORT_TO_CONFIRM") ? "MEAL_VISIT_WINDOW_TOO_SHORT_TO_CONFIRM" : "VISIT_TIME_UNCONFIRMED", evidenceHashes: sorted(availability.flatMap(a => a.hashes)), offerIds: state.offerIds, areaIds: state.areaIds };
                 return { ...r, state: stateValue, reason: stateValue === "MET" ? "JOINT_VISIT_TIME_CONFIRMED" : "VISIT_TIME_OR_AVAILABILITY_NOT_PROVEN", evidenceHashes: sorted(availability.flatMap(a => a.hashes)), offerIds: state.offerIds, areaIds: state.areaIds };
             }
             const sourceAtom = allAtoms.find(a => a.report.factId === r.factId);
@@ -1407,6 +1446,8 @@ function assessScenario(request: LibrarianRequest, world: ProductWorldView, prep
         if (profile) for (const id of state.offerIds) {
             const availability = offerAvailability(profile.offers.find(o => o.id === id)!, world, visit);
             if (availability.state !== "MET") next.push({ factId: `availability:${id}`, family: "eligibility", modality: "REQUIRED", state: availability.state, reason: availability.reason, evidenceHashes: availability.hashes, offerIds: [id], areaIds: state.areaIds });
+            if (availability.mealVisitReserve) next.push({factId:`planning:${id}`,family:"planning",modality:"CONTEXT",state:"CONTEXT",reason:"MEAL_VISIT_PLANNING_RESERVE",
+                evidenceHashes:[availability.mealVisitReserve.sourceHash],offerIds:[id],areaIds:state.areaIds,mealVisitReserve:availability.mealVisitReserve});
         }
         const offerParticipants = Object.fromEntries(state.offerIds.map(id => [id, sorted(selected.filter(f =>
             offerDuty(f) && f.modality === "REQUIRED"

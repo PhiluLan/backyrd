@@ -230,10 +230,10 @@ test('a flexible lower bound remains a search interval and a contradictory daypa
  assert.equal(createLibrarianVisitWindow(request([date(),morning,exactStart()]).facts,'Europe/Zurich').complete,false);
 });
 test('an exact start just before midnight does not require an unrequested next-day visit',()=>{
- const data=dinnerUntil('00:00');
+ const data=profile([{...offer('drink','DRINKS',['inside'],[prop('food.drink','Bier')]),schedule:[{weekday:4,start:'18:00',end:'00:00'}]}]);
  const b=binding(1085,data);
  b.decisionProjection.facts.find(f=>f.key==='hours.regular').value=[{day:'THURSDAY',intervals:[{start:'18:00',end:'00:00'}]}];
- assert.equal(search(request([meal(),date(),exactStart('23:59')]),[b]).ranked[0]?.status,'CONFIRMED');
+ assert.equal(search(request([fact('drink','food.drink','Bier'),date(),exactStart('23:59')]),[b]).ranked[0]?.status,'CONFIRMED');
 });
 test('point arrival cannot bypass a separately proven kitchen closing or timezone mismatch',()=>{
  const kitchen=worldFact('hours.kitchen',[{day:'THURSDAY',intervals:[{start:'18:00',end:'20:00'}]}]);
