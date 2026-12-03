@@ -518,3 +518,13 @@ test("Expo archive exclusions receive Mobile and release-control certification",
   assert.equal(result.flags.deliveryControl, true);
   for (const gate of ["mobile", "release-certification", "repository-security", "delivery-policy"]) assert.ok(result.requiredGates.includes(gate));
 });
+
+
+test('Owner email handler and its template retain privileged release certification; Owner display alone stays Web-scoped',()=>{
+ for(const path of ['supabase/functions/send-spot-claim-approved-email/index.ts','supabase/functions/send-spot-claim-approved-email/email.ts']){
+  const result=plan({files:{[path]:'export const message = "Owner";\n'}});
+  assert.equal(result.flags.privilegedServer,true);assert.ok(result.requiredGates.includes('release-certification'));assert.ok(result.requiredGates.includes('repository-security'));
+ }
+ const presentation=plan({files:{'web/app/owner/page.tsx':'export default function Page(){return null;}\n'}});
+ assert.ok(presentation.requiredGates.includes('web'));assert.ok(!presentation.requiredGates.includes('release-certification'));
+});

@@ -11,6 +11,7 @@ import {
 } from "@backyrd/world-knowledge-authoring-ui";
 import { getOwnerSpots } from "@/lib/owner-api";
 import { supabase } from "@/lib/supabase/client";
+import Link from "next/link";
 import { useState } from "react";
 import { OwnerShell } from "./owner-shell";
 
@@ -63,6 +64,7 @@ export function OwnerWorldEditor({ spotId }: { spotId?: string }) {
   const [view, setView] = useState<"profile" | "events">("profile");
   return <OwnerShell>
     <div className="owner-world">
+    <div className="owner-editor-context"><Link href="/owner/spots">← Meine Spots</Link>{spotId&&<Link href={`/spots/${spotId}`} target="_blank" rel="noopener noreferrer">Öffentliche Seite ansehen ↗</Link>}</div>
     {spotId && <nav className="spot-editor-tabs" aria-label="Spot-Bereiche"><button type="button" aria-pressed={view === "profile"} onClick={() => setView("profile")}>Profil & Angebote</button><button type="button" aria-pressed={view === "events"} onClick={() => setView("events")}>Events & Veranstaltungen</button></nav>}
     <div hidden={view !== "profile"}><WorldProductCorrection
       key={spotId ?? "spot-picker"}

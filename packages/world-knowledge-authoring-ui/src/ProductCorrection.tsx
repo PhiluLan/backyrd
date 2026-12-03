@@ -200,8 +200,20 @@ export function WorldProductCorrection({ client, prepareDiscovery, search, addre
   },[]);
   useEffect(() => {
     const guard=(event:BeforeUnloadEvent)=>{if(scopedDraftDirty){event.preventDefault();}};
+    const guardLink = (event: MouseEvent) => {
+      if (!scopedDraftDirty || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>("a[href]") : null;
+      if (!link || link.target === "_blank" || link.hasAttribute("download")) return;
+      const destination = new URL(link.href,window.location.href);
+      if (!["http:","https:"].includes(destination.protocol) || destination.origin !== window.location.origin || (destination.origin === window.location.origin && destination.pathname === window.location.pathname && destination.search === window.location.search)) return;
+      if (!window.confirm("Du hast ungespeicherte Angaben. Möchtest du die Seite verlassen und diese Eingaben verwerfen?")) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+    };
     window.addEventListener("beforeunload",guard);
-    return ()=>window.removeEventListener("beforeunload",guard);
+    document.addEventListener("click",guardLink,true);
+    return ()=>{window.removeEventListener("beforeunload",guard);document.removeEventListener("click",guardLink,true);};
   }, [scopedDraftDirty]);
   const [message, setMessage] = useState("");
   const [messageIsError, setMessageIsError] = useState(false);

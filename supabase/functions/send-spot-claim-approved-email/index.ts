@@ -1,3 +1,4 @@
+import { ownerApprovalEmail } from "./email.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { consumeLaunchCostBoundary } from "../_shared/launch-cost-boundary.ts";
 
@@ -101,52 +102,11 @@ async function assertAdmin(env: Env, userJwt: string) {
 
 async function sendEmail(env: Env, params: {
   to: string;
+  spotId: string;
   spotName: string;
   claimantName?: string | null;
 }) {
-  const greeting = params.claimantName?.trim()
-    ? `Hallo ${params.claimantName.trim()}`
-    : "Hallo";
-
-  const html = `
-    <div style="margin:0;padding:0;background:#f6f1ea;font-family:-apple-system,BlinkMacSystemFont,'Inter','Segoe UI',sans-serif;color:#201a17;">
-      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="padding:32px 16px;background:#f6f1ea;">
-        <tr>
-          <td align="center">
-            <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;background:#fffdf9;border:1px solid rgba(32,26,23,0.08);border-radius:28px;overflow:hidden;">
-              <tr>
-                <td style="padding:34px 30px;">
-                  <div style="font-size:13px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#8a6f5b;">backyrd</div>
-                  <h1 style="margin:16px 0 12px;font-size:30px;line-height:1.1;color:#201a17;">Dein Spot wurde verifiziert</h1>
-                  <p style="font-size:16px;line-height:1.6;color:#4b4039;margin:0 0 18px;">
-                    ${greeting}, dein Betreiberzugang für <strong>${params.spotName}</strong> wurde genehmigt.
-                  </p>
-
-                  <div style="background:#f3eadf;border:1px solid rgba(32,26,23,0.08);border-radius:20px;padding:18px;margin:22px 0;">
-                    <div style="font-weight:800;margin-bottom:10px;">Was du jetzt tun kannst:</div>
-                    <ol style="margin:0;padding-left:20px;color:#4b4039;line-height:1.7;">
-                      <li>Beschreibung und Keywords pflegen</li>
-                      <li>Öffnungszeiten und Kontaktangaben aktualisieren</li>
-                      <li>Signature Items, Atmosphäre und passende Situationen ergänzen</li>
-                      <li>Den Spot so schärfen, dass backyrd bessere Empfehlungen geben kann</li>
-                    </ol>
-                  </div>
-
-                  <p style="font-size:15px;line-height:1.6;color:#4b4039;margin:0;">
-                    Öffne den Spot in der backyrd App und gehe auf <strong>Spot verwalten</strong>.
-                  </p>
-
-                  <p style="font-size:13px;line-height:1.6;color:#8a7b72;margin:28px 0 0;">
-                    Diese Mail bestätigt nur den Betreiberzugang. Öffentliche Inhalte können weiterhin von backyrd geprüft oder moderiert werden.
-                  </p>
-                </td>
-              </tr>
-            </table>
-          </td>
-        </tr>
-      </table>
-    </div>
-  `;
+  const email = ownerApprovalEmail(params);
 
   const response = await fetch("https://api.resend.com/emails", {
     method: "POST",
@@ -157,8 +117,9 @@ async function sendEmail(env: Env, params: {
     body: JSON.stringify({
       from: env.CLAIM_FROM_EMAIL,
       to: params.to,
-      subject: `${params.spotName} wurde auf backyrd verifiziert`,
-      html,
+      subject: email.subject,
+      html: email.html,
+      text: email.text,
     }),
     signal: AbortSignal.timeout(10_000),
   });
@@ -250,6 +211,7 @@ Deno.serve(async (request) => {
 
     await sendEmail(env, {
       to: claim.business_email,
+      spotId: claim.spot_id,
       spotName,
       claimantName: claim.claimant_name,
     });

@@ -27,7 +27,7 @@ export function OwnerLanding() {
           </p>
           <div className="owner-public-actions">
             <Link href={ownerLogin} className="owner-public-primary">Zum Owner-Bereich</Link>
-            <a href={ownerContact} className="owner-public-secondary">Zugang anfragen</a>
+            <Link href="/owner/claims" className="owner-public-secondary">Spot verbinden</Link>
           </div>
           <p className="owner-public-hint">Bereits verbunden? Melde dich mit deinem bestehenden backyrd-Konto an.</p>
         </div>

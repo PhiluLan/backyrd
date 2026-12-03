@@ -31,3 +31,10 @@ id = "generic-api-key"
   regexTarget = "secret"
   regexes = ['''^idempotency-key-v1$''']
   paths = ['''^packages/decision-vnext-core/test/product-decision-production-adapter\.test\.mjs$''']
+
+  [[rules.allowlists]]
+  description = "Exact public approval-email source-set SHA-256, recomputed from committed Function sources; not a credential."
+  condition = "AND"
+  regexTarget = "secret"
+  regexes = ['''^033601120f20be073b9b9b064a76bb58d02cacd98637f137eef3739ab69394a0$''']
+  paths = ['''^delivery/product-authority-v1\.json$''']

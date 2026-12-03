@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+command -v rg >/dev/null || { printf 'Canonical SQL secret scan requires ripgrep.\n' >&2; exit 1; }
+
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 targets=(
   "$repo_root/supabase/migrations"
