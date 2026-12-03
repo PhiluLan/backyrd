@@ -1,4 +1,4 @@
-# Owner access and profile care — Beta candidate
+# Owner access and profile care
 
 Task class: PRODUCT_RELEASE (one existing privileged approval-email Function),
 plus affected Web/Admin fast gates. No SQL, grant/RLS, Auth configuration,
@@ -73,3 +73,37 @@ checks the exact deep link, plain text, escaping and path/header injection.
 Browser fixtures verify the client journeys; they do not constitute real external
 email delivery or a real production Owner claim. The old backend's ownership
 transfer/concurrent Admin decision semantics are not changed or recertified here.
+
+## Published release — 2026-12-03
+
+PR #863 shipped Source Main `d28c92b4ec7d7d1b054763505c316930b105911c`.
+Risk runs 47186465558 / 47187874130 and exact PRODUCT certification 47187901705
+passed. Manifest: `9fff785e487497bff0235ea7edadd81169ecce559e71c637d8c0078783e50c60`.
+Production run 47189653606 passed; its independently reproduced audit is
+`a91e8e3cfd3d7d335c69deafcf03ab7a6b7d1513144b1dd8cbb261044d35d818`.
+Only `send-spot-claim-approved-email` advanced to version 144, JWT required.
+Anonymous POST returns 401. No SQL or Auth deployment occurred.
+
+Owner Web (`www.backyrd.ch`) and Admin (`intelligence.backyrd.ch`) are READY on
+that exact Main. Public live entry and the retained `/owner/claims` login return
+were checked in the in-app browser. The 16 Owner browser checks, 3 Admin checks,
+88 Web contracts and 103 delivery/classifier contracts passed; the final heading
+contrast correction also passed both mail viewport checks. Local production
+builds passed with Webpack because local Turbopack port binding was sandboxed;
+canonical CI and both real Vercel builds passed with their configured compiler.
+
+Authenticated Safari acceptance remains open because the Mac was locked at the
+final check. No real claim, approval, verification mail or approval mail was
+created for testing; actual inbox delivery is not claimed.
+
+The prior mail version 143 had bundle
+`5137553469d2b89836bbad9cf1dcb052244805ce2146a1a1dcd6a0f5da800bca`.
+Any rollback is a separate manually certified release; restore UI/Function
+compatibility together and do not change grants or claim data for recovery.
+
+The actual receipt lives in `delivery/product-authority-v1.json.ownerAccessRelease`.
+Its completed one-Function scope is historical; normal code-only delivery is
+restored to the two Decision Functions and binds the actual mail bundle.
+The earlier Mood/SQL receipt is unchanged. Mike's exact-arrival release
+47184309560 remains recorded separately as `librarianExactArrivalRelease`; its
+Decision versions 309/105 and bundle identities were unchanged by this release.
