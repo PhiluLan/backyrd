@@ -293,3 +293,6 @@ journeys on the pinned runner before treating the repair as successful.
 The canonical routing policy therefore includes `risk-gate.yml` in the Admin
 surface: changing that gate must run its real browser checks, not only YAML and
 delivery-policy validation.
+Routing-control edits also invalidate incremental gate reuse. An ancestor's
+aggregate green result must not stand in for a newly selected gate that the
+ancestor never executed; the new full plan runs before merge.

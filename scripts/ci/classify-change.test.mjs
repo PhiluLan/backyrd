@@ -354,6 +354,16 @@ test("Product release certification never reuses an ancestor-bound artifact", ()
   assert.deepEqual(result.gateResume.reusedGates, []);
 });
 
+test("routing-control edits cannot inherit aggregate green evidence for newly selected gates", () => {
+  for (const path of ["delivery/change-policy.json","scripts/ci/classify-change.mjs","scripts/ci/resolve-prior-gates.mjs",".github/workflows/risk-gate.yml"]) {
+    const fullPlan={context:{baseSha:"a".repeat(40),headSha:"c".repeat(40)},requiredGates:["admin","delivery-policy","repository-security"]};
+    const deltaPlan={context:{baseSha:"b".repeat(40),headSha:"c".repeat(40)},changedFiles:[path],requiredGates:["delivery-policy","repository-security"]};
+    const result=applyVerifiedGateResume({fullPlan,deltaPlan,resume:{eligible:true,baseSha:"a".repeat(40),previousHeadSha:"b".repeat(40),headSha:"c".repeat(40),successfulGates:["admin","delivery-policy"]}});
+    assert.deepEqual(result.requiredGates,fullPlan.requiredGates,path);
+    assert.deepEqual(result.gateResume.reusedGates,[],path);
+  }
+});
+
 test("missing or failed prior evidence never suppresses a full-plan gate", () => {
   const fullPlan = { context: { baseSha: "a".repeat(40), headSha: "c".repeat(40) }, requiredGates: ["database", "decision", "repository-security"] };
   const deltaPlan = { context: { baseSha: "b".repeat(40), headSha: "c".repeat(40) }, changedFiles: ["README.md"], requiredGates: ["repository-security"] };
