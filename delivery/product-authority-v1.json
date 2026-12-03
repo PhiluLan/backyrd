@@ -1504,23 +1504,23 @@
     "source": "Exact Owner access email candidate only. Web Owner routes must be live first. No SQL, Auth, Decision/model, retirement, billing or training change. The prior verified Decision-only scope is retained for restoration after a real email-function deployment receipt.",
     "ownerAccessSourceSetHash": "033601120f20be073b9b9b064a76bb58d02cacd98637f137eef3739ab69394a0",
     "preservedProductFunctionReceipt": {
-      "sourceSha": "5e00b3eb632516e991d04226688a8d7a7446b9be",
-      "deploymentRunId": 46964803566,
+      "sourceSha": "7a38c00ce9efc91fc3d6f6d28e3d12483bfcc49f",
+      "deploymentRunId": 47184309560,
       "functions": [
         {
           "slug": "decision-admin-diagnostic",
-          "version": 104,
+          "version": 105,
           "verifyJwt": true,
-          "bundleHash": "d5d9796705d73fae53bb840342d5e500776a727096fb7020c98177752742a2bb",
-          "sourceSetHash": "95c28e85bc8732c5e9616e32e8a9aa2af4f6e9d5bf016c0674ece2717498628e",
+          "bundleHash": "c011b482f9f2a54ad6491b602e6ad7fef46d590d486a10ed4869aaa319e8ee9c",
+          "sourceSetHash": "1b8a777c3347587cea77b586371c98608b72b6cf10a80f775f128194de0dceff",
           "deferredCandidateSourceSetHash": null
         },
         {
           "slug": "decision-v13",
-          "version": 308,
+          "version": 309,
           "verifyJwt": true,
-          "bundleHash": "669ffd847186120ac5fdd473d0596084f1e8f34104614c0df80a111c30040257",
-          "sourceSetHash": "7210e75528ab7d0a47682912342a763ba9744d2d6c96ddac37fa9ccedf6f000b",
+          "bundleHash": "48b783a0bd420a0729a7d1532c2c84bca7866ac95ddc4b59595eef97e1008083",
+          "sourceSetHash": "f9ea67102e827a4cd760d276cb481c9991645eec96d0a2ec6dcd0ab5c5d9337f",
           "deferredCandidateSourceSetHash": null
         }
       ]
