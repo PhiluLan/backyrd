@@ -286,6 +286,18 @@ test("workflow and package routing changes validate delivery policy without trig
   }
 });
 
+test("canonical browser-gate workflow changes exercise the Admin journeys", () => {
+  const actualPolicy = JSON.parse(readFileSync(new URL("../../delivery/change-policy.json", import.meta.url), "utf8"));
+  const {root,base} = fixture();
+  put(root,".github/workflows/risk-gate.yml","jobs: {admin: {runs-on: ubuntu-24.04}}\n");
+  const head = commit(root,"browser runner change");
+  const result = classifyChange({root,context:{baseSha:base,headSha:head},policy:{...actualPolicy,decisionTrustAnchor:policy.decisionTrustAnchor}});
+  assert.ok(result.requiredGates.includes("admin"));
+  assert.ok(result.requiredGates.includes("delivery-policy"));
+  assert.ok(result.requiredGates.includes("supply-chain"));
+  assert.equal(result.flags.productRelease,false);
+});
+
 test("unknown files and deleted tests cannot silently bypass routing", () => {
   const unknown = plan({ files: { "unclassified-surface/value.bin": "opaque\n" } });
   assert.equal(unknown.flags.unknown, true);
@@ -340,6 +352,16 @@ test("Product release certification never reuses an ancestor-bound artifact", ()
   const result = applyVerifiedGateResume({ fullPlan, deltaPlan, resume: { eligible: true, baseSha: "a".repeat(40), previousHeadSha: "b".repeat(40), headSha: "c".repeat(40), previousTree: "d".repeat(40), successfulGates: ["database", "release-certification"] } });
   assert.deepEqual(result.requiredGates, ["database", "release-certification", "repository-security"]);
   assert.deepEqual(result.gateResume.reusedGates, []);
+});
+
+test("routing-control edits cannot inherit aggregate green evidence for newly selected gates", () => {
+  for (const path of ["delivery/change-policy.json","scripts/ci/classify-change.mjs","scripts/ci/resolve-prior-gates.mjs",".github/workflows/risk-gate.yml"]) {
+    const fullPlan={context:{baseSha:"a".repeat(40),headSha:"c".repeat(40)},requiredGates:["admin","delivery-policy","repository-security"]};
+    const deltaPlan={context:{baseSha:"b".repeat(40),headSha:"c".repeat(40)},changedFiles:[path],requiredGates:["delivery-policy","repository-security"]};
+    const result=applyVerifiedGateResume({fullPlan,deltaPlan,resume:{eligible:true,baseSha:"a".repeat(40),previousHeadSha:"b".repeat(40),headSha:"c".repeat(40),successfulGates:["admin","delivery-policy"]}});
+    assert.deepEqual(result.requiredGates,fullPlan.requiredGates,path);
+    assert.deepEqual(result.gateResume.reusedGates,[],path);
+  }
 });
 
 test("missing or failed prior evidence never suppresses a full-plan gate", () => {

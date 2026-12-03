@@ -279,3 +279,20 @@ Publish the compatible Web Owner routes before the email Function. After actual
 verification, record the new email Function identity as a preserved Function receipt
 and restore the prior Decision-only code-delivery scope. Never invent that receipt
 or apply the four deferred Booking migrations as part of Owner presentation work.
+
+### Admin browser runner stability (2026-12-03)
+
+The Admin gate pins `ubuntu-24.04` instead of the moving `ubuntu-latest` image.
+Main run 47194900140 used Ubuntu 26.04: after a stopped first attempt, the
+unchanged retry exhausted its 12-minute job limit during Chromium system-package
+installation. Contracts, type checking and build had already passed. Pinning the
+runner isolates that environment change; it does not establish that every slow
+download is caused by the OS version. Keep the same dependency installation,
+browser tests, job timeout and merge requirements. Verify the actual browser
+journeys on the pinned runner before treating the repair as successful.
+The canonical routing policy therefore includes `risk-gate.yml` in the Admin
+surface: changing that gate must run its real browser checks, not only YAML and
+delivery-policy validation.
+Routing-control edits also invalidate incremental gate reuse. An ancestor's
+aggregate green result must not stand in for a newly selected gate that the
+ancestor never executed; the new full plan runs before merge.

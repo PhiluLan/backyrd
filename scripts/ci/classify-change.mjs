@@ -341,7 +341,13 @@ export function applyVerifiedGateResume({ fullPlan, deltaPlan, resume }) {
   // A successful certification for an ancestor cannot certify a new head,
   // even when the incremental files do not affect Product runtime bytes.
   const identityBoundGates = new Set(["repository-security", "release-certification"]);
-  const reusable = fullPlan.requiredGates.filter((gate) => !identityBoundGates.has(gate) && !delta.has(gate) && prior.has(gate));
+  // An ancestor's aggregate green result covers only its old routing rules.
+  // Re-evaluate every selected gate when the rules themselves change.
+  const routingControlChanged = deltaPlan.changedFiles.some(path => [
+    "delivery/change-policy.json", "scripts/ci/classify-change.mjs",
+    "scripts/ci/resolve-prior-gates.mjs", ".github/workflows/risk-gate.yml",
+  ].includes(path));
+  const reusable = routingControlChanged ? [] : fullPlan.requiredGates.filter((gate) => !identityBoundGates.has(gate) && !delta.has(gate) && prior.has(gate));
   const reused = new Set(reusable);
   return {
     ...fullPlan,
