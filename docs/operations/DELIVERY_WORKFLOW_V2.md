@@ -296,3 +296,26 @@ delivery-policy validation.
 Routing-control edits also invalidate incremental gate reuse. An ancestor's
 aggregate green result must not stand in for a newly selected gate that the
 ancestor never executed; the new full plan runs before merge.
+
+### Bounded Admin community-content release (2026-12-04)
+
+`adminCommunityContentDeliveryScope` binds exactly the requested Admin content
+removal RPC/list/guard migration and its immutable hash. The DDL defines an
+Admin-only operation; applying it deletes no existing content. It selects no
+Edge Functions, Auth deployment, retirements or OTA, and keeps all four Booking
+migrations deferred. Existing verified Function receipts retain Decision and
+Owner-mail bundles. The existing batch planner, fresh successful Production
+Backup, verified database/media restore identity and manual exact-Main Product
+certification remain mandatory. Extra SQL or runtime changes are rejected.
+
+Publish this backend migration before enabling the Admin UI. After actual apply,
+record `supabase.adminCommunityContentRelease` with the exact migration, source,
+run and manifest; restore the prior code-only scope. This receipt excludes only
+that exact applied migration and never advances the global baseline past Booking.
+Admin deletion must require a human reason, preserve its immutable governance
+record, and must not silently create an account sanction. Review removal deletes
+its canonical row and related records through existing FKs and aggregate triggers;
+mirrored Moments become deleted. Moment removal retains its source Review.
+Media files are retained, not permanently purged. Removed identities cannot be
+reused through ordinary client writes. Recovery is an accountable support action
+using the restricted audit evidence, not a client-side undo or bypass of the guards.

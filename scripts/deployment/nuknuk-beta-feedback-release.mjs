@@ -12,7 +12,12 @@ export const ADMIN_PROFILE_MIGRATIONS=Object.freeze([
  Object.freeze({path:'supabase/migrations/20261202174203_admin_current_metrics.sql',sha256:'ac234e8f1af04352e3bfb2023c4fde5750f1b03b8252d73f2d77dc8a27ce9647'}),
  Object.freeze({path:'supabase/migrations/20261202185138_admin_spot_bulk_changes.sql',sha256:'253a677327d251e13e2cbaa5df2639f6e5ec0b6412ef67fcaf637f3a3c5d9a71'}),
 ]);
-const batchDefinition=scope=>scope?.contractVersion===ADMIN_PROFILE_SCOPE
+export const COMMUNITY_CONTENT_SCOPE='backyrd.admin-community-content-delivery-scope@1.0';
+export const COMMUNITY_CONTENT_MIGRATION=Object.freeze({path:'supabase/migrations/20261204130840_admin_community_content_removal_v1.sql',sha256:'09e63a6fc48e1071a031ffaaada690ae2acf735922c82a8d9d85e18c8f1cb385'});
+export const COMMUNITY_CONTENT_MIGRATIONS=Object.freeze([COMMUNITY_CONTENT_MIGRATION]);
+const batchDefinition=scope=>scope?.contractVersion===COMMUNITY_CONTENT_SCOPE
+ ? {migrations:COMMUNITY_CONTENT_MIGRATIONS,functions:[]}
+ : scope?.contractVersion===ADMIN_PROFILE_SCOPE
  ? {migrations:ADMIN_PROFILE_MIGRATIONS,functions:[]}
  : scope?.contractVersion===BETA_FEEDBACK_SCOPE?{migrations:BETA_FEEDBACK_MIGRATIONS,functions:BETA_FEEDBACK_FUNCTIONS}:null;
 const equal = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -71,5 +76,17 @@ export function adminProfileAppliedReceipt(state,read,isAncestor){
   ||!Number.isSafeInteger(receipt.deploymentRunId)||receipt.deploymentRunId<1
   ||!/^[a-f0-9]{64}$/.test(receipt.manifestHash??'')
   ||receipt.migrations.some(m=>createHash('sha256').update(read(m.path)).digest('hex')!==m.sha256))throw Error('admin_profile_applied_receipt_invalid');
+ return receipt;
+}
+
+/** Exact completed community-content DDL; the global Booking baseline stays unchanged. */
+export function communityContentAppliedReceipt(state,read,isAncestor){
+ const receipt=state?.supabase?.adminCommunityContentRelease;
+ if(!receipt)return null;
+ if(receipt.status!=='APPLIED_AND_VERIFIED'||!equal(receipt.migrations,COMMUNITY_CONTENT_MIGRATIONS)
+  ||!/^[a-f0-9]{40}$/.test(receipt.sourceSha??'')||!isAncestor(receipt.sourceSha)
+  ||!Number.isSafeInteger(receipt.deploymentRunId)||receipt.deploymentRunId<1
+  ||!/^[a-f0-9]{64}$/.test(receipt.manifestHash??'')
+  ||receipt.migrations.some(m=>createHash('sha256').update(read(m.path)).digest('hex')!==m.sha256))throw Error('admin_community_content_applied_receipt_invalid');
  return receipt;
 }

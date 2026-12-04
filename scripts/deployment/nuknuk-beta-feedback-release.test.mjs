@@ -86,3 +86,21 @@ test('Admin applied receipt is separate, exact and source-bound',()=>{
  for(const mutate of [r=>r.migrations.pop(),r=>r.sourceSha='invalid',r=>r.deploymentRunId=0,r=>r.manifestHash='bad',r=>r.status='PENDING']){const copy=structuredClone(receipt);mutate(copy);assert.throws(()=>adminProfileAppliedReceipt({supabase:{adminProfileRelease:copy}},read,()=>true),/applied_receipt_invalid/);}
  assert.throws(()=>adminProfileAppliedReceipt({supabase:{adminProfileRelease:receipt}},read,()=>false),/applied_receipt_invalid/);
 });
+
+test('Admin community-content release binds exactly one DDL migration and forbids runtime or extra SQL',async()=>{
+ const {COMMUNITY_CONTENT_SCOPE,COMMUNITY_CONTENT_MIGRATIONS,communityContentAppliedReceipt}=await import('./nuknuk-beta-feedback-release.mjs');
+ const value=adminInput();value.scope.contractVersion=COMMUNITY_CONTENT_SCOPE;value.scope.migrations=structuredClone(COMMUNITY_CONTENT_MIGRATIONS);value.pending=[...DEFERRED_BOOKING_MIGRATIONS,...COMMUNITY_CONTENT_MIGRATIONS];
+ const prepared=scopeBetaFeedbackMigrations(value);
+ assert.deepEqual(prepared.pendingMigrations,COMMUNITY_CONTENT_MIGRATIONS);
+ assert.equal(verifiedBetaFeedbackRecovery({...prepared,deployFunctions:[],authConfig:{deploy:false}},{restoreDrillStatus:'ISOLATED_DATABASE_AND_MEDIA_RESTORE_PASS',restoreDrillReceipt:value.scope.restoreDrill},COMMUNITY_CONTENT_MIGRATIONS),true);
+ const output=mkdtempSync(join(tmpdir(),'community-migration-install-'));
+ prepareResearchMigrationWorkspace({...prepared,baseSha:value.baseSha,deployFunctions:[],authConfig:{deploy:false},retiredFunctions:[]},new URL('../..',import.meta.url).pathname,output);
+ for(const m of COMMUNITY_CONTENT_MIGRATIONS)assert.equal(createHash('sha256').update(readFileSync(join(output,m.path))).digest('hex'),m.sha256);
+ for(const m of DEFERRED_BOOKING_MIGRATIONS)assert.equal(existsSync(join(output,m.path)),false);
+ for(const mutate of [v=>v.pending.push(ADMIN_PROFILE_MIGRATIONS[0]),v=>v.scope.migrations[0].sha256='0'.repeat(64),v=>v.deployFunctions.push('decision-v13'),v=>v.authDeploy=true,v=>v.scope.backupRunId=0,v=>v.scope.restoreDrill={},v=>v.scope.executionAuthorized=true]){const bad=structuredClone(value);mutate(bad);assert.throws(()=>scopeBetaFeedbackMigrations(bad),/delivery_scope_invalid/);}
+ const receipt={status:'APPLIED_AND_VERIFIED',migrations:COMMUNITY_CONTENT_MIGRATIONS,sourceSha:'a'.repeat(40),deploymentRunId:1,manifestHash:'b'.repeat(64)};
+ const read=path=>readFileSync(new URL('../../'+path,import.meta.url));
+ assert.deepEqual(communityContentAppliedReceipt({supabase:{adminCommunityContentRelease:receipt}},read,()=>true),receipt);
+ assert.throws(()=>communityContentAppliedReceipt({supabase:{adminCommunityContentRelease:receipt}},read,()=>false),/applied_receipt_invalid/);
+ assert.throws(()=>communityContentAppliedReceipt({supabase:{adminCommunityContentRelease:receipt}},()=>Buffer.from('drift'),()=>true),/applied_receipt_invalid/);
+});
