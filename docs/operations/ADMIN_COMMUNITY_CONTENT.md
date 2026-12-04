@@ -44,3 +44,15 @@ removal, consumer invisibility, denied identity reuse and no automatic sanction.
 Eight browser cases cover mobile/desktop dialogs, cancel, required reason,
 network failure/retry, incorrect success identity, browsing/search and Admin guard.
 The backend migration must be verified live before the UI is published.
+
+## Applied backend release
+
+The backend is live from canonical Main `03a81a52f395348f87c888c06a47564bf7423645`,
+certification run `47352316170`, production run `47353982070`. The independently
+reproduced audit is `96f2515c82576df481b32769d8a8ada6eaf5b493ae74107a0975c41060322be7`.
+Live function bodies, grants, migration ledger and both removal guards were
+verified read-only. The durable receipt is
+`delivery/production-state.json` → `supabase.adminCommunityContentRelease`.
+No actual content or author notices were created/deleted for production testing.
+The eight built-browser cases use isolated synthetic transport; an actual
+authenticated live deletion remains deliberately unperformed.
