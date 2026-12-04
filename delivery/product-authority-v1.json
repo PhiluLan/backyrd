@@ -92,8 +92,8 @@
     "projectRef": "hjgcrrzfjchzqoegcywn",
     "migrations": [
       {
-        "path": "supabase/migrations/20261202190532_connect_community_moods_and_user_learning.sql",
-        "sha256": "4e0387a4c73db5335467d1c12c81ae5bc6164788de18653dcc6d0e71c812143d"
+        "path": "supabase/migrations/20261204130840_admin_community_content_removal_v1.sql",
+        "sha256": "09e63a6fc48e1071a031ffaaada690ae2acf735922c82a8d9d85e18c8f1cb385"
       }
     ],
     "executionAuthorized": false,
