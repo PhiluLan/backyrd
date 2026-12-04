@@ -104,3 +104,16 @@ test('Admin community-content release binds exactly one DDL migration and forbid
  assert.throws(()=>communityContentAppliedReceipt({supabase:{adminCommunityContentRelease:receipt}},read,()=>false),/applied_receipt_invalid/);
  assert.throws(()=>communityContentAppliedReceipt({supabase:{adminCommunityContentRelease:receipt}},()=>Buffer.from('drift'),()=>true),/applied_receipt_invalid/);
 });
+
+test('active community release binds additive recovery to the identical migration set', async()=>{
+ const {COMMUNITY_CONTENT_MIGRATIONS}=await import('./nuknuk-beta-feedback-release.mjs');
+ const current=JSON.parse(readFileSync(new URL('../../delivery/product-authority-v1.json',import.meta.url)));
+ const active=current.adminCommunityContentDeliveryScope;
+ if(!active)return; // Completed releases retain historical evidence separately.
+ const additive=current.additiveProductMigrationScope;
+ assert.deepEqual(active.migrations,COMMUNITY_CONTENT_MIGRATIONS);
+ assert.deepEqual(additive.migrations,active.migrations);
+ assert.equal(verifiedBetaFeedbackRecovery({isolatedResearchScope:active,deployFunctions:[],authConfig:{deploy:false}},additive,additive.migrations),true);
+ const stale=structuredClone(additive);stale.migrations=[{path:'supabase/migrations/previous.sql',sha256:'a'.repeat(64)}];
+ assert.equal(verifiedBetaFeedbackRecovery({isolatedResearchScope:active,deployFunctions:[],authConfig:{deploy:false}},stale,stale.migrations),false);
+});
