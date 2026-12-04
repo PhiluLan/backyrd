@@ -1,0 +1,26 @@
+{
+  "schemaVersion": "backyrd-database-evidence-v1",
+  "kind": "release",
+  "id": "admin-community-content-2026-12-04",
+  "previousEvidence": "mood-user-learning-product-chain-v1",
+  "previousFingerprints": {
+    "publicAclSha256": "da9bf826a9f211f56f9d3c21f8998528b04def265ce03a60e74d98d4f168d3dd",
+    "applicationSchemaSha256": "ab99aa6a7f42595be1050e8394d7365c8cf88861e69e0f7013a36f4748809af5"
+  },
+  "migrations": [
+    {
+      "path": "supabase/migrations/20261204130840_admin_community_content_removal_v1.sql",
+      "sha256": "d2412c4b979d6b59ecd2cc1bd5aad6457b8b38b92dea63967b093b40d7638004"
+    }
+  ],
+  "tests": [
+    {
+      "path": "supabase/tests/admin_community_content_removal_v1.sql",
+      "sha256": "f89cb27686768583c4645c3fc2878032da8d385a06179afc1c8ccb1588f3da64"
+    }
+  ],
+  "fingerprints": {
+    "publicAclSha256": "1cfdcd7f5fa186c4ee22eeda2ace45273b95d9e838fa92cd5540ea05165f99b5",
+    "applicationSchemaSha256": "8c96feb38461781804946e8542c4b6ad485246247a4dc94fbfa47bf52166fe2b"
+  }
+}
