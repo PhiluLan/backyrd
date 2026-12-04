@@ -1,6 +1,6 @@
 // Real built Admin UI, with synthetic browser transport. No production access.
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { createServer } from 'node:net';
 import { mkdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
@@ -130,6 +130,12 @@ try {
   await page.getByRole('button', { name: 'Prüfung speichern', exact: true }).waitFor();
   assert.equal(await query.isVisible(), false);
   assert.deepEqual(unexpected, []);
+  // Reuse this built, synthetic-only Admin server for the community critical path.
+  const community = spawnSync(process.execPath, [resolve(root, '../node_modules/@playwright/test/cli.js'),
+    'test', '--config', resolve(root, 'playwright.config.ts')], {
+    cwd: root, env: { ...process.env, BACKYRD_ADMIN_TEST_URL: url }, stdio: 'inherit',
+  });
+  assert.equal(community.status, 0, 'Admin community-content browser acceptance failed');
   process.stdout.write(JSON.stringify({ suite: 'admin-beta-feedback-ui', status: 'PASS', syntheticTransport: true,
     guidedReviewWithoutJson: true, normalReviewDoesNotApproveTraining: true, narrowLayout: true, missingSnapshotHonest: true, immutableOriginal: true, correctedTarget: true, staleRevisionPreservesDraft: true, editClearsReviewChecks: true, productionActions: 0 }) + '\n');
 } catch (error) {

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { MomentContentManager } from "@/components/admin/MomentContentManager";
 import { DateRangeSelector } from "@/components/intelligence/DateRangeSelector";
 import { number, rangeFor, type Preset } from "@/lib/intelligence";
 import { supabase } from "@/lib/supabaseClient";
@@ -13,7 +14,7 @@ type FeedMode = { feed_mode:string; events:number; users:number };
 type EventType = { event_type:string; events:number; users:number };
 type MomentsData = { summary:Summary; daily:Daily[]; top_posts:TopPost[]; creators:Creator[]; feed_modes:FeedMode[]; event_types:EventType[] };
 
-export default function MomentsPage(){
+function MomentsAnalytics(){
   const [preset,setPreset]=useState<Preset>("month");
   const [data,setData]=useState<MomentsData|null>(null);
   const [loading,setLoading]=useState(true);
@@ -51,3 +52,8 @@ export default function MomentsPage(){
 function Metric({label,value}:{label:string;value:string|number}){return <div className="bi-kpi"><span>{label}</span><strong>{typeof value==="number"?number(value):value}</strong><div/></div>}
 function labelMode(v:string){return v==="for_you"?"Für dich":v==="following"?"Following":v==="unknown"?"Unbekannt":v}
 function prettyEvent(v:string){return v.replace(/^feed_/,"").replaceAll("_"," ").replace(/\b\w/g,m=>m.toUpperCase())}
+
+export default function MomentsPage() {
+ const [section,setSection]=useState<"content"|"insights">("content");
+ return <div className="by-page admin-page"><div className="admin-contentTabs" aria-label="Moments-Bereiche"><button className={section==="content"?"bi-primaryButton":"bi-actionButton"} aria-pressed={section==="content"} onClick={()=>setSection("content")}>Inhalte verwalten</button><button className={section==="insights"?"bi-primaryButton":"bi-actionButton"} aria-pressed={section==="insights"} onClick={()=>setSection("insights")}>Einblicke</button></div>{section==="content"?<><header className="admin-pageHeader"><div><div className="admin-eyebrow">COMMUNITY</div><h1>Moments</h1><p>Finde veröffentlichte und ausgeblendete Moments und verwalte einzelne Inhalte.</p></div></header><MomentContentManager/></>:<MomentsAnalytics/>}</div>;
+}
