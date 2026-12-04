@@ -7,7 +7,7 @@ declare
  v_actor uuid:=auth.uid(); v_key text; v_audit bigint; v_before jsonb;
  v_post public.social_posts%rowtype; v_review public.reviews%rowtype; v_link uuid;
 begin
- if v_actor is null or not public.safety_is_admin_v1() then
+ if v_actor is null or public.safety_is_admin_v1() is not true then
   raise exception 'admin_required' using errcode='42501';
  end if;
  if p_kind not in ('moment','review') or p_kind is null or p_id is null then
@@ -99,7 +99,7 @@ create or replace function public.admin_moment_content_list_v1(
 ) returns jsonb language plpgsql stable security definer set search_path=pg_catalog,public as $$
 declare v_result jsonb;
 begin
- if auth.uid() is null or not public.safety_is_admin_v1() then
+ if auth.uid() is null or public.safety_is_admin_v1() is not true then
   raise exception 'admin_required' using errcode='42501'; end if;
  if p_status not in ('active','published','hidden','deleted','all') or p_status is null
   or p_offset is null or p_offset<0 or p_offset>100000 or p_limit is null or p_limit not between 1 and 50
