@@ -13,7 +13,7 @@ export const ADMIN_PROFILE_MIGRATIONS=Object.freeze([
  Object.freeze({path:'supabase/migrations/20261202185138_admin_spot_bulk_changes.sql',sha256:'253a677327d251e13e2cbaa5df2639f6e5ec0b6412ef67fcaf637f3a3c5d9a71'}),
 ]);
 export const COMMUNITY_CONTENT_SCOPE='backyrd.admin-community-content-delivery-scope@1.0';
-export const COMMUNITY_CONTENT_MIGRATION=Object.freeze({path:'supabase/migrations/20261204130840_admin_community_content_removal_v1.sql',sha256:'d2412c4b979d6b59ecd2cc1bd5aad6457b8b38b92dea63967b093b40d7638004'});
+export const COMMUNITY_CONTENT_MIGRATION=Object.freeze({path:'supabase/migrations/20261204130840_admin_community_content_removal_v1.sql',sha256:'09e63a6fc48e1071a031ffaaada690ae2acf735922c82a8d9d85e18c8f1cb385'});
 export const COMMUNITY_CONTENT_MIGRATIONS=Object.freeze([COMMUNITY_CONTENT_MIGRATION]);
 const batchDefinition=scope=>scope?.contractVersion===COMMUNITY_CONTENT_SCOPE
  ? {migrations:COMMUNITY_CONTENT_MIGRATIONS,functions:[]}

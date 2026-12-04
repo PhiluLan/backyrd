@@ -32,10 +32,6 @@ begin
   if not found then raise exception 'content_not_found' using errcode='P0002'; end if;
   v_before:=jsonb_build_object('review',to_jsonb(v_review),'photos',
    coalesce((select jsonb_agg(to_jsonb(rp)) from public.review_photos rp where rp.review_id=p_id),'[]'::jsonb));
-  -- A mirrored Moment must not remain visible after its source review is deleted.
-  for v_link in select id from public.social_posts where review_id=p_id and source_type in ('review','decision_review') order by id loop
-   perform public.admin_remove_community_content_v1('moment',v_link,p_reason);
-  end loop;
  end if;
  v_audit:=public.governance_write_audit_v1(v_key,null,
   case p_kind when 'moment' then 'social_post' else 'review' end,p_id::text,
@@ -46,7 +42,24 @@ begin
  else
   -- Canonical FK cascades and review aggregate / mood invalidation triggers run normally.
   -- The private audit retains the source/attachment references; Storage is not purged.
+  -- A mirrored Moment must not remain visible after its source review is deleted.
+  for v_link in select id from public.social_posts where review_id=p_id and source_type in ('review','decision_review') order by id loop
+   perform public.admin_remove_community_content_v1('moment',v_link,p_reason);
+  end loop;
   delete from public.reviews where id=p_id;
+ end if;
+ -- A private administrative reason is not disclosed to the author. Provide a
+ -- human contact path without inventing a policy violation or issuing a strike.
+ -- A Review removal sends one notice, not an additional one for its mirror.
+ if (p_kind='review' and v_review.user_id is not null) or
+    (p_kind='moment' and v_post.status<>'deleted' and v_post.user_id is not null and not exists(
+      select 1 from public.governance_audit_events where event_key='admin_content_delete_v1:review:'||v_post.review_id::text
+    )) then
+  insert into public.safety_user_notices(user_id,notice_type,title,body,metadata)
+  values(case p_kind when 'review' then v_review.user_id else v_post.user_id end,
+   'information',case p_kind when 'review' then 'Dein Review wurde entfernt' else 'Dein Moment wurde entfernt' end,
+   'Der Inhalt wurde nach einer Admin-Prüfung entfernt. Für Rückfragen oder Widerspruch schreibe uns an hello@backyrd.ch. Referenz: '||p_id::text,
+   jsonb_build_object('source','admin_content_delete','kind',p_kind,'entity_id',p_id));
  end if;
  return jsonb_build_object('ok',true,'kind',p_kind,'id',p_id,'status','removed','audit_id',v_audit,'already_removed',false);
 end;

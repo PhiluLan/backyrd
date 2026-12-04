@@ -83,7 +83,7 @@
     },
     {
       "path": "supabase/migrations/20261204130840_admin_community_content_removal_v1.sql",
-      "sha256": "d2412c4b979d6b59ecd2cc1bd5aad6457b8b38b92dea63967b093b40d7638004",
+      "sha256": "09e63a6fc48e1071a031ffaaada690ae2acf735922c82a8d9d85e18c8f1cb385",
       "scope": "ADMIN_COMMUNITY_CONTENT_REMOVAL_RPC_ONLY"
     }
   ],
@@ -1854,7 +1854,7 @@
     "migrations": [
       {
         "path": "supabase/migrations/20261204130840_admin_community_content_removal_v1.sql",
-        "sha256": "d2412c4b979d6b59ecd2cc1bd5aad6457b8b38b92dea63967b093b40d7638004"
+        "sha256": "09e63a6fc48e1071a031ffaaada690ae2acf735922c82a8d9d85e18c8f1cb385"
       }
     ],
     "functions": [],

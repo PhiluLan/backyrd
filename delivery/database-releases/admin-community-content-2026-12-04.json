@@ -10,13 +10,13 @@
   "migrations": [
     {
       "path": "supabase/migrations/20261204130840_admin_community_content_removal_v1.sql",
-      "sha256": "d2412c4b979d6b59ecd2cc1bd5aad6457b8b38b92dea63967b093b40d7638004"
+      "sha256": "09e63a6fc48e1071a031ffaaada690ae2acf735922c82a8d9d85e18c8f1cb385"
     }
   ],
   "tests": [
     {
       "path": "supabase/tests/admin_community_content_removal_v1.sql",
-      "sha256": "f89cb27686768583c4645c3fc2878032da8d385a06179afc1c8ccb1588f3da64"
+      "sha256": "85cdcd0ff0104a17e3a4ba94dabb561fd4e9709a016a720750de1cba2091f0a4"
     }
   ],
   "fingerprints": {
