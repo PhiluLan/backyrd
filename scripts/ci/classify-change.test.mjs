@@ -550,3 +550,13 @@ test('Owner email handler and its template retain privileged release certificati
  const presentation=plan({files:{'web/app/owner/page.tsx':'export default function Page(){return null;}\n'}});
  assert.ok(presentation.requiredGates.includes('web'));assert.ok(!presentation.requiredGates.includes('release-certification'));
 });
+
+test('human Admin content-removal RPC permits only its exact DDL, never arbitrary delete SQL',()=>{
+ const path='supabase/migrations/20261204130840_admin_community_content_removal_v1.sql';
+ const text=readFileSync(new URL('../../'+path,import.meta.url),'utf8');
+ const entry={path,sha256:createHash('sha256').update(text).digest('hex'),scope:'ADMIN_COMMUNITY_CONTENT_REMOVAL_RPC_ONLY'};
+ assert.equal(isAuthorizedBoundedMigration(path,text,{authorizedBoundedMigrations:[entry]}),true);
+ assert.equal(isAuthorizedBoundedMigration(path,text+'\ndelete from public.reviews;',{authorizedBoundedMigrations:[entry]}),false);
+ assert.equal(isAuthorizedBoundedMigration('supabase/migrations/20261204130841_other.sql',text,{authorizedBoundedMigrations:[entry]}),false);
+ assert.equal(isAuthorizedBoundedMigration(path,text,{authorizedBoundedMigrations:[{...entry,scope:'ANY_DELETE'}]}),false);
+});

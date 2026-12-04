@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { DECISION_FEEDBACK_IDENTITY_MIGRATION, NUKNUK_ACTIVITY_MIGRATION } from "../deployment/isolated-research-migration.mjs";
+import { COMMUNITY_CONTENT_MIGRATION } from "../deployment/nuknuk-beta-feedback-release.mjs";
 import { resolveChangeContext } from "./resolve-change-context.mjs";
 import { validatePendingMigrationCorrection } from "./validate-pending-migration-correction.mjs";
 
@@ -145,12 +146,15 @@ const isApprovedBetaFeedbackRetention = entry =>
   && entry.sha256 === "ad3d8007f35023ca4aeef5b9df1c0d2856e157266e9b4c36592c297ca9bf6bf7"
   && entry.scope === "BETA_FEEDBACK_CONSENT_ERASURE_AND_30_DAY_RETENTION_ONLY";
 
+const isApprovedCommunityRemoval = entry => entry?.path===COMMUNITY_CONTENT_MIGRATION.path
+ && entry.sha256===COMMUNITY_CONTENT_MIGRATION.sha256 && entry.scope==='ADMIN_COMMUNITY_CONTENT_REMOVAL_RPC_ONLY';
+
 export function isAuthorizedBoundedMigration(path, text, trustAnchor) {
   const entries = trustAnchor.authorizedBoundedMigrations;
   if (!Array.isArray(entries)) return false;
   const match = entries.find((entry) => entry?.path === path);
   const acceptedScope = (match?.scope === "FEEDBACK_RPC_IDENTITY_REPLACEMENT_ONLY"
-    && path === DECISION_FEEDBACK_IDENTITY_MIGRATION.path && match.sha256 === DECISION_FEEDBACK_IDENTITY_MIGRATION.sha256) || isApprovedNuknukActivityRetention(match) || isApprovedBetaFeedbackRetention(match) || isApprovedSpotEventEntry(match)
+    && path === DECISION_FEEDBACK_IDENTITY_MIGRATION.path && match.sha256 === DECISION_FEEDBACK_IDENTITY_MIGRATION.sha256) || isApprovedNuknukActivityRetention(match) || isApprovedBetaFeedbackRetention(match) || isApprovedSpotEventEntry(match) || isApprovedCommunityRemoval(match)
     || isApprovedDiscoveryCounterEntry(match)
     || match?.scope === "CONSENT_ERASURE_AND_EXPIRED_PRIVATE_IDEMPOTENCY_ONLY"
     || (match?.scope === "EXPIRED_PRIVATE_AI_INTENT_CACHE_ONLY"
@@ -185,6 +189,8 @@ export function classifyChange({ root, context, policy }) {
   // cannot yet appear in the base anchor. Import only its independently pinned
   // path, hash and scope from the candidate; all other authority stays on base.
   const candidateAnchor = JSON.parse(git(root, ["show", `${context.headSha}:${policy.decisionTrustAnchor}`]));
+  trustAnchor.authorizedBoundedMigrations=[...(trustAnchor.authorizedBoundedMigrations??[]),
+    ...(candidateAnchor.authorizedBoundedMigrations??[]).filter(isApprovedCommunityRemoval)];
   const approvedQueryCache = candidateAnchor.authorizedBoundedMigrations?.find((entry) =>
     entry?.path === "supabase/migrations/20261003160222_decision_ai_query_cache_v1.sql"
     && entry.sha256 === "02b6a2541629fde1ec767fe9851d353fa8bd4f08c6a90bbef72033d12cf45d3b"

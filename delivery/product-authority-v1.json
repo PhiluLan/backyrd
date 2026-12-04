@@ -80,6 +80,11 @@
       "sha256": "ad3d8007f35023ca4aeef5b9df1c0d2856e157266e9b4c36592c297ca9bf6bf7",
       "scope": "BETA_FEEDBACK_CONSENT_ERASURE_AND_30_DAY_RETENTION_ONLY",
       "source": "Founder separately approved the prepared bounded consent-withdrawal erasure and 30-day Beta feedback retention in this release conversation on 2026-11-30, then requested publication including the tested 9B model. No unrelated data deletion is authorized."
+    },
+    {
+      "path": "supabase/migrations/20261204130840_admin_community_content_removal_v1.sql",
+      "sha256": "d2412c4b979d6b59ecd2cc1bd5aad6457b8b38b92dea63967b093b40d7638004",
+      "scope": "ADMIN_COMMUNITY_CONTENT_REMOVAL_RPC_ONLY"
     }
   ],
   "additiveProductMigrationScope": {
