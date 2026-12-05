@@ -129,3 +129,16 @@ that legacy planner is separate from removing redundant certification.
 
 Native/TestFlight builds and App Store processing are separate from JS OTA.
 No claim about Apple's duration, new paid resources or model training is made.
+
+## Executed verification
+
+Code checkpoint `0124f7bba723ef688a7faea0a62396552a82562f` passed
+[full Risk run 47549088309](https://github.com/PhiluLan/backyrd/actions/runs/47549088309),
+including the actually executed Admin/Mobile gates and FULL Product certificate
+(7.97 minutes for that Product job). The new controls received their full
+checks; no runtime test was skipped as a shortcut while changing its routing.
+
+The strict receipt verifier also independently accepted the existing actual
+moderation deployment 47542516953, certificate 47541521901 and audit
+`661a4b65bd817b4799733f0d3b48e8806f59a3213a642e8570d9333254012a3f`
+without rebuilding or changing any production state.
