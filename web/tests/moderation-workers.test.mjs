@@ -5,10 +5,10 @@ import {readFileSync} from 'node:fs';
 import {webcrypto} from 'node:crypto';
 import ts from 'typescript';
 const root=new URL('../../',import.meta.url),secret='s'.repeat(40),actor='73000000-0000-4000-8000-000000000001',review='76000000-0000-4000-8000-000000000001';
-function runtime(file,{rpc,from,fetch}={}){
+function runtime(file,{rpc,from,fetch,requestSecret=secret,envSecret=secret}={}){
  const cache=new Map();let handler;
  const client={rpc:rpc??(async()=>({data:[],error:null})),from:from??(()=>{throw Error('unexpected read')}),storage:{from:()=>({createSignedUrl:async path=>({data:{signedUrl:`https://storage.example.invalid/storage/v1/object/sign/review-photos/${path}?token=fixture`},error:null})})}};
- const context=vm.createContext({Deno:{serve:fn=>{handler=fn},env:{get:key=>({SUPABASE_URL:'https://storage.example.invalid',SUPABASE_SERVICE_ROLE_KEY:'fixture-only',OPENAI_API_KEY:'fixture-only',SAFETY_TEXT_WORKER_SECRET:secret,SAFETY_IMAGE_WORKER_SECRET:secret})[key]}},Request,Response,Headers,URL,AbortSignal,Uint8Array,Blob,crypto:webcrypto,console,btoa});
+ const context=vm.createContext({Deno:{serve:fn=>{handler=fn},env:{get:key=>({SUPABASE_URL:'https://storage.example.invalid',SUPABASE_SERVICE_ROLE_KEY:'fixture-only',OPENAI_API_KEY:'fixture-only',SAFETY_TEXT_WORKER_SECRET:envSecret,SAFETY_IMAGE_WORKER_SECRET:envSecret})[key]}},Request,Response,Headers,URL,AbortSignal,Uint8Array,Blob,crypto:webcrypto,console,btoa});
  function load(path){
   if(cache.has(path))return cache.get(path);
   const exports={};cache.set(path,exports);
@@ -25,7 +25,7 @@ function runtime(file,{rpc,from,fetch}={}){
   vm.runInContext(`(function(require,exports){${js}\n})`,context)(require,exports);return exports;
  }
  context.fetch=fetch??(()=>{throw Error('unexpected network')});load(file);
- return body=>handler(new Request('https://worker.example.invalid',{method:'POST',headers:{'x-backyrd-worker-secret':secret,'content-type':'application/json'},body:JSON.stringify(body??{})}));
+ return body=>handler(new Request('https://worker.example.invalid',{method:'POST',headers:{'x-backyrd-worker-secret':requestSecret,'content-type':'application/json'},body:JSON.stringify(body??{})}));
 }
 const text='supabase/functions/safety-text-worker/index.ts',image='supabase/functions/safety-image-worker/index.ts';
 const job={job_id:'75000000-0000-4000-8000-000000000001',case_id:'74000000-0000-4000-8000-000000000001',content_item_id:'74000000-0000-4000-8000-000000000002',attempt_count:1,content_hash:'snapshot-a',image_index:0,image_reference:`${review}/photo.jpg`};
@@ -73,3 +73,13 @@ for(const symbol of ['invalid','harmful'])test(`image symbol ${symbol} cannot be
  assert.equal(record.args.p_signals.some(s=>s.signal_type==='image_symbol_classifier'&&s.flagged),true);
  if(symbol==='invalid')assert.equal(record.args.p_signals.find(s=>s.signal_type==='image_symbol_classifier').error_code,'symbol_classifier_invalid_json');
 });
+
+for(const worker of [text,image]){
+ test(`${worker}: missing or wrong worker authorization never claims work`,async()=>{
+  for(const requestSecret of ['', 'wrong']){const handler=runtime(worker,{requestSecret,rpc:()=>{throw Error('unauthorized claim')}});assert.equal((await handler()).status,401);}
+ });
+ test(`${worker}: an unsafe configured secret fails closed`,async()=>{
+  const handler=runtime(worker,{envSecret:'short',requestSecret:'short',rpc:()=>{throw Error('weak-secret claim')}});
+  assert.ok((await handler()).status>=500);
+ });
+}

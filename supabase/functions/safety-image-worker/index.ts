@@ -159,7 +159,7 @@ Deno.serve(async (request) => {
     !supabaseUrl ||
     !serviceKey ||
     !openaiKey ||
-    !workerSecret
+    !workerSecret || workerSecret.length < 32
   ) {
     return json(
       { error: "worker_environment_missing" },

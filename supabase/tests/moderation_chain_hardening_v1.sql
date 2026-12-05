@@ -96,6 +96,7 @@ do $$declare r jsonb;begin
   '[{"signal_type":"specialized_moderation","provider":"openai","model":"fixture","flagged":false,"categories":{"harassment":false},"scores":{"harassment":0.01}}]',
   '{"caseStatus":"decided","finalAction":"allow","category":"none","severity":0,"confidence":0.01,"reasonCodes":["NO_POLICY_VIOLATION"]}');
  perform pg_temp.mod_assert((r->>'accepted')::boolean,'bound automatic result rejected');
+ perform pg_temp.mod_assert(r->>'caseStatus'='evaluating','clean text incorrectly completed pending image review');
  r:=public.safety_record_automated_evaluation_v2(current_setting('test.mod_case')::uuid,'stale-hash',
   '[{"signal_type":"local_policy","provider":"backyrd_local_policy","model":"fixture","flagged":true,"categories":{},"scores":{}}]');
  perform pg_temp.mod_assert(r->>'accepted'='false' and r->>'reason'='content_changed','stale model response accepted');

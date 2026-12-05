@@ -272,6 +272,14 @@ begin
   if exists(select 1 from public.safety_signals where case_id=p_case_id and flagged is true) then
    v_preserved:=v_status<>'needs_review' or coalesce(v_case.final_severity,0)>(p_decision->>'severity')::integer;v_status:='needs_review';if v_action='allow' then v_action:='allow_log';end if;
   end if;
+  -- A clean text verdict is not a completed image review. The current image
+  -- lease may finish with this transaction; every other current image must pass.
+  if v_status='decided' and cardinality(coalesce(v_item.image_urls,'{}'::text[]))>0
+   and not(coalesce(p_metadata->>'image_count','0')=cardinality(v_item.image_urls)::text and exists(select 1 from jsonb_array_elements(p_signals) sig where sig->>'signal_type'='image_symbol_classifier' and nullif(sig->>'error_code','') is null))
+   and exists(select 1 from public.safety_image_evaluation_jobs j where j.content_item_id=v_item.id and j.source_content_hash=p_expected_content_hash
+     and (j.status<>'succeeded' or coalesce(j.result->>'skipped','false')='true')
+     and not(coalesce(p_lease->>'queue','')='image' and j.id::text=coalesce(p_lease->>'jobId','')))
+  then v_status:='evaluating';v_action:='allow_log';end if;
   update public.safety_cases set case_status=v_status,priority=greatest(priority,case when (p_decision->>'severity')::integer>=5 then 100 when (p_decision->>'severity')::integer>=4 then 80 when v_status='needs_review' then 60 else 0 end),final_action=v_action,final_category=case when v_preserved and coalesce(v_case.final_category,'none')<>'none' then v_case.final_category else p_decision->>'category' end,final_severity=greatest(case when v_preserved then coalesce(v_case.final_severity,0) else 0 end,(p_decision->>'severity')::integer),
    final_confidence=(p_decision->>'confidence')::numeric,decision_source=case when v_policy.status='shadow' then 'automated_shadow' else 'automated_policy' end,
    explanation_code=case when v_preserved then 'CASE_REVIEW_PRESERVED' else p_decision->'reasonCodes'->>0 end,
