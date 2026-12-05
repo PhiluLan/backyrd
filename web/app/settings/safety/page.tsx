@@ -43,13 +43,13 @@ export default function SafetyPage() {
       ) : (
         <>
           <section className="b-settings-section" style={{ marginTop: 28 }}>
-            <h2 className="b-section-title">Dein Kontostatus</h2>
+            <h2 className="b-section-title">Deine Beiträge und Prüfungen</h2>
             <p className="b-muted">
               Keine neuen Maßnahmen werden durch diese Ansicht ausgelöst.
             </p>
             <div className="b-surface" style={{ padding: 20 }}>
               {actions.length
-                ? `${actions.length} bestehende Maßnahme${actions.length === 1 ? "" : "n"} oder Entscheidung${actions.length === 1 ? "" : "en"}.`
+                ? `${actions.length} Prüfung${actions.length === 1 ? "" : "en"} oder Entscheidung${actions.length === 1 ? "" : "en"}.`
                 : "Keine aktiven Maßnahmen sichtbar."}
             </div>
           </section>

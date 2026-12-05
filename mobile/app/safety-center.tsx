@@ -587,7 +587,7 @@ const styles = StyleSheet.create({
     backgroundColor: backyrdTheme.color.pink,
   },
   tabText: {
-    color: "#91919A",
+    color: backyrdTheme.color.textSecondary,
     fontSize: 13,
     fontWeight: "800",
   },
@@ -654,7 +654,7 @@ const styles = StyleSheet.create({
     borderColor: "rgba(255,184,84,0.18)",
   },
   statusText: {
-    color: "#FFBD67",
+    color: backyrdTheme.color.warning,
     fontSize: 10,
     fontWeight: "800",
   },
@@ -662,12 +662,12 @@ const styles = StyleSheet.create({
     marginTop: 16,
     padding: 14,
     borderRadius: 15,
-    backgroundColor: "rgba(0,0,0,0.24)",
+    backgroundColor: backyrdTheme.color.surfaceElevated,
     borderWidth: 1,
     borderColor: backyrdTheme.color.border,
   },
   previewText: {
-    color: "#DCDCE1",
+    color: backyrdTheme.color.textPrimary,
     fontSize: 14,
     lineHeight: 20,
   },
@@ -677,14 +677,14 @@ const styles = StyleSheet.create({
     marginTop: 16,
   },
   metaLabel: {
-    color: "#7F7F88",
+    color: backyrdTheme.color.textSecondary,
     fontSize: 10,
     fontWeight: "800",
     letterSpacing: 0.8,
     textTransform: "uppercase",
   },
   metaValue: {
-    color: "#ECECEF",
+    color: backyrdTheme.color.textPrimary,
     fontSize: 13,
     lineHeight: 18,
     fontWeight: "700",
@@ -713,7 +713,7 @@ const styles = StyleSheet.create({
   },
   appealNoticeText: {
     flex: 1,
-    color: "#C9C9CF",
+    color: backyrdTheme.color.textSecondary,
     fontSize: 13,
     lineHeight: 18,
     fontWeight: "600",
@@ -742,7 +742,7 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
   emptyText: {
-    color: "#92929B",
+    color: backyrdTheme.color.textSecondary,
     fontSize: 13,
     lineHeight: 19,
     textAlign: "center",
