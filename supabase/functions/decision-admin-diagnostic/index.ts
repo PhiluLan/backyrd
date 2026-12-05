@@ -37,7 +37,7 @@ Deno.serve(async(request:Request)=>{
   const evaluationProvider=createDecisionProductRpcEvaluationProvider(rpc,{meaningRequired:true,onSearch:(result)=>{searchTrace=result;}});
   const ports=createDecisionProductProductionPorts({rpc,configuration:config,evaluationProvider,interactionAuthority:createDecisionProductRpcInteractionAuthorityProvider(rpc),learningPort:createDecisionProductRpcLearningPort(rpc,config.identity),authClient:{async getUser(token,signal){const r=await service.auth.getUser(token);if(signal.aborted)return {user:null,error:{message:'aborted'}};return {user:r.data.user?{id:r.data.user.id,role:r.data.user.role,is_anonymous:r.data.user.is_anonymous,banned_until:r.data.user.banned_until}:null,error:r.error?{message:'invalid_session'}:null};}},understandingProvider:(request, actor, signal)=>createDecisionProductNuknukProvider({
     endpoint:required('BACKYRD_NUKNUK_ENDPOINT'),apiKey:required('BACKYRD_NUKNUK_API_KEY'),
-    model:required('BACKYRD_NUKNUK_MODEL'),searchProfile:'r12',fastSimpleSearch:true,
+    model:required('BACKYRD_NUKNUK_MODEL'),searchProfile:'r12',fastSimpleSearch:true,repairCompactMeaning:true,
     now:()=>new Date(reference.now),onModelCall:()=>{modelCalls++;},
   })(request, actor, signal)});
   const handler=createAdminDiagnosticHandler({authenticate:(token,signal)=>ports.auth.authenticate(token,signal),isAdmin:async(token,signal)=>{

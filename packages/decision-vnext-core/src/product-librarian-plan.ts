@@ -114,6 +114,7 @@ export function librarianDiagnosis(reason: string): LibrarianDiagnosis | undefin
 }
 
 const worldSources: Readonly<Record<string, readonly string[]>> = {
+    "food.drink": ["offering.groups"],
     "food.cuisine": ["offering.cuisines"],
     "food.dish": ["offering.food_specialities"],
     "food.diet": ["offering.cuisines", "offering.food_specialities"],

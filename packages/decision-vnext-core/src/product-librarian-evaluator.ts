@@ -5,6 +5,7 @@ import { librarianCompanionContext } from "./product-librarian-eligibility.js";
 import { decodeWorldQueryConstraint } from "./product-query-semantics.js";
 import { PRODUCT_LIBRARIAN_EVALUATOR_VERSION, PRODUCT_EVENT_LIBRARIAN_EVALUATOR_VERSION, librarianMandatoryEvidenceSatisfied, librarianVisitPurpose } from "./product-librarian-language.js";
 import { projectDecisionEventOccurrences } from "./product-event-candidates.js";
+import { librarianPrimaryPurposeGroups } from "./product-librarian-world-language.js";
 import { ACCEPTED_SOURCE_POLICY, REGISTRY_HASH, REGISTRY_VERSION, experienceBookingMode, librarianConcept, parseExperienceProfile, spotTypeSupports } from "@backyrd/world-knowledge-core";
 import type { RelevantUserProjection } from "@backyrd/user-intelligence-vnext-core";
 import { contentHash, deepFreeze, withContentHash } from "./canonical.js";
@@ -316,7 +317,12 @@ function assessment(candidate: LibrarianCandidate, world: ProductWorldView, cont
   // The beverage itself must already be proven by the normal eligibility path.
   const dedicatedDrinks = !event && drinksVisit && (world.spot.classification.primaryCategory === "DRINKS"
     || world.spot.classification.placeTypes.some(type => spotTypeSupports(type, "BAR") || spotTypeSupports(type, "BREWERY")));
-  const primaryPurpose = coffeeVisit ? dedicatedCoffee : drinksVisit ? dedicatedDrinks : primaryGastronomy;
+  const purposeGroups=librarianPrimaryPurposeGroups(activeDuties);
+  const primaryDomain=!event && purposeGroups.includes(world.spot.classification.primaryCategory ?? "");
+  const primaryPurpose = primaryDomain || !purposeGroups.length && (coffeeVisit ? world.spot.classification.primaryCategory === "COFFEE_DAYTIME" : drinksVisit ? dedicatedDrinks : primaryGastronomy);
+  if (primaryDomain && visitPurpose === null) reasons.push({reasonCode:"primary-purpose-domain",domain:"WORLD",
+    sourceHash:contentHash({world:world.snapshotHash,groups:purposeGroups,policy:"CANONICAL_PRIMARY_VISIT_DOMAIN@1"}),
+    statementDe:"Der Ort ist auf das gesuchte Erlebnis ausgerichtet.",confirmed:true});
   if (dedicatedCoffee) reasons.push({reasonCode:"primary-purpose-coffee",domain:"WORLD",
     sourceHash:contentHash({world:world.snapshotHash,offers:candidate.offerIds,policy:"DEDICATED_COFFEE_VISIT"}),
     statementDe:"Ein eigenständiges Café- oder Kaffeeangebot passt zum Hauptanlass deines Besuchs.",confirmed:true});

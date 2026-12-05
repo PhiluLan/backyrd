@@ -61,6 +61,7 @@ test('swimming-to-bathing compatibility cannot bypass seasonal closure or missin
  const seasonal=pool();seasonal.offers[0].validFrom='2027-05-01';
  assert.equal(search(q,[binding(1707,seasonal)]).ranked.length,0);
  const unknown=binding(1708,pool());unknown.decisionProjection.facts=unknown.decisionProjection.facts.filter(f=>!f.key.startsWith('hours.'));
+ unknown.decisionProjection.facts.find(f=>f.key==='experience.profile').value.offers.forEach(o=>{o.schedule=[];});
  assert.equal(search(q,[unknown]).ranked.length,0);
 });
 
