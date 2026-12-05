@@ -10,7 +10,7 @@ import { NOV14_ADMIN_MIGRATIONS, NOV16_EAT_MIGRATIONS } from "./preapplied-admin
 import { moodLearningAppliedReceipt, nuknukFailureAppliedReceipt, spotKnowledgeAppliedReceipt, adminFeedbackInboxAppliedReceipt, DECISION_FEEDBACK_IDENTITY_SCOPE, DECISION_FEEDBACK_IDENTITY_MIGRATION, decisionFeedbackIdentityAppliedReceipt, nuknukActivityAppliedReceipt, scopeNuknukActivityMigrations, analyticsPageviewsAppliedReceipt, scopeAnalyticsPageviewsMigrations, ANALYTICS_PAGEVIEWS_MIGRATION, spotSearchFreshnessAppliedReceipt, baselPlaceSourcesAppliedReceipt, baselOvertureAppliedReceipt, worldResearchBatchesAppliedReceipt, baselPlaceImportCreateAppliedReceipt, spotCategoryApprovalAppliedReceipt, spotCrawlerAppliedReceipt, crawlerApprovalAppliedReceipt, crawlerBasicsAppliedReceipt, crawlerShortlistAppliedReceipt, crawlerVisitAppliedReceipt, decisionContextTimeoutAppliedReceipt, decisionProductFeedbackAppliedReceipt } from "./isolated-research-migration.mjs";
 import { betaSocialAppliedReceipt, scopeBetaSocialMigrations, BETA_SOCIAL_FUNCTIONS, ANALYTICS_PRIVACY_REPAIR_MIGRATION, analyticsPrivacyAppliedReceipt, betaSecurityAppliedReceipt, scopeBetaSecurityMigrations, seasonalEventAppliedReceipt, scopeSeasonalEventMigrations, regionalDecisionAppliedReceipt, scopeRegionalDecisionMigrations, AREA_RESERVATION_MIGRATION, areaReservationAppliedReceipt, ADMIN_CATEGORY_MIGRATION, adminCategoryAppliedReceipt, researchAppliedReceipt, scopeResearchMigrations, scopeVoltaMigrations, voltaAppliedReceipt, RESEARCH_SAFETY_MIGRATION, RESEARCH_RHASSOUL_MIGRATION, researchRhassoulAppliedReceipt, RESEARCH_SAFETY_DEFERRED_FUNCTION_CHANGES } from "./isolated-research-migration.mjs";
 
-import { MODERATION_MEDIA_CUTOVER_SCOPE, MODERATION_MEDIA_CUTOVER_MIGRATIONS, moderationMediaSnapshotPreparationAppliedReceipt, moderationMediaCutoverAppliedReceipt, moderationMediaAppliedReceipt, moderationChainAppliedReceipt, validateModerationFunctionBinding, contextV8TimeoutAppliedReceipt, communityContentAppliedReceipt, adminProfileAppliedReceipt, scopeBetaFeedbackMigrations, betaFeedbackAppliedReceipt } from './nuknuk-beta-feedback-release.mjs';
+import { MODERATION_MEDIA_SNAPSHOT_PREPARATION_SCOPE, MODERATION_MEDIA_CUTOVER_SCOPE, MODERATION_MEDIA_CUTOVER_MIGRATIONS, moderationMediaSnapshotPreparationAppliedReceipt, moderationMediaCutoverAppliedReceipt, moderationMediaAppliedReceipt, moderationChainAppliedReceipt, validateModerationFunctionBinding, contextV8TimeoutAppliedReceipt, communityContentAppliedReceipt, adminProfileAppliedReceipt, scopeBetaFeedbackMigrations, betaFeedbackAppliedReceipt } from './nuknuk-beta-feedback-release.mjs';
 
 const sha256 = (value) => createHash("sha256").update(value).digest("hex");
 const HASH = /^[0-9a-f]{64}$/;
@@ -681,7 +681,15 @@ export const buildProductionPlan = ({ repo, baseSha, headSha }) => {
         throw new Error("code_only_existing_function_binding_invalid:" + bound.slug);
       }
       if (item.sourceSetHash !== bound.sourceSetHash) {
-        if (item.previousSourceSetHash !== bound.sourceSetHash) throw new Error("code_only_deferred_source_invalid:" + bound.slug);
+        const preservedCore = betaFeedbackScope?.contractVersion === MODERATION_MEDIA_SNAPSHOT_PREPARATION_SCOPE
+          && ['safety-evaluate','safety-image-worker'].includes(bound.slug)
+          && receipt.sourceSha === appliedModerationChain?.sourceSha
+          && receipt.deploymentRunId === appliedModerationChain?.deploymentRunId
+          && bound.deferredCandidateSourceSetHash === item.sourceSetHash
+          && appliedModerationChain.functions?.some(live => live.slug === bound.slug
+            && live.sourceSetHash === bound.sourceSetHash && live.bundleHash === bound.bundleHash
+            && live.version === bound.version && live.verifyJwt === bound.verifyJwt);
+        if (item.previousSourceSetHash !== bound.sourceSetHash && !preservedCore) throw new Error("code_only_deferred_source_invalid:" + bound.slug);
         codeOnlyDeferredFunctions.push({slug:item.slug,previousSourceSetHash:bound.sourceSetHash,sourceSetHash:item.sourceSetHash});
       }
       item.deploy = false;

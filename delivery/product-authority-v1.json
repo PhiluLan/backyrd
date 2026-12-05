@@ -2960,7 +2960,7 @@
           "verifyJwt": true,
           "bundleHash": "0a4b523bdb17deabecc931956fae633b1c41ff95c7239fcfb7349d481297398d",
           "sourceSetHash": "963c3788604333c5b1541bf1d2dbfa8e5c571c7e37773c7dbdf33e57d5cf4d3c",
-          "deferredCandidateSourceSetHash": null
+          "deferredCandidateSourceSetHash": "c4aa15ba0df60f46407d31331f877139c07eee1cce4d0a9bf048fd2612feb021"
         },
         {
           "slug": "safety-image-worker",
@@ -2968,7 +2968,7 @@
           "verifyJwt": false,
           "bundleHash": "6b80d89f1ecfae31b7c38baa509cf9ba1bd6f775f35394f9347cdf8d97cbd2c7",
           "sourceSetHash": "5ab6020fe629a59204f8a44b28e9476a9ba2a5874f624449d27d9a0181102535",
-          "deferredCandidateSourceSetHash": null
+          "deferredCandidateSourceSetHash": "528665d4165d957a827c93200ebfd9b22a3665c42e97892bef3c02921900eee5"
         }
       ]
     },
