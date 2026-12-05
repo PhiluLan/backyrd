@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+import { boundedSqlRecovery } from "./bounded-sql-release.mjs";
+import { hasNuknukActivityRestoreIdentity } from "./isolated-research-migration.mjs";
 
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
@@ -50,9 +52,9 @@ export function verifyProductReleasePreflight({ manifest, plan, ledger, baseline
     const scope = manifest.productionPlan.additiveMigrationScope;
     required(scope?.contractVersion === "backyrd.product-v1-additive-migration-scope@1.0"
       && scope.projectRef === plan.projectRef && scope.executionAuthorized === false
-      && (scope.restoreDrillStatus === "NOT_PERFORMED_BY_FOUNDER_DECISION" || verifiedBetaFeedbackRecovery(plan,scope,currentRiskSet))
+      && (scope.restoreDrillStatus === "NOT_PERFORMED_BY_FOUNDER_DECISION" || verifiedBetaFeedbackRecovery(plan,scope,currentRiskSet) || boundedSqlRecovery(plan,scope,currentRiskSet,hasNuknukActivityRestoreIdentity(plan.isolatedResearchScope?.restoreDrill)))
       && scope.guaranteedDatabaseRollback === false
-      && (isExactProductAdditiveSet(currentRiskSet) || verifiedBetaFeedbackRecovery(plan,scope,currentRiskSet))
+      && (isExactProductAdditiveSet(currentRiskSet) || verifiedBetaFeedbackRecovery(plan,scope,currentRiskSet) || boundedSqlRecovery(plan,scope,currentRiskSet,hasNuknukActivityRestoreIdentity(plan.isolatedResearchScope?.restoreDrill)))
       && equal(scope.migrations, currentRiskSet), "release_additive_migration_scope_invalid");
   }
   if (plan.productPreappliedImport) {

@@ -249,7 +249,8 @@ export function classifyChange({ root, context, policy }) {
   const machineReadableDocumentation = changedFiles.some((path) => path.startsWith("docs/") && !path.endsWith(".md"));
   const integrationControl = changedFiles.some((path) => startsWithAny(path, policy.integrationControlPrefixes ?? []));
   const privilegedServer = changedFiles.some((path) => startsWithAny(path, policy.privilegedServerPrefixes ?? []));
-  const productRelease = productRuntimeMigration || privilegedServer || (shippedProductionState && !receiptOnly) || changedFiles.some((path) => startsWithAny(path, policy.productReleasePrefixes ?? []));
+  const boundedScopeChanged = Boolean(candidateAnchor.boundedDeliveryScope && JSON.stringify(candidateAnchor.boundedDeliveryScope) !== JSON.stringify(trustAnchor.boundedDeliveryScope));
+  const productRelease = boundedScopeChanged || productRuntimeMigration || privilegedServer || (shippedProductionState && !receiptOnly) || changedFiles.some((path) => startsWithAny(path, policy.productReleasePrefixes ?? []));
   const retiredChanges = changes.filter(({ path }) => startsWithAny(path, policy.retiredPrefixes ?? []));
   const retiredMutation = retiredChanges.some(({ status }) => status !== "D");
 
@@ -261,7 +262,7 @@ export function classifyChange({ root, context, policy }) {
     shared: changedFiles.some((path) => startsWithAny(path, policy.surfacePrefixes.shared)),
     user: changedFiles.some((path) => startsWithAny(path, policy.surfacePrefixes.user ?? [])),
     world: changedFiles.some((path) => startsWithAny(path, policy.surfacePrefixes.world ?? [])),
-    database: changedFiles.some((path) => startsWithAny(path, [...policy.databasePrefixes, ...(policy.databaseControlPrefixes ?? [])])),
+    database: boundedScopeChanged || changedFiles.some((path) => startsWithAny(path, [...policy.databasePrefixes, ...(policy.databaseControlPrefixes ?? [])])),
     privilegedServer,
     authorizationBoundary: changedFiles.some((path) => startsWithAny(path, policy.authorizationPrefixes)) || migrationSecurityPattern.test(migrationText),
     decisionSemantics: changedFiles.some((path) => protectedDecisionPaths.has(path) || startsWithAny(path, policy.decisionSemanticPrefixes)),

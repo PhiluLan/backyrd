@@ -516,3 +516,27 @@ test("backend-only certification seals exact backend bytes without inventing Mob
   assert.throws(() => buildProductReleaseManifest({ ...args, certificationProfile: "FULL" }), /profile_mismatch/);
   assert.throws(() => buildProductReleaseManifest({ ...args, certificationProfile: "TRUST_ME" }), /profile_mismatch|profile_invalid/);
 });
+
+test('Main seals already tested executable bytes with honest PR provenance, including report-only followups', async () => {
+  const { promoteTestedArtifact } = await import('./promote-tested-artifact.mjs');
+  const { productTestInput } = await import('./product-test-input.mjs');
+  const { root,base,head }=fixture();
+  const producer=mkdtempSync(join(tmpdir(),'producer-artifact-'));
+  const identity=resolveProductReleaseIdentity({root,mode:'PR_CANDIDATE',sourceSha:head,baseSha:base,checkoutSha:head,canonicalMainSha:base});
+  const original=buildProductReleaseManifest({root,sourceSha:head,outputDir:producer,mobileBundle:join(root,'mobile-export'),identity,testEvidence:buildProductReleaseTestEvidence({root,sourceSha:head}),productionPlan:plan(base,head),deliveryTarget:'PRODUCT'});
+  put(root,'docs/operations/RELEASE_PROCESS_OPTIMIZATION.md','actual verification report');
+  git(root,['add','docs/operations/RELEASE_PROCESS_OPTIMIZATION.md']);git(root,['commit','-qm','report only']);
+  const reported=git(root,['rev-parse','HEAD']);git(root,['branch','tested-candidate',reported]);
+  git(root,['checkout','--detach',base]);git(root,['merge','--no-ff','tested-candidate','-m','canonical Main']);const main=git(root,['rev-parse','HEAD']);
+  assert.equal(productTestInput(root,head),productTestInput(root,main));
+  const output=mkdtempSync(join(tmpdir(),'main-promoted-'));
+  const sealed=promoteTestedArtifact({root,artifactDir:producer,outputDir:output,sourceSha:main,runId:123,productionPlan:plan(base,main)});
+  assert.equal(sealed.sourceSha,main);assert.equal(sealed.identity.mode,'POST_MERGE_MAIN');
+  assert.equal(sealed.testEvidence.contractVersion,'backyrd.product-release-test-evidence@2.0');
+  assert.equal(sealed.testEvidence.reusedExecution.sourceSha,head);
+  assert.notEqual(sealed.manifestHash,original.manifestHash);assert.deepEqual(sealed.components,original.components);
+  assert.equal(verifyProductReleaseManifest({artifactDir:output,expectedHash:sealed.manifestHash,expectedSourceSha:main,checkoutRoot:root}).sourceSha,main);
+  put(root,'mobile/app/(tabs)/wohin.tsx','changed runtime');const changed=commit(root,'new runtime');
+  assert.notEqual(productTestInput(root,changed),productTestInput(root,head));
+  assert.throws(()=>promoteTestedArtifact({root,artifactDir:producer,outputDir:join(root,'bad'),sourceSha:changed,runId:123,productionPlan:plan(base,changed)}),/artifact_checkout_mismatch|inputs_changed/);
+});

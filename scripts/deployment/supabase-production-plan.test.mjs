@@ -487,3 +487,32 @@ test('Owner access scope rejects missing/hash-drifted authority, altered source,
   f=>write(f.repo,'supabase/production/auth-config.json',authConfig()),
  ]){const f=ownerAccessFixture();edit(f);assert.throws(()=>plan(f,commit(f.repo)),/code_only_delivery_scope_invalid/);}
 });
+
+test('generic SQL scope runs through the canonical planner and rejects an extra migration', async () => {
+ const { prepareSqlRelease }=await import('../ci/prepare-sql-release.mjs');
+ const { DEFERRED_BOOKING_MIGRATIONS }=await import('./isolated-research-migration.mjs');
+ const { prepareResearchMigrationWorkspace }=await import('./isolated-research-migration.mjs');
+ const f=fixture();
+ // Canonical Booking hashes are deliberately real immutable repository inputs.
+ const realRoot=new URL('../..',import.meta.url).pathname;
+ for(const row of DEFERRED_BOOKING_MIGRATIONS)write(f.repo,row.path,readFileSync(join(realRoot,row.path)));
+ const migration='supabase/migrations/20261206000000_generic_scope_fixture.sql',sql='select 1;\n',testPath='supabase/tests/generic_scope_fixture.sql',testSql='-- backyrd:authorization-positive\n-- backyrd:authorization-negative\nselect 1;';
+ write(f.repo,migration,sql);write(f.repo,testPath,testSql);
+ const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
+ const evidencePath='delivery/database-releases/generic-scope-fixture.json';
+ write(f.repo,evidencePath,JSON.stringify({schemaVersion:'backyrd-database-evidence-v1',kind:'release',id:'generic-scope-fixture',migrations:[{path:migration,sha256:sha(sql)}],tests:[{path:testPath,sha256:sha(testSql)}],fingerprints:{publicAclSha256:'a'.repeat(64),applicationSchemaSha256:'b'.repeat(64)}}));
+ write(f.repo,'packages/shared/runtime.mjs','export const value = 2;\n');
+ const candidate=commit(f.repo,'candidate SQL with tests');
+ const prior={codeOnlyDeliveryScope:{contractVersion:'backyrd.code-only-delivery-scope@1.0',functions:['decision-v13'],deferredMigrations:DEFERRED_BOOKING_MIGRATIONS},completedPreviousDeliveryScope:{restoreDrill:{runId:1,artifactId:2,artifactDigest:'sha256:'+'a'.repeat(64)}}};
+ const state={projectRef:'hjgcrrzfjchzqoegcywn',supabase:{shippedSourceSha:f.base}};
+ const result=prepareSqlRelease({authority:prior,state,id:'generic-fixture',evidencePath,read:path=>readFileSync(join(f.repo,path)),functions:[{slug:'decision-v13',...getFunctionSourceIdentity({repo:f.repo,ref:candidate,slug:'decision-v13'})}],backup:{databaseId:1,workflowName:'Production Backup',status:'completed',conclusion:'success',createdAt:new Date().toISOString()}});
+ write(f.repo,'delivery/product-authority-v1.json',JSON.stringify(result.authority));write(f.repo,'delivery/production-state.json',JSON.stringify(state));
+ const p=plan(f,commit(f.repo,'reviewed bounded scope'));
+ assert.deepEqual(p.pendingMigrations,result.scope.migrations);assert.deepEqual(p.deferredMigrations,DEFERRED_BOOKING_MIGRATIONS);assert.deepEqual(p.deployFunctions,['decision-v13']);
+ const dir=mkdtempSync(join(tmpdir(),'generic-migration-workdir-'));
+ prepareResearchMigrationWorkspace(p,f.repo,dir);
+ assert.equal(readFileSync(join(dir,migration),'utf8'),sql);
+ assert.throws(()=>readFileSync(join(dir,DEFERRED_BOOKING_MIGRATIONS[0].path)));
+ write(f.repo,'supabase/migrations/20261206000001_extra.sql','select 2;');
+ assert.throws(()=>plan(f,commit(f.repo,'unbound SQL')),/bounded_sql_pending_scope_changed/);
+});

@@ -142,3 +142,38 @@ The strict receipt verifier also independently accepted the existing actual
 moderation deployment 47542516953, certificate 47541521901 and audit
 `661a4b65bd817b4799733f0d3b48e8806f59a3213a642e8570d9333254012a3f`
 without rebuilding or changing any production state.
+
+## Complete path: commands and verified boundaries
+
+```sh
+# Default: verify and plan; does not publish.
+npm run release:run -- --sha <green-main-sha> --message 'Release description'
+# Explicit activation, serialized backend -> Admin -> Public/Owner -> iOS.
+npm run release:run -- --sha <green-main-sha> --message 'Release description' --execute YES
+# Controlled exact-source review preview, no production promotion.
+npm run release:web -- --sha <pr-head-sha> --surface admin --target preview --preview-run <green-risk-run> --execute YES
+# Prepare common SQL authority from committed SQL/tests/database evidence.
+npm run release:prepare-sql -- --id <release-id> --evidence delivery/database-releases/<id>.json --write YES
+# After actual SQL deployment, generate the receipt locally for normal review.
+npm run release:record -- --backend-run <successful-deployment-run> --write YES
+```
+
+The common SQL command deliberately requires existing tested database evidence;
+it does not synthesize an ACL/schema fingerprint or execute production SQL.
+When backup proof ages out, refresh the existing backup workflow, not the budget
+or restore rules. `release:record` uses immutable provider artifacts, never IDs
+copied manually into an invented success record.
+
+The controlled replacement Vercel preview was actually built and reached READY:
+`dpl_7JFPdanxBL8pkRXBCTKHV9pyo54B`, source
+`1694e6cc6011d4e8527ed21315f6e3b63973ca28`. It changes no production site.
+The committed `git.deploymentEnabled:false` now replaces automatic Git deploys
+at both project roots. This prevents new unnecessary quota use; it does not
+retroactively refund historical quota or authorize a paid plan change.
+
+Expected savings from PR-to-Main promotion are the removed second iOS export,
+installed Mobile journey and Edge rebuild for byte-identical protected inputs.
+The exact Main manifest and gates still run. These are avoided operations, not
+a guaranteed wall-clock promise: runner queues, real changed-input tests,
+backup age and provider limits still affect elapsed time. Actual new Main timing
+must be recorded after the optimization's own reviewed merge.

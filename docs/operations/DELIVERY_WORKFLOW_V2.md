@@ -408,3 +408,63 @@ authorization, moderation, consent, migration or recovery boundary.
 
 Operational commands, measurements and remaining provider constraints are in
 [Release process optimization](RELEASE_PROCESS_OPTIMIZATION.md).
+
+## Complete release train — Founder amendment 2026-12-05
+
+This extends the optimization above. It does not waive required gates, Main PR
+review, SQL/ACL execution, source binding, authorization, privacy or recovery.
+
+1. **One tested build.** FULL Main certification produces `PRODUCT` with the
+   complete sealed iOS bundle. Backend and iOS publishers consume that same
+   artifact; iOS still requires FULL evidence, compatible runtime and embedded
+   production configuration. A separate `IOS_OTA` manual artifact remains valid
+   for iOS only. A backend publisher never accepts an iOS-only attestation.
+2. **PR execution, explicit Main identity.** On a two-parent Main merge the
+   certification job may adopt an actual, recent (24h), successful PR Product
+   execution from this repository. All tracked protected inputs must be equal;
+   only factual release reports are excluded. Workflows, policy, tests, native
+   assets, locks and runtime code are protected. The Main job computes a new
+   manifest and plan, verifies component-byte equality and records the real PR
+   producer SHA/run in evidence v2. It never renames a PR manifest as Main.
+   A missing/expired/nonmatching producer falls back to fresh certification.
+3. **One manual command.** `npm run release:run -- --sha <canonical-main-sha>
+   --execute YES --message '<release text>'` verifies green Main, reconciles
+   the latest actual backend attempt, deploys only changed dependencies and
+   waits for the actual backend audit. Only then may changed Admin/Public-Owner
+   surfaces and iOS activate. Default is read-only planning. A journal is an
+   observation, not authority to bypass a new remote-state check.
+4. **Explicit web publishing.** Git deployment is disabled in both Vercel
+   project roots. This prevents irrelevant deploys at the trigger, unlike an
+   Ignored Build Step, which still consumes deployments. Controlled previews
+   use an exact green PR candidate; production requires green canonical Main
+   and an independently verified compatible backend audit. Project/team/repo,
+   commit, READY and actual production promotion are checked. Existing intents
+   are reconciled before creating a deployment. Provider quota, payment and
+   build errors remain failures; this amendment buys no plan upgrade.
+5. **Common bounded SQL.** `release:prepare-sql` derives a reviewed JSON scope
+   from committed migrations and existing database evidence. It binds 1–8
+   exact migrations, actual test bytes/fingerprints, both allow/deny test
+   markers, fresh backup and the existing verified restore identity. The
+   canonical planner/workdir/preflight/apply path remains authoritative. The
+   common path permits only the authenticated Decision functions; public media,
+   JWT-off workers, Auth changes, retirement and Booking retain specialized
+   reviewed policies. Extra SQL or changed source bytes fail closed. New common
+   SQL delivery does not require adding feature constants to planner code.
+6. **Receipts from actual runs.** Every backend deployment retains its exact
+   certification identity in the immutable audit artifact. For code-only
+   releases this artifact is the operational release record; a metadata-only
+   receipt PR is optional rather than another prerequisite for unrelated work.
+   For bounded SQL, `release:record -- --backend-run <id> --write YES` fetches
+   the real successful deployment and certification, verifies both manifests,
+   emits paired receipts, archives the reviewed scopes and restores the exact
+   prior code-only declaration. Review/normal receipt gate still applies; no
+   auto-merge and no fabricated applied ledger. Legacy receipts stay intact.
+
+Recovery: a failed or still-running newest backend attempt blocks dependent
+clients. Reconcile it before a new attempt; do not silently select older green
+state. A successful backend followed by a frontend failure is a partial release,
+not a rollback claim. Re-running the train rechecks remote identities and skips
+unchanged live web surfaces. A failed/unknown OTA publish must be reconciled
+against EAS before retry; do not blindly publish another update. Physical-device
+acceptance and account-authenticated product acceptance remain separate from
+transport/artifact publication.

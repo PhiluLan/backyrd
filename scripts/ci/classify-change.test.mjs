@@ -638,3 +638,9 @@ test('test deletion never takes the publication-only runtime reuse path', () => 
   const args = certificationResumeFixture(); args.deltaPlan.flags.testDeletion = true;
   assert.ok(applyVerifiedGateResume(args).requiredGates.includes('release-certification'));
 });
+
+test('scope-only common SQL authority selects real database execution and a fresh Product artifact',()=>{
+ const result=plan({files:{'decision-lab/config/anchor.json':JSON.stringify({schemaVersion:'fixture',authorizedBoundedMigrations:[],boundedDeliveryScope:{contractVersion:'backyrd.bounded-sql-delivery-scope@1',id:'new-scope'}})}});
+ assert.equal(result.flags.database,true);assert.equal(result.flags.productRelease,true);
+ assert.ok(result.requiredGates.includes('database'));assert.ok(result.requiredGates.includes('release-certification'));
+});

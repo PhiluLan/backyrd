@@ -1,0 +1,10 @@
+{
+  "schemaVersion": "backyrd.web-release-projects@1",
+  "repository": "PhiluLan/backyrd",
+  "repoId": 1062783542,
+  "teamId": "team_BdXplCilv59Np7ebOK3CEigG",
+  "projects": {
+    "admin": { "id": "prj_XepjXWDUm60CnSdl0xhJFr6cwJZx", "name": "backyrd-intelligence", "root": "admin-dashboard", "publicUrl": "https://intelligence.backyrd.ch" },
+    "web": { "id": "prj_ZQTq8rOFKJ1ep6MEG8sY9AAA8wxO", "name": "backyrd-web", "root": "web", "publicUrl": "https://www.backyrd.ch" }
+  }
+}

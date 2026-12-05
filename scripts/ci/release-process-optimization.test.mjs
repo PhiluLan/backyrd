@@ -16,7 +16,7 @@ test('Main certification is reusable for backend delivery without automatic depl
   const risk = read('.github/workflows/risk-gate.yml');
   assert.match(risk, /delivery-target/); assert.match(risk, /certification-profile/);
   assert.match(risk, /--certification-profile "\$CERTIFICATION_PROFILE" --delivery-target "\$DELIVERY_TARGET"/);
-  assert.match(risk, /if: needs.classify.outputs.certification-profile == 'FULL'/);
+  assert.match(risk, /needs.classify.outputs.certification-profile == 'FULL'/);
   assert.match(risk, /release-receipt-change.test.mjs/);
   assert.match(risk, /verify-release-receipt.mjs/);
   assert.doesNotMatch(risk, /gh workflow run supabase-production|eas update/);
@@ -32,7 +32,7 @@ test('manual fallback keeps exact immutable Main ancestry, target-specific work 
 });
 
 for (const flag of ['mobile', 'shared', 'workflowChange', 'pipelineControl']) {
-  test('changed ' + flag + ' cannot take the backend-only profile', () => assert.deepEqual(releaseCertificationScope({ [flag]: true }), { deliveryTarget: 'IOS_OTA', certificationProfile: 'FULL' }));
+  test('changed ' + flag + ' cannot take the backend-only profile', () => assert.deepEqual(releaseCertificationScope({ [flag]: true }), { deliveryTarget: 'PRODUCT', certificationProfile: 'FULL' }));
 }
 test('backend, Admin and SQL keep their own gates without an invented Mobile test claim', () => assert.deepEqual(releaseCertificationScope({ database: true, admin: true, privilegedServer: true }), { deliveryTarget: 'PRODUCT', certificationProfile: 'BACKEND' }));
 

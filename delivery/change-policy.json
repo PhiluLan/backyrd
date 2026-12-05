@@ -2,12 +2,38 @@
   "schemaVersion": "backyrd-change-policy-v2",
   "decisionTrustAnchor": "delivery/product-authority-v1.json",
   "surfacePrefixes": {
-    "mobile": ["mobile/", ".easignore"],
-    "web": ["web/", "packages/world-knowledge-authoring-ui/", "packages/shared/src/decision-feedback-candidates."],
-    "admin": ["admin-dashboard/", "packages/world-knowledge-authoring-ui/", "packages/decision-vnext-core/", "packages/shared/src/decision-feedback.ts", ".github/workflows/risk-gate.yml"],
-    "shared": ["packages/shared/", "supabase/functions/_shared/weather", "supabase/functions/weather-context/", "scripts/ci/weather-context.test.mjs"],
-    "user": ["packages/user-intelligence-vnext-core/", "scripts/user-intelligence/", "docs/user-intelligence-vnext/"],
-    "world": ["packages/world-knowledge-core/", "scripts/world-knowledge/", "docs/world-knowledge/"]
+    "mobile": [
+      "mobile/",
+      ".easignore"
+    ],
+    "web": [
+      "web/",
+      "packages/world-knowledge-authoring-ui/",
+      "packages/shared/src/decision-feedback-candidates."
+    ],
+    "admin": [
+      "admin-dashboard/",
+      "packages/world-knowledge-authoring-ui/",
+      "packages/decision-vnext-core/",
+      "packages/shared/src/decision-feedback.ts",
+      ".github/workflows/risk-gate.yml"
+    ],
+    "shared": [
+      "packages/shared/",
+      "supabase/functions/_shared/weather",
+      "supabase/functions/weather-context/",
+      "scripts/ci/weather-context.test.mjs"
+    ],
+    "user": [
+      "packages/user-intelligence-vnext-core/",
+      "scripts/user-intelligence/",
+      "docs/user-intelligence-vnext/"
+    ],
+    "world": [
+      "packages/world-knowledge-core/",
+      "scripts/world-knowledge/",
+      "docs/world-knowledge/"
+    ]
   },
   "databasePrefixes": [
     "supabase/migrations/",
@@ -15,6 +41,7 @@
     "supabase/tests/"
   ],
   "databaseControlPrefixes": [
+    "scripts/deployment/bounded-sql-release.mjs",
     "scripts/ci/application-schema-fingerprint.sql",
     "scripts/ci/public-acl-fingerprint.sql",
     "scripts/ci/validate-database-lineage.mjs",
@@ -23,7 +50,9 @@
     "scripts/ci/validate-database-test-coverage.mjs",
     "scripts/ci/validate-migrations.sh",
     "scripts/ci/validate-supabase-current.sh",
-    "scripts/ci/validate-supabase-local.sh"
+    "scripts/ci/validate-supabase-local.sh",
+    "scripts/ci/prepare-sql-release.mjs",
+    "scripts/ci/record-release.mjs"
   ],
   "authorizationPrefixes": [
     "mobile/app/auth/",
@@ -67,6 +96,8 @@
     "package-lock.json",
     "scripts/ci/classify-change.mjs",
     "scripts/ci/classify-change.test.mjs",
+    "scripts/ci/product-test-input",
+    "scripts/ci/promote-tested-artifact",
     "scripts/ci/release-certification-scope",
     "scripts/ci/release-receipt-change",
     "scripts/ci/verify-release-receipt",
@@ -74,7 +105,14 @@
     "scripts/ci/run-product-decision-ci.mjs",
     "scripts/ci/product-release-",
     "scripts/ci/verify-risk-gate.mjs",
-    "scripts/ci/verify-risk-gate.test.mjs"
+    "scripts/ci/verify-risk-gate.test.mjs",
+    "scripts/ci/release-train",
+    "scripts/ci/release-web",
+    "scripts/ci/release-proof-client",
+    "scripts/ci/release-runtime-input",
+    "scripts/ci/prepare-sql-release",
+    "scripts/ci/record-release",
+    "delivery/web-release-projects.json"
   ],
   "integrationControlPrefixes": [
     "delivery/releases/",
@@ -82,6 +120,8 @@
     "scripts/ci/product-release-"
   ],
   "productReleasePrefixes": [
+    "scripts/ci/product-test-input.mjs",
+    "scripts/ci/promote-tested-artifact.mjs",
     "scripts/ci/release-certification-scope.mjs",
     "scripts/ci/product-release-manifest.mjs",
     "scripts/ci/verify-certification-run.mjs",
