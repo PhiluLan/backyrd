@@ -1678,7 +1678,7 @@ notify pgrst, 'reload schema';
 
 -- Media rows are written after the post row. Their attachments must be canonical
 -- immediately, including callers that never invoke the legacy notification RPC.
-create or replace function public.safety_refresh_moment_registry_media_v2()
+create or replace function public.safety_refresh_social_post_registry_media_v1()
 returns trigger language plpgsql security definer set search_path=pg_catalog,public as $$
 declare v_id uuid;v_post public.social_posts%rowtype;v_images text[];v_lifecycle text;
 begin
@@ -1694,9 +1694,8 @@ begin
  end loop;
  return case when tg_op='DELETE' then old else new end;
 end;$$;
-revoke all on function public.safety_refresh_moment_registry_media_v2() from public,anon,authenticated,service_role;
-create trigger trg_safety_registry_moment_media_v2 after insert or update or delete on public.social_post_media
- for each row execute function public.safety_refresh_moment_registry_media_v2();
+revoke all on function public.safety_refresh_social_post_registry_media_v1() from public,anon,authenticated,service_role;
+-- Existing trg_safety_registry_social_media_v1 remains the single attachment hook.
 notify pgrst, 'reload schema';
 
 CREATE OR REPLACE FUNCTION "public"."get_social_comments_v1"("p_post_id" "uuid", "p_limit" integer DEFAULT 50) RETURNS TABLE("comment_id" "uuid", "post_id" "uuid", "user_id" "uuid", "display_name" "text", "username" "text", "avatar_url" "text", "body" "text", "created_at" timestamp with time zone)
@@ -1744,4 +1743,57 @@ create policy social_comments_safety_visibility_v2 on public.social_comments as 
  using(public.safety_is_admin_v1() or (id=any(public.safety_visible_entity_ids_v1('social_comment',array[id])) and post_id=any(public.safety_visible_social_post_ids_v1(array[post_id]))));
 create policy review_comments_safety_visibility_v2 on public.review_comments as restrictive for select to anon,authenticated
  using(public.safety_is_admin_v1() or (id=any(public.safety_visible_entity_ids_v1('review_comment',array[id])) and public.safety_content_is_readable_v1('review',review_id)));
+notify pgrst, 'reload schema';
+
+-- A source hash names immutable bytes: clients upload new keys, never overwrite
+-- approved media or delete-and-reinsert another file under an old approved URL.
+-- Only paths are retained; neither image bytes nor provider payloads are copied.
+create table public.safety_media_object_keys_v1(
+ bucket_id text not null check(bucket_id in ('review-photos','profile-photos','social-post-media')),
+ object_name text not null,
+ first_seen_at timestamptz not null default now(),
+ primary key(bucket_id,object_name)
+);
+alter table public.safety_media_object_keys_v1 enable row level security;
+revoke all on public.safety_media_object_keys_v1 from public,anon,authenticated;
+grant select,insert on public.safety_media_object_keys_v1 to service_role;
+insert into public.safety_media_object_keys_v1(bucket_id,object_name)
+ select bucket_id,name from storage.objects where bucket_id in ('review-photos','profile-photos','social-post-media');
+create or replace function public.safety_remember_media_object_key_v1()
+returns trigger language plpgsql security definer set search_path=pg_catalog,public as $$
+declare v_inserted integer;
+begin
+ if new.bucket_id in ('review-photos','profile-photos','social-post-media') then
+  insert into public.safety_media_object_keys_v1(bucket_id,object_name) values(new.bucket_id,new.name) on conflict do nothing;
+  get diagnostics v_inserted=row_count;
+  -- The unique ledger also closes a concurrent delete/re-upload race after an
+  -- earlier RLS statement snapshot. Privileged recovery remains service-only.
+  if v_inserted=0 and current_setting('role',true)='authenticated' then raise exception 'media_object_key_already_used' using errcode='23505';end if;
+ end if;
+ return new;
+end;$$;
+revoke all on function public.safety_remember_media_object_key_v1() from public,anon,authenticated,service_role;
+create trigger trg_safety_media_object_key_v1 after insert on storage.objects
+ for each row execute function public.safety_remember_media_object_key_v1();
+create or replace function public.safety_media_object_key_is_new_v1(p_bucket text,p_name text)
+returns boolean language plpgsql stable security definer set search_path=pg_catalog,public as $$
+begin
+ if auth.uid() is null then return false;end if;
+ if p_bucket='social-post-media' then
+  if split_part(p_name,'/',1)<>auth.uid()::text then return false;end if;
+ elsif p_bucket='profile-photos' then
+  if left(p_name,length('avatar_'||auth.uid()::text||'_'))<>'avatar_'||auth.uid()::text||'_' then return false;end if;
+ elsif p_bucket='review-photos' then
+  if not exists(select 1 from public.review_media_upload_reservations_v1 where user_id=auth.uid() and p_name=any(storage_paths) and finalized_at is null and expires_at>now()) then return false;end if;
+ else return false;
+ end if;
+ return not exists(select 1 from public.safety_media_object_keys_v1 where bucket_id=p_bucket and object_name=p_name);
+end;$$;
+revoke all on function public.safety_media_object_key_is_new_v1(text,text) from public,anon;
+grant execute on function public.safety_media_object_key_is_new_v1(text,text) to authenticated;
+create policy safety_ugc_media_keys_are_new_v1 on storage.objects as restrictive for insert to authenticated
+ with check(bucket_id not in ('review-photos','profile-photos','social-post-media') or public.safety_media_object_key_is_new_v1(bucket_id,name));
+create policy safety_ugc_media_bytes_immutable_v1 on storage.objects as restrictive for update to authenticated
+ using(bucket_id not in ('review-photos','profile-photos','social-post-media'))
+ with check(bucket_id not in ('review-photos','profile-photos','social-post-media'));
 notify pgrst, 'reload schema';

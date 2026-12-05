@@ -42,6 +42,21 @@ select pg_temp.mod_assert(not exists(select 1 from storage.objects where bucket_
 select set_config('request.jwt.claim.sub','a5050000-0000-4000-8000-000000000001',true);
 select pg_temp.mod_assert(exists(select 1 from storage.objects where bucket_id='social-post-media' and name='a5050000-0000-4000-8000-000000000002/moderation-hidden.jpg'),'Admin cannot inspect private media evidence');
 reset role;
+-- Immutable bytes use an actual source-owned private path. No real upload occurs.
+select set_config('request.jwt.claim.sub','a5050000-0000-4000-8000-000000000002',true);
+select set_config('test.media_post',(select post_id::text from public.create_social_post_v3(null,'Synthetic immutable photo','public','{}','{}','[{"storage_path":"a5050000-0000-4000-8000-000000000002/immutable.jpg","media_type":"image"}]','a5050000-0000-4000-8000-000000000090','{}')),true);
+set local role authenticated;
+insert into storage.objects(bucket_id,name,owner) values('social-post-media','a5050000-0000-4000-8000-000000000002/immutable.jpg','a5050000-0000-4000-8000-000000000002');
+do $$declare n integer;begin
+ update storage.objects set metadata='{"mimetype":"image/jpeg","size":999}' where bucket_id='social-post-media' and name='a5050000-0000-4000-8000-000000000002/immutable.jpg';
+ get diagnostics n=row_count;perform pg_temp.mod_assert(n=0,'author replaced approved image bytes/metadata');
+ delete from storage.objects where bucket_id='social-post-media' and name='a5050000-0000-4000-8000-000000000002/immutable.jpg';
+ get diagnostics n=row_count;perform pg_temp.mod_assert(n=1,'author cannot delete own stored image');
+ begin insert into storage.objects(bucket_id,name,owner) values('social-post-media','a5050000-0000-4000-8000-000000000002/immutable.jpg','a5050000-0000-4000-8000-000000000002');raise exception 'old URL accepted new image bytes';exception when insufficient_privilege then null;end;
+ begin perform public.safety_media_object_key_is_new_v1('social-post-media','a5050000-0000-4000-8000-000000000004/foreign.jpg');exception when others then raise exception 'key probe failed unexpectedly';end;
+ perform pg_temp.mod_assert(not public.safety_media_object_key_is_new_v1('social-post-media','a5050000-0000-4000-8000-000000000004/foreign.jpg'),'key probe exposes another author namespace');
+end$$;
+reset role;
 select set_config('request.jwt.claim.sub','',true);
 set local role anon;
 select pg_temp.mod_assert(exists(select 1 from public.reviews where id='a5050000-0000-4000-8000-000000000020'),'visible review denied');
