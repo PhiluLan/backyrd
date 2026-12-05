@@ -173,6 +173,20 @@ begin
  end if;
  if public.safety_is_admin_v1() then return true;end if;
  if v_uid is not null and v_owner=v_uid then return true;end if;
+
+ -- Verified Spot managers retain private editing/evidence access, including
+ -- Admin-uploaded covers. Source/object provenance is checked as for public reads.
+ if p_bucket='spot-photos' and v_uid is not null then
+  if exists(select 1 from public.spots s where (s.owner_id=v_uid or s.created_by=v_uid or exists(select 1 from public.spot_claims managed where managed.spot_id=s.id and managed.user_id=v_uid and managed.status='approved'))
+   and public.safety_media_reference_for_origin_v1(s.header_photo_path,'spot-photos',v_origin)->>0=p_bucket and public.safety_media_reference_for_origin_v1(s.header_photo_path,'spot-photos',v_origin)->>1=p_path
+   and (v_owner=s.owner_id or v_owner=s.created_by or public.safety_is_admin_v1(v_owner)
+    or exists(select 1 from public.spot_claims c where c.spot_id=s.id and c.user_id=v_owner and c.status='approved')
+    or exists(select 1 from public.safety_legacy_media_bindings_v1 l where l.entity_type='spot' and l.entity_id=s.id and l.bucket_id=p_bucket and l.object_path=p_path))) then return true;end if;
+  if exists(select 1 from public.spot_photos sp join public.spots s on s.id=sp.spot_id
+   where (s.owner_id=v_uid or s.created_by=v_uid or exists(select 1 from public.spot_claims managed where managed.spot_id=s.id and managed.user_id=v_uid and managed.status='approved'))
+    and public.safety_media_reference_for_origin_v1(sp.url,'spot-photos',v_origin)->>0=p_bucket and public.safety_media_reference_for_origin_v1(sp.url,'spot-photos',v_origin)->>1=p_path
+    and (v_owner=sp.uploaded_by or public.safety_is_admin_v1(v_owner) or exists(select 1 from public.safety_legacy_media_bindings_v1 l where l.entity_type='spot_photo' and l.entity_id=public.safety_stable_entity_uuid_v1('spot_photo',sp.id::text) and l.bucket_id=p_bucket and l.object_path=p_path))) then return true;end if;
+ end if;
  -- A held asset cannot be republished merely by referencing the same key elsewhere.
  if exists(select 1 from public.safety_content_items i join public.safety_cases c on c.content_item_id=i.id
   cross join lateral unnest(i.image_urls) u

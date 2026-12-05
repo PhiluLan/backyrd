@@ -193,7 +193,7 @@ with check (bucket_id='spot-photos' and owner=auth.uid() and public.is_admin_v1(
 -- This SELECT policy grants neither uploads, mutations nor anonymous access.
 drop policy if exists safety_admin_media_inspection_v2 on storage.objects;
 create policy safety_admin_media_inspection_v2 on storage.objects for select to authenticated
-using (bucket_id in ('review-photos','profile-photos','spot-photos','social-post-media') and public.safety_is_admin_v1());
+using (bucket_id in ('review-photos','profile-photos','social-post-media') and public.safety_is_admin_v1());
 
 -- UGC publication uses new object keys. Existing app upload flows use upsert:false.
 drop policy if exists safety_ugc_media_keys_are_new_v1 on storage.objects;

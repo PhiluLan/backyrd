@@ -22,7 +22,7 @@ insert into public.reviews(id,spot_id,user_id,text) values('a5060000-0000-4000-8
 insert into storage.objects(bucket_id,name,owner,metadata) values
  ('review-photos','a5060000-0000-4000-8000-000000000020/0.jpg','a5060000-0000-4000-8000-000000000002','{"mimetype":"image/jpeg","size":64}'),
  ('profile-photos','avatar_a5060000-0000-4000-8000-000000000002_test.jpg','a5060000-0000-4000-8000-000000000002','{}'),
- ('spot-photos','a5060000-0000-4000-8000-000000000010/header.jpg','a5060000-0000-4000-8000-000000000004','{}'),
+ ('spot-photos','a5060000-0000-4000-8000-000000000010/header.jpg','a5060000-0000-4000-8000-000000000001','{}'),
  ('spot-photos','a5060000-0000-4000-8000-000000000010/orphan.jpg','a5060000-0000-4000-8000-000000000004','{}');
 update public.spots set header_photo_path='a5060000-0000-4000-8000-000000000010/header.jpg' where id='a5060000-0000-4000-8000-000000000010';
 update public.profiles set avatar_url='https://hjgcrrzfjchzqoegcywn.supabase.co/storage/v1/object/public/profile-photos/avatar_a5060000-0000-4000-8000-000000000002_test.jpg' where id='a5060000-0000-4000-8000-000000000002';
@@ -139,6 +139,7 @@ select set_config('request.jwt.claim.sub','a5060000-0000-4000-8000-000000000004'
 select set_config('request.jwt.claims','{"role":"authenticated","sub":"a5060000-0000-4000-8000-000000000004","session_id":"a5060000-0000-4000-8000-000000000004"}',true);
 set local role authenticated;
 select pg_temp.media_assert(exists(select 1 from public.spots where id='a5060000-0000-4000-8000-000000000010'),'owner cannot manage held source');
+select pg_temp.media_assert(public.safety_media_is_readable_v1('spot-photos','a5060000-0000-4000-8000-000000000010/header.jpg'),'Spot owner cannot inspect Admin-uploaded held cover');
 do $$begin
  begin perform public.spot_detail_product_profile_v1('a5060000-0000-4000-8000-000000000010','MOBILE');raise exception 'owner bypassed public detail hold';exception when no_data_found then null;end;
 end$$;
