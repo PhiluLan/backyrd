@@ -16,6 +16,7 @@ function runtime(file,{rpc,from,fetch}={}){
   const require=id=>{
    if(id.includes('supabase-js'))return {createClient:()=>client};
    if(id.includes('launch-cost-boundary'))return {consumeLaunchCostBoundary:async()=>({allowed:true})};
+   if(id.endsWith('symbol-classifier.ts'))return load('supabase/functions/_shared/safety/symbol-classifier.ts');
    if(id.endsWith('transport.ts'))return load('supabase/functions/_shared/safety/transport.ts');
    if(id.endsWith('orchestrator.ts'))return load('supabase/functions/_shared/safety/orchestrator.ts');
    if(id.endsWith('moment-media.ts'))return load('supabase/functions/_shared/safety/moment-media.ts');
@@ -43,10 +44,10 @@ test('late text completion reports a lost lease, not success',async()=>{
  const handler=runtime(text,{rpc:async(name)=>({data:name.includes('claim')?[job]:false,error:null}),fetch:async()=>Response.json({ok:true,caseId:job.case_id})});
  const body=await(await handler()).json();assert.equal(body.results[0].ok,false);assert.equal(body.results[0].leaseLost,true);
 });
-function imageSetup({human=false,changed=false,reference=job.image_reference,provider='clean',commitError=false}={}){
+function imageSetup({human=false,changed=false,reference=job.image_reference,provider='clean',commitError=false,symbol='clean'}={}){
  const calls=[],requests=[];const row={case_status:human?'decided':'queued',decision_source:human?'human':'automated_shadow',decided_by:human?actor:null,content:{id:job.content_item_id,entity_type:'review',entity_id:review,actor_user_id:actor,lifecycle_status:'live',content_hash:changed?'snapshot-b':'snapshot-a',content_type:'review',text_content:'An experience'},policy:{id:'policy',status:'shadow',version:'fixture',policy:{}}};
  const builder={select(){return this},eq(){return this},single:async()=>({data:row,error:null})};
- const handler=runtime(image,{from:()=>builder,rpc:async(name,args)=>{calls.push({name,args});return {data:name.includes('claim')?[{...job,image_reference:reference}]:name.includes('record')?{accepted:true,caseStatus:'decided',finalAction:'allow'}:true,error:name.includes('record')&&commitError?{code:'fixture'}:null}},fetch:async(url)=>{requests.push(String(url));if(String(url).includes('/storage/'))return new Response(new Uint8Array([255,216,255,0]));return Response.json({model:'fixture',results:[provider==='invalid'?{flagged:'false'}:{flagged:false,categories:{harassment:false},category_scores:{harassment:.001}}]})}});
+ const handler=runtime(image,{from:()=>builder,rpc:async(name,args)=>{calls.push({name,args});return {data:name.includes('claim')?[{...job,image_reference:reference}]:name.includes('record')?{accepted:true,caseStatus:'decided',finalAction:'allow'}:true,error:name.includes('record')&&commitError?{code:'fixture'}:null}},fetch:async(url)=>{requests.push(String(url));if(String(url).includes('/responses'))return Response.json({output_text:JSON.stringify(symbol==='invalid'?{}:{matched:symbol==='harmful',category:symbol==='harmful'?'hate_symbol':'none',confidence:.99,context:symbol==='harmful'?'supportive':'none',symbols:[],reason_codes:[]})});if(String(url).includes('/storage/'))return new Response(new Uint8Array([255,216,255,0]));return Response.json({model:'fixture',results:[provider==='invalid'?{flagged:'false'}:{flagged:false,categories:{harassment:false},category_scores:{harassment:.001}}]})}});
  return {handler,calls,requests};
 }
 for(const options of [{human:true},{changed:true}])test(`image does not inspect removed/human/stale content ${JSON.stringify(options)}`,async()=>{
@@ -63,4 +64,12 @@ test('database failure cannot produce a successful image result',async()=>{
 });
 test('valid image records the snapshot-bound transaction then its owned job',async()=>{
  const r=imageSetup();const body=await(await r.handler()).json();assert.equal(body.results[0].ok,true);const record=r.calls.find(c=>c.name.includes('record'));assert.equal(record.args.p_expected_content_hash,job.content_hash);assert.equal(record.args.p_lease.jobId,job.job_id);assert.equal(r.calls.at(-1).args.p_success,true);
+});
+
+for(const symbol of ['invalid','harmful'])test(`image symbol ${symbol} cannot become a clean automated clearance`,async()=>{
+ const r=imageSetup({symbol});await(await r.handler()).json();
+ const record=r.calls.find(c=>c.name.includes('record')&&c.args.p_decision);
+ assert.equal(record.args.p_decision.caseStatus,'needs_review');
+ assert.equal(record.args.p_signals.some(s=>s.signal_type==='image_symbol_classifier'&&s.flagged),true);
+ if(symbol==='invalid')assert.equal(record.args.p_signals.find(s=>s.signal_type==='image_symbol_classifier').error_code,'symbol_classifier_invalid_json');
 });

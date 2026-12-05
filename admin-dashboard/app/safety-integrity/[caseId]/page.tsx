@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
+import { resolveAdminSafetyMedia } from "@/lib/safetyMedia";
 import { supabase } from "@/lib/supabaseClient";
 
 function moderationDecisionError(message:string):string{
@@ -17,6 +18,7 @@ function moderationDecisionError(message:string):string{
 type R = Record<string, unknown>;
 type Detail = {
   case: R;
+  source_review_case_id?: string | null;
   content: R;
   actor: R | null;
   signals: R[];
@@ -191,6 +193,8 @@ export default function Page() {
   const caseId=params?.caseId ?? "";
   const [detail,setDetail]=useState<Detail|null>(null);
   const [loading,setLoading]=useState(true);
+  const [mediaUrls,setMediaUrls]=useState<string[]>([]);
+  const [mediaUnavailable,setMediaUnavailable]=useState(false);
   const [error,setError]=useState("");
   const [priority,setPriority]=useState(0);
   const [priorityNote,setPriorityNote]=useState("");
@@ -203,10 +207,11 @@ export default function Page() {
   const [distribution,setDistribution]=useState<DistributionDetail|null>(null);
 
   async function load() {
-    setLoading(true); setError("");
+    setLoading(true); setError("");setMediaUrls([]);setMediaUnavailable(false);
     const {data,error}=await supabase.rpc("safety_admin_case_detail_v1",{p_case_id:caseId});
     if(error){setError(error.message);setDetail(null);setDistribution(null);} else {
       const d=data as Detail;setDetail(d);setPriority(n(d.case.priority));
+      try{setMediaUrls(await resolveAdminSafetyMedia(d.content));}catch{setMediaUnavailable(true);}
       const contentItemId=t(d.content.id,"");
       if(contentItemId){
         const distributionResult=await supabase.rpc("distribution_trust_admin_detail_v1",{p_content_item_id:contentItemId});
@@ -227,7 +232,7 @@ export default function Page() {
     setSavingPriority(false); if(error){setError(error.message);return;} setPriorityNote(""); await load();
   }
   async function saveDecision(){
-    if(needsReload||!detail||!decision||decisionNote.trim().length<10||(decision!=="allow"&&!decisionCategory)) return;
+    if(needsReload||mediaUnavailable||!detail||!decision||decisionNote.trim().length<10||(decision!=="allow"&&!decisionCategory)) return;
     setSavingDecision(true);setError("");
     const rpc=t(detail.content.entity_type,"")==="spot_owner_change"?"safety_admin_decide_v1":"safety_admin_decide_user_content_v2";
     const integrityCase=detail.signals.some(isIntegritySignal) || t(detail.case.explanation_code,"")==="REVIEW_INTEGRITY_SIGNAL";
@@ -256,14 +261,16 @@ export default function Page() {
     {error?<div className="by-card" style={{padding:16,marginBottom:18,color:"#ff8585"}}>{error}</div>:null}
 
     <section className="by-card moderation-summary" style={{padding:22,marginBottom:18,display:"grid",gap:12,background:"linear-gradient(135deg,rgba(255,79,139,.08),rgba(255,255,255,.02))"}}>
-      {(integrityCase?[["Status",dict(STATUS,c.case_status)],["Falltyp","Review Integrity"],["Integrity-Risiko",highRiskIntegrity?"Hohes Risiko":"Auffällig"],["Automatische Reaktion","Nur menschliche Prüfung"]]:[["Status",dict(STATUS,c.case_status)],["Dringlichkeit",sev.label],["Vermutetes Thema",cat],["System-Empfehlung",dict(ACTION,c.final_action)]]).map(([a,b])=><div key={a} style={{padding:15,borderRadius:15,background:"rgba(0,0,0,.2)",border:"1px solid rgba(255,255,255,.07)"}}><div className="by-muted by-small">{a}</div><strong style={{display:"block",marginTop:7,fontSize:17,lineHeight:1.35}}>{b}</strong></div>)}
+      {(integrityCase?[["Status",dict(STATUS,c.case_status)],["Falltyp","Review Integrity"],["Integrity-Risiko",highRiskIntegrity?"Hohes Risiko":"Auffällig"],["Automatische Reaktion","Nur menschliche Prüfung"]]:[["Status",dict(STATUS,c.case_status)],["Dringlichkeit",sev.label],["Vermutetes Thema",cat],["Nächster Schritt",c.case_status==="needs_review"?"Menschlich prüfen":dict(ACTION,c.final_action)]]).map(([a,b])=><div key={a} style={{padding:15,borderRadius:15,background:"rgba(0,0,0,.2)",border:"1px solid rgba(255,255,255,.07)"}}><div className="by-muted by-small">{a}</div><strong style={{display:"block",marginTop:7,fontSize:17,lineHeight:1.35}}>{b}</strong></div>)}
     </section>
 
     <div className="moderation-columns" style={{display:"grid",gap:18,alignItems:"start"}}>
       <main style={{display:"grid",gap:18}}>
         <Card title="Was wurde veröffentlicht?" subtitle="Das ist der Inhalt, den Nutzer in Backyrd sehen.">
           <div style={{padding:20,borderRadius:17,background:"rgba(0,0,0,.24)",border:"1px solid rgba(255,255,255,.07)",fontSize:18,lineHeight:1.65,whiteSpace:"pre-wrap"}}>{body}</div>
-          {images.length?<div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(260px,1fr))",gap:12}}>{images.map((img,i)=>{const ref=t(img);return ref.startsWith("https://")?<a key={ref+i} href={ref} target="_blank" rel="noreferrer"><img src={ref} alt={`Zu prüfendes Bild ${i+1}`} style={{display:"block",width:"100%",height:320,objectFit:"contain",background:"#070708",borderRadius:16}}/></a>:<div key={ref+i} className="by-muted" style={{padding:18,border:"1px dashed rgba(255,255,255,.1)",borderRadius:14}}>Geschütztes Bild – kann hier noch nicht direkt angezeigt werden.</div>})}</div>:<div className="by-muted">Dieser Inhalt enthält keine Bilder.</div>}
+          {mediaUnavailable?<div role="alert" style={{color:"#ffbd63"}}>Die Bildbelege konnten nicht vollständig geladen werden. Lade den Fall erneut; bis dahin ist keine Entscheidung möglich.</div>:null}
+          {images.length?<div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(220px,1fr))",gap:12}}>{mediaUrls.map((url,i)=><a key={url} href={url} target="_blank" rel="noreferrer"><img src={url} alt={`Zu prüfendes Bild ${i+1}`} onError={()=>setMediaUnavailable(true)} style={{display:"block",width:"100%",height:320,objectFit:"contain",background:"#070708",borderRadius:16}}/></a>)}</div>:<div className="by-muted">Dieser Inhalt enthält keine Bilder.</div>}
+          {typeof detail.source_review_case_id==="string"?<div className="by-card" style={{padding:16}}><strong>Dieser Moment stammt aus einem Review.</strong><p>Eine Maßnahme gegen den Moment allein betrifft nicht das ursprüngliche Review. Prüfe bei einer Beschimpfung auch die Quelle.</p><Link href={`/safety-integrity/${detail.source_review_case_id}`}>Ursprüngliches Review prüfen →</Link></div>:null}
         </Card>
 
         <Card title={integrityCase?"Warum wurde die Bewertung markiert?":"Warum wurde der Fall markiert?"} subtitle={integrityCase?"Review Integrity analysiert Verhaltensmuster. Ein Signal allein beweist keine Manipulation.":"Eine verständliche Zusammenfassung der automatischen Prüfung."}>
@@ -275,7 +282,7 @@ export default function Page() {
           {contentSafetySignals.length?<details style={{padding:14,borderRadius:14,border:"1px solid rgba(255,255,255,.07)",background:"rgba(255,255,255,.018)"}}><summary className="by-muted by-small" style={{cursor:"pointer",fontWeight:800}}>Zusätzliche Content-Safety-Signale ({contentSafetySignals.length})</summary><pre style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere",fontSize:11,color:"#aeb4bf"}}>{pretty(contentSafetySignals)}</pre></details>:null}</>:<>
           <div style={{display:"grid",gridTemplateColumns:"minmax(0,1fr) minmax(220px,.4fr)",gap:14}}>
             <div style={{padding:18,borderRadius:16,border:`1px solid ${sev.color}33`,background:`${sev.color}0d`}}><strong style={{display:"block",fontSize:19,color:sev.color,marginBottom:8}}>{sev.label}e Auffälligkeit</strong><div style={{lineHeight:1.6}}>{why}</div><div className="by-muted" style={{marginTop:10}}>{sev.text}</div></div>
-            <div style={{padding:18,borderRadius:16,background:"rgba(255,255,255,.025)",border:"1px solid rgba(255,255,255,.07)"}}><div className="by-muted by-small">Sicherheit der Einschätzung</div><strong style={{display:"block",marginTop:7,fontSize:27}}>{Math.round(n(c.final_confidence)*100)}%</strong><div className="by-muted by-small" style={{marginTop:5}}>Das ist die Sicherheit der automatischen Einordnung, keine Schuldzuweisung.</div></div>
+            <div style={{padding:18,borderRadius:16,background:"rgba(255,255,255,.025)",border:"1px solid rgba(255,255,255,.07)"}}><div className="by-muted by-small">Einordnung im Zusammenhang</div><strong style={{display:"block",marginTop:7,fontSize:27}}>Menschlich prüfen</strong><div className="by-muted by-small" style={{marginTop:5}}>Automatische Hinweise ersetzen keine menschliche Beurteilung.</div></div>
           </div>
           {detail.signals.map((s,i)=><div key={t(s.id,`signal-${i}`)} style={{padding:15,borderRadius:14,border:"1px solid rgba(255,255,255,.07)",background:"rgba(255,255,255,.018)"}}><div className="by-muted by-small" style={{marginBottom:6}}>{s.source_content_hash===content.content_hash ? "Prüfung dieses Inhaltsstands" : s.source_content_hash ? "Prüfung eines früheren Inhaltsstands" : "Historische Prüfung · Inhaltsstand nicht nachweisbar"}</div><strong>{s.flagged===true?`Die Prüfung hat mögliche Hinweise auf ${dict(CATEGORY,s.category??s.policy_category,"einen Regelverstoß")} erkannt.`:"Die automatische Prüfung hat kein eindeutiges Verbot erkannt."}</strong><div className="by-muted by-small" style={{marginTop:6}}>Quelle: {dict(SOURCE,s.provider??s.signal_type,"Automatische Prüfung")}</div></div>)}</>}
         </Card>
@@ -309,7 +316,7 @@ export default function Page() {
           {decision&&decision!=="allow"?<label>Grund der Maßnahme<select aria-label="Grund der Maßnahme" value={decisionCategory} onChange={e=>setDecisionCategory(e.target.value)} style={{width:"100%",padding:12,marginTop:8,background:"#1d1d22",color:"inherit",borderRadius:12}}><option value="">Bitte auswählen …</option>{Object.entries(CATEGORY).filter(([key])=>key!=="none"&&key!=="harassment_and_bullying").map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>:null}
           {needsReload?<button type="button" className="by-btn by-btn-soft" onClick={()=>void load()}>Aktuellen Stand laden</button>:null}
           <textarea rows={5} value={decisionNote} onChange={e=>setDecisionNote(e.target.value)} maxLength={2000} placeholder="Begründe die Entscheidung für die betroffene Person (mindestens 10 Zeichen) …" style={{width:"100%",borderRadius:13,border:"1px solid rgba(255,255,255,.1)",background:"rgba(255,255,255,.035)",color:"inherit",padding:13,font:"inherit"}}/>
-          <button className="by-btn by-btn-blue" disabled={needsReload||savingDecision||!decision||decisionNote.trim().length<10||(decision!=="allow"&&!decisionCategory)} onClick={()=>void saveDecision()}>{savingDecision?"Wird gespeichert …":"Entscheidung speichern"}</button>
+          <button className="by-btn by-btn-blue" disabled={needsReload||mediaUnavailable||savingDecision||!decision||decisionNote.trim().length<10||(decision!=="allow"&&!decisionCategory)} onClick={()=>void saveDecision()}>{savingDecision?"Wird gespeichert …":"Entscheidung speichern"}</button>
         </Card>
 
         <Card title="Priorität" subtitle="Steuert, wie weit oben der Fall in der Warteschlange erscheint.">

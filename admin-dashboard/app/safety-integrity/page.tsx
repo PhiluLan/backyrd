@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
+import { resolveAdminSafetyMedia } from "@/lib/safetyMedia";
 import { supabase } from "@/lib/supabaseClient";
 
 type ConsoleView = "cases" | "reports" | "appeals";
@@ -124,6 +125,8 @@ type AppealDraft = {
   reviewerNote: string;
   contentHash: string;
   evidenceText: string;
+  mediaUrls: string[];
+  mediaUnavailable: boolean;
 } | null;
 
 const CASE_STATUS_OPTIONS: Array<{
@@ -627,7 +630,10 @@ export default function SafetyIntegrityPage() {
       setError("Die aktuellen Belege konnten nicht geladen werden. Bitte öffne den Einspruch erneut.");
       return;
     }
+    let mediaUrls:string[]=[];let mediaUnavailable=false;
+    try{mediaUrls=await resolveAdminSafetyMedia(content);}catch{mediaUnavailable=true;}
     setAppealDraft({
+      mediaUrls,mediaUnavailable,
       row,
       outcome,
       contentHash: content.content_hash,
@@ -643,7 +649,7 @@ export default function SafetyIntegrityPage() {
   }
 
   async function submitAppealDecision() {
-    if (!appealDraft) return;
+    if (!appealDraft || appealDraft.mediaUnavailable) return;
 
     const {
       row,
@@ -2180,6 +2186,8 @@ export default function SafetyIntegrityPage() {
                 {appealDraft.row.statement}
                 <p style={{ fontWeight: 700, marginTop: 16 }}>Aktueller Inhalt</p>
                 <p style={{ whiteSpace: "pre-wrap" }}>{appealDraft.evidenceText}</p>
+                {appealDraft.mediaUnavailable?<p role="alert">Die Bildbelege konnten nicht geladen werden. Öffne den Einspruch erneut; bis dahin ist keine Entscheidung möglich.</p>:null}
+                {appealDraft.mediaUrls.map((url,index)=><img key={url} src={url} alt={`Bildbeleg ${index+1}`} style={{width:"100%",maxHeight:320,objectFit:"contain"}} onError={()=>setAppealDraft(d=>d?{...d,mediaUnavailable:true}:d)}/>)}
                 <a href={`/safety-integrity/${appealDraft.row.case_id}`}>Fallakte mit allen Belegen öffnen →</a>
               </div>
             </div>
@@ -2285,7 +2293,7 @@ export default function SafetyIntegrityPage() {
                 onClick={() => void submitAppealDecision()}
                 disabled={
                   Boolean(workingId) ||
-                  appealDraft.reviewerNote.trim().length < 10 || appealDraft.reviewerNote.trim().length > 2000 ||
+                  appealDraft.mediaUnavailable || appealDraft.reviewerNote.trim().length < 10 || appealDraft.reviewerNote.trim().length > 2000 ||
                   (appealDraft.outcome === "modified" &&
                     !appealDraft.replacementAction)
                 }

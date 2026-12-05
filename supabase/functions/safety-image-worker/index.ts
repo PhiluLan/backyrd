@@ -1,3 +1,4 @@
+import { evaluateProhibitedSymbols } from "../_shared/safety/symbol-classifier.ts";
 import { safetyBackendFetch } from "../_shared/safety/transport.ts";
 import { consumeLaunchCostBoundary } from "../_shared/launch-cost-boundary.ts";
 import {
@@ -393,21 +394,39 @@ Deno.serve(async (request) => {
 
       const started = Date.now();
 
-      const response = await fetch(
-        "https://api.openai.com/v1/moderations",
-        {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${openaiKey}`,
-            "Content-Type": "application/json",
+      const [response, symbolEvaluation] = await Promise.all([
+        fetch(
+          "https://api.openai.com/v1/moderations",
+          {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${openaiKey}`,
+              "Content-Type": "application/json",
+            },
+            signal: AbortSignal.timeout(10_000),
+            body: JSON.stringify({
+              model: "omni-moderation-latest",
+              input: moderationInput,
+            }),
           },
-          signal: AbortSignal.timeout(10_000),
-          body: JSON.stringify({
-            model: "omni-moderation-latest",
-            input: moderationInput,
-          }),
-        },
-      );
+        ),
+
+        evaluateProhibitedSymbols({ openaiKey, imageUrls: [prepared.dataUrl] })
+          .catch(() => ({
+            signal: {
+              checked: false,
+              matched: false,
+              category: "none",
+              confidence: 0,
+              symbols: [],
+              context: "none",
+              reasonCodes: [],
+            } as import("../_shared/safety/orchestrator.ts").ImageSymbolSignal,
+            raw: null,
+            latency: 0,
+            error: "symbol_classifier_unavailable",
+          })),
+      ]);
 
       const raw = await response.json().catch(() => null);
 
@@ -447,7 +466,13 @@ Deno.serve(async (request) => {
         contentType: content.content_type,
         textContent: content.text_content,
         hasImages: true,
+        imageSymbolSignal: symbolEvaluation.signal,
       });
+      if (symbolEvaluation.error) {
+        decision.caseStatus = "needs_review";
+        decision.finalAction = "allow_log";
+        decision.reasonCodes.push("SYMBOL_CLASSIFIER_UNAVAILABLE");
+      }
 
       const recorded = await admin.rpc(
         "safety_record_automated_evaluation_v2",
@@ -466,6 +491,22 @@ Deno.serve(async (request) => {
             flagged: moderation.flagged,
             raw_response: raw,
             latency_ms: latency,
+          }, {
+            signal_type: "image_symbol_classifier",
+            provider: "openai",
+            model: "gpt-5-mini",
+            categories: {
+              prohibited_symbol: symbolEvaluation.signal.matched,
+              category: symbolEvaluation.signal.category,
+              context: symbolEvaluation.signal.context,
+              checked: symbolEvaluation.signal.checked,
+            },
+            scores: { prohibited_symbol: symbolEvaluation.signal.confidence },
+            flagged: symbolEvaluation.signal.matched ||
+              !!symbolEvaluation.error,
+            error_code: symbolEvaluation.error,
+            latency_ms: symbolEvaluation.latency,
+            raw_response: symbolEvaluation.raw,
           }],
           p_metadata: {
             evaluation_type: "image_multimodal",

@@ -32,6 +32,8 @@ test('all automatic image sources reject foreign origins, traversal and private 
  assert.deepEqual(safetyStorageReference(`${reviewId}/photo.jpg`,source),{bucket:'review-photos',path:`${reviewId}/photo.jpg`});
  for(const value of ['http://169.254.169.254/metadata','http://localhost/image.png',`https://foreign.invalid/storage/v1/object/public/review-photos/${reviewId}/photo.jpg`,`${storageOrigin}/storage/v1/object/public/profile-photos/${actorId}/photo.jpg`,`${actorId}/foreign.jpg`,`${reviewId}/../foreign.jpg`])assert.throws(()=>safetyStorageReference(value,source));
  assert.throws(()=>safetyStorageReference('file:///etc/passwd',source));
+ assert.deepEqual(safetyStorageReference(`avatar_${actorId}_fixture`,{...source,entityType:'profile'}),{bucket:'profile-photos',path:`avatar_${actorId}_fixture`});
+ assert.throws(()=>safetyStorageReference(`avatar_${reviewId}_fixture`,{...source,entityType:'profile'}));
  assert.deepEqual(safetyStorageReference(`${actorId}/avatar.jpg`,{...source,entityType:'profile'}),{bucket:'profile-photos',path:`${actorId}/avatar.jpg`});
 });
 

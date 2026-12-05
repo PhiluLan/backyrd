@@ -1626,3 +1626,76 @@ end;
 $$;
 
 notify pgrst, 'reload schema';
+
+CREATE OR REPLACE FUNCTION "public"."safety_admin_case_detail_v1"("p_case_id" "uuid") RETURNS "jsonb"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public', 'pg_catalog'
+    AS $$
+declare
+  v_result jsonb;
+begin
+  if auth.uid() is null
+     or public.safety_is_admin_v1(auth.uid()) is not true then
+    raise exception 'admin_access_required' using errcode = '42501';
+  end if;
+
+  select jsonb_build_object(
+    'case', to_jsonb(c),
+    'content', to_jsonb(i)||jsonb_build_object('source_review_id',sp.review_id),
+    'source_review_case_id', (select rc.id from public.safety_cases rc join public.safety_content_items ri on ri.id=rc.content_item_id where ri.entity_type='review' and ri.entity_id=sp.review_id order by rc.created_at desc,rc.id desc limit 1),
+    'actor', case when p.id is null then null else jsonb_build_object(
+      'id', p.id,
+      'display_name', coalesce(p.display_name, nullif(trim(concat_ws(' ', p.first_name, p.last_name)), ''), p.username, 'Unbekannter Nutzer'),
+      'username', p.username,
+      'avatar_url', p.avatar_url,
+      'is_admin', coalesce(p.is_admin, false)
+    ) end,
+    'signals', coalesce((select jsonb_agg(to_jsonb(s) order by s.created_at desc) from public.safety_signals s where s.case_id = c.id), '[]'::jsonb),
+    'decision_events', coalesce((select jsonb_agg(to_jsonb(d) order by d.created_at desc) from public.safety_decision_events d where d.case_id = c.id), '[]'::jsonb),
+    'reports', coalesce((select jsonb_agg(to_jsonb(r) order by r.created_at desc) from public.safety_user_reports r where r.case_id = c.id), '[]'::jsonb),
+    'appeals', coalesce((select jsonb_agg(to_jsonb(a) order by a.submitted_at desc) from public.safety_appeals a where a.case_id = c.id), '[]'::jsonb),
+    'text_jobs', coalesce((select jsonb_agg(to_jsonb(j) order by j.created_at desc) from public.safety_text_evaluation_jobs j where j.case_id = c.id), '[]'::jsonb),
+    'image_jobs', coalesce((select jsonb_agg(to_jsonb(j) order by j.image_index asc, j.created_at desc) from public.safety_image_evaluation_jobs j where j.case_id = c.id), '[]'::jsonb)
+  )
+  into v_result
+  from public.safety_cases c
+  join public.safety_content_items i on i.id = c.content_item_id
+  left join public.social_posts sp on i.entity_type='social_post' and sp.id=i.entity_id
+  left join public.profiles p on p.id = i.actor_user_id
+  where c.id = p_case_id;
+
+  if v_result is null then
+    raise exception 'case_not_found' using errcode = 'P0002';
+  end if;
+
+  return v_result;
+end;
+$$;
+
+-- Admins can sign short-lived media URLs to inspect hidden evidence; no public grant.
+create policy safety_admin_media_inspection_v2 on storage.objects for select to authenticated
+ using(bucket_id in ('review-photos','profile-photos','social-post-media') and public.safety_is_admin_v1());
+notify pgrst, 'reload schema';
+
+-- Media rows are written after the post row. Their attachments must be canonical
+-- immediately, including callers that never invoke the legacy notification RPC.
+create or replace function public.safety_refresh_moment_registry_media_v2()
+returns trigger language plpgsql security definer set search_path=pg_catalog,public as $$
+declare v_id uuid;v_post public.social_posts%rowtype;v_images text[];v_lifecycle text;
+begin
+ for v_id in select distinct id from unnest(case tg_op when 'INSERT' then array[new.post_id] when 'DELETE' then array[old.post_id] else array[old.post_id,new.post_id] end) id loop
+  select * into v_post from public.social_posts where id=v_id;
+  if not found then continue;end if;
+  select coalesce(array_agg(coalesce(nullif(btrim(storage_path),''),nullif(btrim(public_url),'')) order by sort_order,id) filter(where coalesce(nullif(btrim(storage_path),''),nullif(btrim(public_url),'')) is not null),'{}'::text[]) into v_images from public.social_post_media where post_id=v_id;
+  select lifecycle_status into v_lifecycle from public.safety_content_items where entity_type='social_post' and entity_id=v_id;
+  perform public.safety_upsert_registry_item_v2('moment','social_post',v_id,v_post.user_id,v_post.spot_id,
+   concat_ws(E'\n',nullif(btrim(v_post.caption),''),nullif(array_to_string(v_post.mood_tags,' · '),'')),v_images,'de-CH',
+   jsonb_build_object('source_table','social_post_media','source_operation',tg_op),
+   coalesce(v_lifecycle,case v_post.status when 'hidden' then 'hidden' when 'deleted' then 'removed' else 'live' end));
+ end loop;
+ return case when tg_op='DELETE' then old else new end;
+end;$$;
+revoke all on function public.safety_refresh_moment_registry_media_v2() from public,anon,authenticated,service_role;
+create trigger trg_safety_registry_moment_media_v2 after insert or update or delete on public.social_post_media
+ for each row execute function public.safety_refresh_moment_registry_media_v2();
+notify pgrst, 'reload schema';

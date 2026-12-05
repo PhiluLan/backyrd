@@ -101,7 +101,13 @@ export function safetyStorageReference(value: string, input: {
     : input.entityType === "profile"
     ? input.actorId
     : null;
-  if (owner && (!UUID.test(owner) || !path.startsWith(`${owner}/`))) {
+  if (
+    owner &&
+    (!UUID.test(owner) ||
+      !(path.startsWith(`${owner}/`) ||
+        (input.entityType === "profile" &&
+          path.startsWith(`avatar_${owner}_`))))
+  ) {
     throw new Error("media_outside_source");
   }
   return { bucket, path };
