@@ -467,9 +467,11 @@ export function validateDecisionProductReplay(input: DecisionProductBuildInput, 
   }
   // A replay cannot revive an option that is no longer eligible or open in the
   // current canonical evaluation (including moderation and availability).
-  for (const candidate of response.candidates.filter(item => item.rank !== null)) {
-    const fresh = current.response.candidates.find(item => item.spotId === candidate.spotId && item.rank !== null);
-    if (!fresh || fresh.tier !== candidate.tier || fresh.actualAvailability !== candidate.actualAvailability
+  for (const candidate of response.candidates) {
+    const fresh = current.response.candidates.find(item => item.spotId === candidate.spotId);
+    if (!fresh || candidate.rank !== null && fresh.rank === null
+      || fresh.contextualReject !== candidate.contextualReject
+      || fresh.tier !== candidate.tier || fresh.actualAvailability !== candidate.actualAvailability
       || canonicalJson(fresh.failedHardConstraints) !== canonicalJson(candidate.failedHardConstraints)
       || canonicalJson(fresh.unknownHardConstraints) !== canonicalJson(candidate.unknownHardConstraints)) {
       throw new Error("product_idempotency_replay_eligibility_changed");
