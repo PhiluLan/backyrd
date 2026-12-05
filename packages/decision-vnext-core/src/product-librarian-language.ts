@@ -51,6 +51,7 @@ export const LIBRARIAN_PROPERTY_SOURCE_ALIASES: Readonly<Partial<Record<LunaFact
     "participation.entry_mode": ["participation.booking"],
     "participation.expertise": ["sport.level"],
     "participation.requirement": ["stay.minimum_nights"],
+    "participation.permission": ["participation.audience"],
     "experience.activity": ["food.drink"],
     "food.drink": ["experience.activity"],
     "experience.character": ["atmosphere.character"],

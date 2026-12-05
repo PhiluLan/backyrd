@@ -909,6 +909,140 @@
           ]
         }
       }
+    },
+    {
+      "id": "accept-sauna",
+      "query": "Am Mittwoch um 17 Uhr suche ich in Basel eine Sauna, die für externe Gäste zugänglich ist.",
+      "reference": {
+        "now": "2026-12-05T17:16:38.329Z",
+        "timezone": "Europe/Zurich"
+      },
+      "raw": {
+        "meaning": {
+          "facts": [
+            {
+              "id": "place",
+              "modality": "REQUIRED",
+              "basis": "EXPLICIT",
+              "subjectIds": [],
+              "key": "location.destination",
+              "value": {
+                "text": "Basel"
+              }
+            },
+            {
+              "id": "goal",
+              "modality": "REQUIRED",
+              "basis": "EXPLICIT",
+              "subjectIds": [],
+              "key": "offer.kind",
+              "value": {
+                "text": "SAUNA"
+              }
+            },
+            {
+              "id": "when",
+              "modality": "REQUIRED",
+              "basis": "EXPLICIT",
+              "subjectIds": [],
+              "key": "time.visit_intent",
+              "value": {
+                "kind": "NEXT_WEEKDAY",
+                "weekday": "WEDNESDAY"
+              }
+            },
+            {
+              "id": "goal_time",
+              "modality": "REQUIRED",
+              "basis": "EXPLICIT",
+              "subjectIds": [],
+              "key": "time.clock_start",
+              "value": {
+                "time": "17:00",
+                "operator": "EQ",
+                "timezone": "Europe/Zurich"
+              }
+            },
+            {
+              "id": "access",
+              "modality": "REQUIRED",
+              "basis": "EXPLICIT",
+              "subjectIds": [],
+              "key": "participation.permission",
+              "value": {
+                "text": "public_access"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "accept-family",
+      "query": "Am Mändig am zwöi am Namittag wott ich mit mim füüfjährige Sohn z Basel öppis dinne undernäh.",
+      "reference": {
+        "now": "2026-12-05T17:16:38.329Z",
+        "timezone": "Europe/Zurich"
+      },
+      "raw": {
+        "meaning": {
+          "facts": [
+            {
+              "id": "place",
+              "modality": "REQUIRED",
+              "basis": "EXPLICIT",
+              "subjectIds": [],
+              "key": "location.destination",
+              "value": {
+                "text": "Basel"
+              }
+            },
+            {
+              "id": "when",
+              "modality": "REQUIRED",
+              "basis": "EXPLICIT",
+              "subjectIds": [],
+              "key": "time.visit_intent",
+              "value": {
+                "kind": "DAYS_FROM_TODAY",
+                "days": 2
+              }
+            },
+            {
+              "id": "goal",
+              "modality": "REQUIRED",
+              "basis": "EXPLICIT",
+              "subjectIds": [],
+              "key": "experience.activity",
+              "value": {
+                "text": "offene Entdeckung"
+              }
+            },
+            {
+              "id": "children",
+              "modality": "CONTEXT",
+              "basis": "EXPLICIT",
+              "subjectIds": [],
+              "key": "people.relationship",
+              "value": {
+                "text": "son"
+              }
+            },
+            {
+              "id": "age",
+              "modality": "CONTEXT",
+              "basis": "EXPLICIT",
+              "subjectIds": [],
+              "key": "people.age",
+              "value": {
+                "amount": 5,
+                "operator": "EQ",
+                "unit": "YEARS"
+              }
+            }
+          ]
+        }
+      }
     }
   ]
 }

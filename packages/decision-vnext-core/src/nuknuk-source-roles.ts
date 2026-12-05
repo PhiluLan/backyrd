@@ -17,7 +17,7 @@ export function normalizeNuknukSourceRoles(query:string,meaning:Value):Value {
         && meaning.logic.children.every(c=>object(c)&&c.kind==="FACT");
     const independentVisit=simpleLogic && (!Array.isArray(meaning.entities)
         || meaning.entities.filter(e=>object(e)&&e.kind==="ACTIVITY").length<=1);
-    const selfGuided=independentVisit && /\bohne\s+(?:eine\s+)?Führung\b/iu.test(query)
+    const selfGuided=independentVisit && /\b(?:ohne\s+(?:eine\s+)?Führung|auf eigene Faust|selbst(?:ständig|ändig) besichtigen)\b/iu.test(query)
         && !/["„“«»]|\b(?:nicht|wahlweise|optional|egal|oder|wenn|falls)\b/iu.test(query);
     const facts=original.map(f=>{
         // Company remains exact input context. Known capacity limits and
@@ -31,17 +31,16 @@ export function normalizeNuknukSourceRoles(query:string,meaning:Value):Value {
         if(f.key==="experience.activity"&&["working","work","remote_work"].includes(text))
             return {...f,value:{text:"coworking"}};
         if(f.key==="experience.activity"&&text==="hiking")return {...f,value:{text:"hike"}};
-        if(plain&&independentVisit&&f.key==="experience.activity"&&text==="indoor_activity"
-            && /\b(?:drinnen|dinne|innen)\b/iu.test(query))
+        if(plain&&independentVisit&&f.key==="experience.activity"
+            && (text==="indoor_activity"||librarianConcept(text)==="open_discovery")
+            && /\b(?:drinnen|dinne|innen)\b/iu.test(query)
+            && !/\b(?:möglichst|bevorzugt|optional|wahlweise)\b/iu.test(query))
             return {...f,key:/\b(?:Kind(?:er[n]?)?|Sohn|Tochter)\b/iu.test(query)?"condition.children":"experience.activity",
                 value:{text:/\b(?:Kind(?:er[n]?)?|Sohn|Tochter)\b/iu.test(query)?"children_activity":"open_discovery"}};
         if(f.key==="participation.permission"&&["hounds_allowed","dog_allowed"].includes(text)
             && /\bHund(?:e)?\b/iu.test(query))return {...f,value:{text:"dogs_allowed"}};
         if(selfGuided&&f.key==="participation.format"&&text==="guided"&&f.modality==="REQUIRED")
             return {...f,value:{text:"self_guided"}};
-        if(f.key==="participation.permission"&&text==="public_access"
-            && /\b(?:öffentlich zugänglich|für externe Gäste zugänglich)\b/iu.test(query))
-            return {...f,key:"participation.audience",value:{text:"Öffentlich zugänglich"}};
         if(work&&f.key==="participation.accessibility"&&text==="remote_work")
             return {...f,key:"experience.activity",value:{text:"coworking"}};
         if(plain&&f.key==="participation.permission"&&librarianConcept(f.value.text)==="wifi"
@@ -58,7 +57,16 @@ export function normalizeNuknukSourceRoles(query:string,meaning:Value):Value {
     });
     // Literal compound intents must not collapse to a broader venue visit.
     // These additions are limited to one unqualified visit and preserve scope.
-    if(plain&&independentVisit&&meaning.logic==null&&!/\b(?:oder|alternativ|wahlweise|egal)\b/iu.test(query)){
+    if(selfGuided&&meaning.logic==null&&!facts.some(f=>object(f)&&f.key==='participation.format')
+        &&(!Array.isArray(meaning.bindings)||!meaning.bindings.length)){
+        const goals=facts.filter(f=>object(f)&&['experience.activity','offer.kind'].includes(String(f.key))&&f.modality==='REQUIRED');
+        if(goals.length===1){
+            const occupied=new Set(facts.filter(object).map(f=>f.id));
+            let id='sourceIndependentVisit';while(occupied.has(id))id+='_';
+            facts.push({id,key:'participation.format',value:{text:'self_guided'},subjectIds:(goals[0] as Value).subjectIds,modality:'REQUIRED',basis:'EXPLICIT'});
+        }
+    }
+    if(plain&&independentVisit&&meaning.logic==null&&!/\b(?:oder|alternativ|wahlweise|egal|möglichst|bevorzugt|optional)\b/iu.test(query)){
         const occupied=new Set([...facts,...(Array.isArray(meaning.entities)?meaning.entities:[])].filter(object).map(f=>f.id));
         const add=(base:string,key:string,text:string,subjectIds:unknown)=>{
             let id=base;while(occupied.has(id))id+='_';occupied.add(id);

@@ -6,7 +6,7 @@ import { bookingEvidence, takeawayEvidence, externalConsumptionEvidence, qualita
 import { librarianAllAgesSuitability, librarianRankingPreference, librarianMandatoryEvidenceSatisfied, librarianFactPropertySourceKeys, librarianFacilityConcept, librarianMealExtentConcept, librarianFactStrategy, librarianCelebrationConcept, librarianVisitPurpose } from "./product-librarian-language.js";
 import { assessLibrarianAccessibility, assessLegacyLibrarianFact, assessLibrarianVenueBeverage, assessLibrarianVenueGroup, assessLibrarianPlaceType, requestedLibrarianPlaceType, LIBRARIAN_PLACE_TYPE_LANGUAGE, LIBRARIAN_WORLD_LANGUAGE_VERSION } from "./product-librarian-world-language.js";
 import { LibrarianSemanticIndex, parseAcceptedLibrarianMeaningRegistry } from "./product-librarian-semantics.js";
-import { librarianGlobalEligibility, librarianCompanionContext, librarianOfferOccasions } from "./product-librarian-eligibility.js";
+import { librarianGlobalEligibility, librarianCompanionContext, librarianOfferOccasions, librarianAudienceAccess } from "./product-librarian-eligibility.js";
 import { ACCEPTED_SOURCE_POLICY, experienceBookingMode, spotTypeSupports, experienceActivitySupports, declaredExperienceConcepts, parseExperienceProfile, hasOfferModule, SPOT_TYPE_CATALOG, OFFER_CATALOG, type ExperienceProfile, type ExperienceProperty, type ExperienceOffer, type ExperiencePrice } from "@backyrd/world-knowledge-core";
 import { contentHash, deepFreeze } from "./canonical.js";
 import { prepareLibrarianRequest, LUNA_LIBRARIAN_CONTRACT_VERSION, type LibrarianFact, type LibrarianRequest, type LunaExpression } from "./product-luna-librarian.js";
@@ -283,6 +283,11 @@ function propertyTruth(property: ExperienceProperty, fact: LibrarianFact): Match
         return "UNKNOWN";
     if (fact.value.kind === "TEXT") {
         const desired = librarianConcept(fact.value.text);
+        if(fact.key==='participation.permission'&&fact.value.text==='public_access'&&property.key==='participation.audience'){
+            const access=librarianAudienceAccess(property.value);
+            const exclusive=typeof property.value==='string'&&/^(?:nur für |ausschliesslich gäste)/iu.test(property.value.trim());
+            return access==='PUBLIC'?'MET':access==='RESTRICTED'&&exclusive?'FAILED':'UNKNOWN';
+        }
         // Minimum stay is an offer restriction, never a fabricated availability
         // or price. A different unstructured requirement stays unknown.
         if (property.key === "stay.minimum_nights" && fact.key === "participation.requirement")

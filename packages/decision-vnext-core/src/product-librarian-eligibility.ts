@@ -17,6 +17,14 @@ export type LibrarianEligibility = {
     | { readonly modality: "CONTEXT"; readonly hashes: readonly string[] }
 );
 const weekdays = ["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY"];
+export function librarianAudienceAccess(value: unknown): "PUBLIC" | "RESTRICTED" | "UNKNOWN" {
+    if(typeof value!=="string")return "UNKNOWN";
+    const label=librarianTerm(value);
+    if(["öffentlich zugänglich","hotelgäste und externe gäste","offen für hotelgäste und einheimische"].includes(label))return "PUBLIC";
+    if(/^(?:nur für |für )?hotelgäste(?:\b|;)/iu.test(label)
+        || /^(?:nur für (?:mitglieder|club-room)|ausschliesslich gäste)/iu.test(label))return "RESTRICTED";
+    return "UNKNOWN";
+}
 // Offer prerequisites, not invented user requirements. Read explicit offer
 // captions and typed occasion facts, never the raw user query.
 const occasionTerms = {
@@ -161,13 +169,9 @@ export function librarianGlobalEligibility(input: {
             results.push({state:"UNKNOWN",reason:"BOOKING_PERSON_AGE_NOT_VERIFIED",hashes:[profileRow.entryHash],offerIds:[offer.id]});
         const audience = offer.properties.filter(p=>p.key==="participation.audience" && p.state==="KNOWN"
             && librarianConditions(p.conditions,visit)!=="FAILED");
-        const publicAudience = audience.some(p=>typeof p.value === "string"
-            && ["öffentlich zugänglich","hotelgäste und externe gäste","offen für hotelgäste und einheimische"].includes(librarianTerm(p.value))
+        const publicAudience = audience.some(p=>librarianAudienceAccess(p.value)==="PUBLIC"
             && librarianConditions(p.conditions,visit)==="MET");
-        const restrictedAudience = audience.some(p=>typeof p.value === "string"
-            && (/^(?:nur für |für )?hotelgäste(?:\b|;)/iu.test(p.value.trim())
-                || /^(?:nur für (?:mitglieder|club-room)|ausschliesslich gäste)/iu.test(p.value.trim()))
-            && !["hotelgäste und externe gäste"].includes(librarianTerm(p.value)));
+        const restrictedAudience = audience.some(p=>librarianAudienceAccess(p.value)==="RESTRICTED");
         if(restrictedAudience)
             results.push({state:"UNKNOWN",reason:"RESTRICTED_OFFER_ACCESS_NOT_PROVEN",hashes:[profileRow.entryHash],offerIds:[offer.id]});
         const stayVenue = world.facts.some(row=>row.trust==="VERIFIED" && row.freshness==="CURRENT"

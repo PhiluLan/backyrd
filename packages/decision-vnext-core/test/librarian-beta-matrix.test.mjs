@@ -219,6 +219,8 @@ test('beta source modalities distinguish independent visits from guided programm
  assert.ok(r.plan.facts.some(f=>f.key==='participation.booking'&&f.value.text==='spontaneous'&&f.modality==='REQUIRED'));
  const unchanged=validateNuknukR12Search(raw,{query:'Ich möchte in Basel ein Museum besuchen, wahlweise ohne Führung. Reservieren ist egal.',reference}).search;
  assert.equal(unchanged.plan.facts.find(f=>f.key==='participation.format').value.text,'guided','ambiguous source is not rewritten by this finite rule');
+ const omitted=validateNuknukR12Search({meaning:{facts:[raw.meaning.facts[0]]}},{query:'Ich möchte in Basel ein Museum auf eigene Faust besuchen.',reference}).search;
+ assert.ok(omitted.plan.facts.some(f=>f.key==='participation.format'&&f.value.text==='self_guided'&&f.modality==='REQUIRED'));
 });
 test('beta same-day weekday retains an explicitly future clock without moving the visit to tomorrow',()=>{
  const raw={meaning:{facts:[fact('goal','experience.activity','dancing','REQUIRED',[]),fact('day','time.date',{date:'2026-12-06',operator:'EQ',timezone:'Europe/Zurich'},'REQUIRED',[]),fact('clock','time.clock_start',{time:'23:30',operator:'EQ',timezone:'Europe/Zurich'},'REQUIRED',[])]}};
@@ -262,4 +264,29 @@ test('beta scoped calendars never erase explicitly unknown venue opening',()=>{
  b.decisionProjection.facts.push(worldFact('hours.regular',null,{resolution:'UNKNOWN'}));
  b.decisionProjection.explicitUnknowns=[{key:'hours.regular',scope:'SPOT'}];
  assert.equal(search(request([fact('goal','experience.activity','shopping'),date()]),[b]).ranked.length,0);
+});
+test('beta external access uses a valid request family and scoped audience evidence',()=>{
+ const row=independent.rows.find(r=>r.id==='holdout-wellness');
+ const p=validateNuknukR12Search(row.raw,row).search.plan;
+ assert.ok(p.facts.some(f=>f.key==='participation.permission'&&f.value.text==='public_access'));
+ const b=venue(9801,OFFER_CATALOG.find(o=>o.kind==='SAUNA'));
+ const o=b.decisionProjection.facts.find(f=>f.key==='experience.profile').value.offers[0];
+ const q=request([fact('goal','experience.activity','sauna'),fact('access','participation.permission','public_access'),date()]);
+ assert.equal(search(q,[b]).ranked.length,1);
+ o.properties=[prop('participation.audience','Nur für Hotelgäste')];assert.equal(search(q,[b]).ranked.length,0);
+ o.properties=[];assert.equal(search(q,[b]).ranked.length,0,'absence is not proof of external access');
+});
+test('beta fresh acceptance defects retain external access and indoor child scope in a valid handoff',()=>{
+ for(const id of ['accept-sauna','accept-family']){
+  const row=independent.rows.find(r=>r.id===id),r=validateNuknukR12Search(row.raw,row).search;
+  assert.equal(r.requestState,'EXECUTABLE',id);
+  if(id==='accept-sauna'){
+   assert.equal(r.plan.facts.find(f=>f.key==='time.date').value.date,'2026-12-09');
+   assert.ok(r.plan.facts.some(f=>f.key==='participation.permission'&&f.value.text==='public_access'));
+  }else{
+   assert.ok(r.plan.facts.some(f=>f.key==='offer.area'&&f.value.text==='indoor'&&f.modality==='REQUIRED'));
+   assert.ok(r.plan.facts.some(f=>f.key==='condition.children'&&f.value.text==='children_activity'));
+   assert.equal(r.plan.facts.find(f=>f.key==='people.age').value.amount,5);
+  }
+ }
 });
