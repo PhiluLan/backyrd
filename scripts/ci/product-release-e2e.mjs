@@ -51,7 +51,7 @@ const encode = (value) => Buffer.from(JSON.stringify(value)).toString("base64url
 const token = `${encode({ alg: "none", typ: "JWT" })}.${encode({ sub: subject, exp: now + 3600, role: "authenticated", aud: "authenticated" })}.synthetic-only`;
 const user = { id: subject, aud: "authenticated", role: "authenticated", is_anonymous: false, user_metadata: {}, app_metadata: {}, created_at: new Date(now * 1000).toISOString() };
 const session = { access_token: token, refresh_token: "synthetic-refresh", expires_in: 3600, expires_at: now + 3600, token_type: "bearer", user };
-const state = { modelOutputFailure: false, legalUnavailable: false, locked: false, favoriteFail: false, visibilityFail: false, placeUnavailable: false, favoriteWrites: 0, reviewCountsFail: false, visitTimeUnknown: false, consent: false, unavailable: false, allowSyntheticMoment: false, worldName: "Café Vorher", worldVersion: 1, decisions: [], interactions: [], unexpectedRemote: [] };
+const state = { modelOutputFailure: false, legalUnavailable: false, locked: false, favoriteFail: false, visibilityFail: false, placeUnavailable: false, favoriteWrites: 0, reviewCountsFail: false, visitTimeUnknown: false, consent: false, unavailable: false, allowSyntheticMoment: false, publicationStatus: "PUBLISHED", publicationReadFail: false, worldName: "Café Vorher", worldVersion: 1, decisions: [], interactions: [], unexpectedRemote: [] };
 const spots = [
   { spotId: "22222222-2222-4222-a222-000000000001", name: () => state.worldName, rank: 1 },
   { spotId: "22222222-2222-4222-a222-000000000002", name: () => "Café Alternative", rank: 2 },
@@ -154,6 +154,10 @@ try {
       return route.fulfill({status:200,contentType:"application/json",body:JSON.stringify(weatherUnavailable
         ? {version:"backyrd.weather@1",state:"UNKNOWN",reason:"UNAVAILABLE"}
         : {version:"backyrd.weather@1",state:"KNOWN",provider:"apple-weather",city:body.city,targetTime:stamp,fetchedAt:stamp,sourceUpdatedAt:stamp,validUntil:new Date(Date.now()+300000).toISOString(),observation:{kind:"current",time:stamp,temperatureC:12,condition:"Cloudy",precipitationChance:null,windKph:4},attribution:{name:"Apple Weather",logoUrl:"https://weatherkit.apple.com/fixture-weather-logo.png",legalUrl:"https://developer.apple.com/weatherkit/data-source-attribution/"}})});
+    }
+    if (path === "/rest/v1/rpc/safety_review_publication_status_v1") {
+      if (state.publicationReadFail) return route.fulfill({status:503,json:{message:"synthetic status outage"}});
+      return route.fulfill({json:{reviewId:request.postDataJSON().p_review_id,status:state.publicationStatus,reason:state.publicationStatus === "PENDING_REVIEW" ? "POSSIBLE_PERSONAL_ABUSE" : null}});
     }
     if (/\/rpc\/(reserve_review_media_upload_v2|finalize_review_with_media_v2|finalize_review_without_media_v1)$/.test(path)) {
       momentPublishes++;
@@ -778,6 +782,25 @@ try {
   }
   await page.getByRole("button",{name:"Zur Startseite",exact:true}).click();
   await page.getByRole("textbox",{name:"Was willst du machen?",exact:true}).waitFor();
+
+  // The server's held/unknown states must never show a false publication confirmation.
+  for (const status of ["PENDING_REVIEW", "UNKNOWN"]) {
+    state.publicationStatus=status;state.publicationReadFail=status === "UNKNOWN";
+    const before=momentPublishes;
+    await page.getByRole("button",{name:"Moment mit Foto festhalten",exact:true}).click();
+    await page.getByRole("button",{name:"Gemütlich",exact:true}).click();
+    await page.getByRole("button",{name:"Ort selbst wählen",exact:true}).click();
+    await page.getByRole("textbox",{name:"Ort für deinen Moment suchen",exact:true}).fill("Café");
+    await page.getByRole("button",{name:"Café Moment · Testgasse 1",exact:true}).click();
+    await page.getByRole("button",{name:"Moment teilen",exact:true}).click();
+    await page.getByText(status === "PENDING_REVIEW" ? "Dein Beitrag wird geprüft." : "Dein Beitrag ist gespeichert.",{exact:true}).waitFor();
+    assert.equal(await page.getByText("Dein Moment ist geteilt.",{exact:true}).count(),0);
+    await page.getByRole("button",{name:status === "PENDING_REVIEW" ? "Prüfung ansehen" : "Safety Center öffnen",exact:true}).waitFor();
+    assert.equal(momentPublishes,before+1,"status failure must not duplicate the committed review");
+    await page.getByRole("button",{name:"Zur Startseite",exact:true}).click();
+    await page.getByRole("textbox",{name:"Was willst du machen?",exact:true}).waitFor();
+  }
+  state.publicationStatus="PUBLISHED";state.publicationReadFail=false;
 
   const loginContext = await browser.newContext({ viewport: { width: 390, height: 844 } });
   await loginContext.route(`${endpoint}/**`, remoteFixture);

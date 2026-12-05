@@ -1,3 +1,5 @@
+import { getReviewPublication } from "../../lib/review-publication";
+import type { ReviewPublication } from "../../../packages/shared/src/review-publication";
 import { useUnsavedMoment } from "../../hooks/useUnsavedMoment";
 import { MomentShared } from "../../components/reviews/MomentShared";
 import React, { useEffect, useMemo, useRef, useState } from "react";
@@ -203,6 +205,7 @@ export default function SmartReviewScreen() {
   const [text, setText] = useState("");
 
   const [shared, setShared] = useState(false);
+  const [publication, setPublication] = useState<ReviewPublication>({ status: "UNKNOWN", reason: null });
   const [unlockedAchievements, setUnlockedAchievements] = useState<any[]>([]);
 
   const mediaReady = !photo || Boolean(photo.prepared);
@@ -480,6 +483,10 @@ export default function SmartReviewScreen() {
       setProgress(null);
       void trackAnalyticsEvent({ eventName: "review_submitted", screenName: "review_smart", entityType: "review", entityId: reviewId, spotId: nearest.id, decisionId: decisionId ?? null, properties: { photo_count: photo ? 1 : 0, has_text: Boolean(text.trim()), source: source ?? "smart", entry_mode: cameraFirst ? "camera_first" : "location_first", draft_duration_ms: Date.now() - draftStartedAt.current } });
 
+      const outcome = await getReviewPublication(reviewId);
+      setPublication(outcome);
+      if (outcome.status !== "PUBLISHED") { setShared(true); return; }
+
       const newlyUnlocked = await awardAchievementsForUser(user.id).catch((error) => {
         console.info("Achievement sync after smart review publish failed", error);
         return [];
@@ -701,7 +708,7 @@ export default function SmartReviewScreen() {
     );
   }
 
-  if (shared) return <MomentShared placeName={nearest?.name} moods={[moodA, moodB]} onViewPlace={() => router.replace(`/spot/${nearest?.id}` as never)} onDone={() => router.replace("/(tabs)")} />;
+  if (shared) return <MomentShared publication={publication} placeName={nearest?.name} moods={[moodA, moodB]} onViewPlace={() => router.replace(`/spot/${nearest?.id}` as never)} onDone={() => router.replace("/(tabs)")} />;
 
   if (cameraFirst) {
     return <SafeAreaView edges={["top", "bottom"]} style={styles.gateSafe}>
