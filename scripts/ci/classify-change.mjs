@@ -261,7 +261,7 @@ export function classifyChange({ root, context, policy }) {
     shared: changedFiles.some((path) => startsWithAny(path, policy.surfacePrefixes.shared)),
     user: changedFiles.some((path) => startsWithAny(path, policy.surfacePrefixes.user ?? [])),
     world: changedFiles.some((path) => startsWithAny(path, policy.surfacePrefixes.world ?? [])),
-    database: changedFiles.some((path) => startsWithAny(path, [...policy.databasePrefixes, ...(policy.databaseControlPrefixes ?? [])])),
+    database: Boolean(candidateAnchor.boundedDeliveryScope && JSON.stringify(candidateAnchor.boundedDeliveryScope)!==JSON.stringify(trustAnchor.boundedDeliveryScope)) || changedFiles.some((path) => startsWithAny(path, [...policy.databasePrefixes, ...(policy.databaseControlPrefixes ?? [])])),
     privilegedServer,
     authorizationBoundary: changedFiles.some((path) => startsWithAny(path, policy.authorizationPrefixes)) || migrationSecurityPattern.test(migrationText),
     decisionSemantics: changedFiles.some((path) => protectedDecisionPaths.has(path) || startsWithAny(path, policy.decisionSemanticPrefixes)),

@@ -1,8 +1,10 @@
 #!/usr/bin/env node
 import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { verifyProductReleaseManifest } from './product-release-manifest.mjs';
+import { findBackendProof } from './release-proof-client.mjs';
 import { verifyIosOtaExport } from '../../mobile/scripts/verify-ios-ota-export.mjs';
 
 export function resolveIosRuntime(config) {
@@ -23,7 +25,9 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     const git = values => execFileSync('git', values, { cwd: root, encoding: 'utf8' }).trim();
     if (git(['rev-parse', 'HEAD']) !== args.source || git(['status', '--porcelain', '--untracked-files=no'])) throw new Error('ios_publish_exact_clean_checkout_required');
     const artifactDir = resolve(args.artifact);
-    const manifest = verifyProductReleaseManifest({ artifactDir, expectedHash: args.hash, expectedSourceSha: args.source, expectedMode: 'POST_MERGE_MAIN', expectedDeliveryTarget: 'IOS_OTA', checkoutRoot: root });
+    const target = JSON.parse(readFileSync(resolve(artifactDir, 'release-manifest.json'))).deliveryTarget;
+    if (!['PRODUCT', 'IOS_OTA'].includes(target)) throw Error('ios_publish_target_invalid');
+    const manifest = verifyProductReleaseManifest({ artifactDir, expectedHash: args.hash, expectedSourceSha: args.source, expectedMode: 'POST_MERGE_MAIN', expectedDeliveryTarget: target, checkoutRoot: root });
     if ((manifest.certificationProfile ?? 'FULL') !== 'FULL') throw new Error('ios_publish_full_certification_required');
     execFileSync(process.execPath, [resolve(root, 'scripts/ci/verify-certification-run.mjs'), 'PhiluLan/backyrd', args.run, args.source], { cwd: root, stdio: 'inherit' });
     verifyIosOtaExport(resolve(artifactDir, 'bundle/mobile-update'), process.env.EXPO_PUBLIC_SUPABASE_URL, process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY);
@@ -32,6 +36,9 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     if (resolveIosRuntime(config) !== args.runtime) throw new Error('ios_publish_runtime_mismatch');
     const command = certifiedIosPublishArgs({ artifactDir, message: args.message });
     if (args.publish !== 'YES') console.log(JSON.stringify({ status: 'VERIFIED_NOT_PUBLISHED', sourceSha: manifest.sourceSha, runtime: args.runtime, command }));
-    else execFileSync(resolve(root, 'node_modules/.bin/eas'), command, { cwd: resolve(root, 'mobile'), env, stdio: 'inherit' });
+    else {
+      findBackendProof({root,sourceSha:args.source});
+      execFileSync(resolve(root, 'node_modules/.bin/eas'), command, { cwd: resolve(root, 'mobile'), env, stdio: 'inherit' });
+    }
   } catch (error) { console.error(error.message); process.exitCode = 1; }
 }

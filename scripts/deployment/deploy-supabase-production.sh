@@ -39,7 +39,8 @@ jq -e --slurpfile live deployment-audit/functions-before.json '
   ((.codeOnlyDeliveryScope.existingFunctionReceipt.functions // .isolatedResearchScope.existingFunctionReceipt.functions // [])
    + (.codeOnlyDeliveryScope.decisionFunctionReceipt.functions // .isolatedResearchScope.decisionFunctionReceipt.functions // [])
    + (.codeOnlyDeliveryScope.researchWorkerReceipt.functions // .isolatedResearchScope.researchWorkerReceipt.functions // [])
-   + (.codeOnlyDeliveryScope.preservedProductFunctionReceipt.functions // .isolatedResearchScope.preservedProductFunctionReceipt.functions // [])) |
+   + (.codeOnlyDeliveryScope.preservedProductFunctionReceipt.functions // .isolatedResearchScope.preservedProductFunctionReceipt.functions // [])
+   + [.isolatedResearchScope.preservedFunctionReceipts[]?.functions[]?]) |
   all(. as $bound |
     ($bound.bundleHash | type == "string" and test("^[a-f0-9]{64}$")) and
     any($plan.functions[]; . as $expected |

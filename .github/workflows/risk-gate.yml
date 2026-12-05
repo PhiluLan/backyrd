@@ -322,10 +322,11 @@ jobs:
       - name: Verify actual receipt-only deployment evidence
         env: { GH_TOKEN: "${{ github.token }}" }
         run: node scripts/ci/verify-release-receipt.mjs "${{ needs.classify.outputs.base-sha }}" "${{ needs.classify.outputs.head-sha }}" "$GITHUB_REPOSITORY"
-      - run: node --test scripts/ci/resolve-change-context.test.mjs scripts/ci/resolve-prior-gates.test.mjs scripts/ci/classify-change.test.mjs scripts/ci/release-receipt-change.test.mjs scripts/ci/verify-release-receipt.test.mjs scripts/ci/verify-certification-run.test.mjs scripts/ci/release-process-optimization.test.mjs scripts/ci/release-backend.test.mjs scripts/ci/publish-certified-ios.test.mjs scripts/ci/verify-risk-gate.test.mjs scripts/ci/delivery-workflow-v2.test.mjs scripts/ci/validate-client-secret-boundary.test.mjs scripts/ci/validate-production-state.test.mjs scripts/ops/verify-production-backup-contract.test.mjs
+      - run: node --test scripts/ci/resolve-change-context.test.mjs scripts/ci/resolve-prior-gates.test.mjs scripts/ci/classify-change.test.mjs scripts/ci/release-receipt-change.test.mjs scripts/ci/verify-release-receipt.test.mjs scripts/ci/verify-certification-run.test.mjs scripts/ci/release-process-optimization.test.mjs scripts/ci/release-backend.test.mjs scripts/ci/publish-certified-ios.test.mjs scripts/ci/verify-risk-gate.test.mjs scripts/ci/delivery-workflow-v2.test.mjs scripts/ci/validate-client-secret-boundary.test.mjs scripts/ci/validate-production-state.test.mjs scripts/ops/verify-production-backup-contract.test.mjs scripts/ci/promote-tested-artifact.test.mjs scripts/ci/release-train.test.mjs scripts/ci/prepare-sql-release.test.mjs scripts/deployment/bounded-sql-release.test.mjs
       - run: node --test scripts/deployment/isolated-research-migration.test.mjs scripts/deployment/supabase-production-plan.test.mjs scripts/deployment/apply-supabase-auth-config.test.mjs scripts/deployment/verify-manual-production-release.test.mjs scripts/deployment/verify-supabase-migration-dry-run.test.mjs scripts/deployment/verify-already-applied-product-migrations.test.mjs scripts/deployment/verify-preapplied-product-ledger.test.mjs scripts/deployment/deploy-supabase-production-contract.test.mjs
 
   release-certification:
+    permissions: { contents: read, actions: read }
     name: Product release certification
     if: needs.classify.outputs.release-certification == 'true'
     needs: classify
@@ -336,24 +337,37 @@ jobs:
         with: { fetch-depth: 0 }
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with: { node-version: 20, cache: npm, cache-dependency-path: package-lock.json }
+      - name: Adopt unchanged tested PR bytes for exact Main
+        id: prior-product
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXPO_PUBLIC_SUPABASE_URL: ${{ vars.PRODUCT_V1_SUPABASE_URL }}
+          EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.PRODUCT_V1_SUPABASE_ANON_KEY }}
+        run: node scripts/ci/promote-tested-artifact.mjs --sha "${{ needs.classify.outputs.head-sha }}" --profile "${{ needs.classify.outputs.certification-profile }}" --target "${{ needs.classify.outputs.delivery-target }}" --output "$RUNNER_TEMP/product-release"
       - run: npm ci --ignore-scripts
+        if: steps.prior-product.outputs.reused != 'true'
       - run: npm run decision-vnext:build
+        if: steps.prior-product.outputs.reused != 'true'
       - run: npm run decision-vnext:single-route
+        if: steps.prior-product.outputs.reused != 'true'
       - run: npm run product-release:test
+        if: steps.prior-product.outputs.reused != 'true'
       - run: node --test scripts/ci/verify-edge-deploy-closure.test.mjs
+        if: steps.prior-product.outputs.reused != 'true'
       - run: npx playwright install chromium
-        if: needs.classify.outputs.certification-profile == 'FULL'
+        if: steps.prior-product.outputs.reused != 'true' && needs.classify.outputs.certification-profile == 'FULL'
       - name: Build installed Mobile path
-        if: needs.classify.outputs.certification-profile == 'FULL'
+        if: steps.prior-product.outputs.reused != 'true' && needs.classify.outputs.certification-profile == 'FULL'
         working-directory: mobile
         env: { EXPO_PUBLIC_SUPABASE_URL: "https://example.invalid", EXPO_PUBLIC_SUPABASE_ANON_KEY: "ci-public-placeholder-key-000000000000" }
         run: npm ci && npx expo export --platform web --output-dir "$RUNNER_TEMP/mobile-web"
       - name: Test the exact Mobile export
-        if: needs.classify.outputs.certification-profile == 'FULL'
+        if: steps.prior-product.outputs.reused != 'true' && needs.classify.outputs.certification-profile == 'FULL'
         env: { BACKYRD_PRODUCT_MOBILE_BUNDLE: "${{ runner.temp }}/mobile-web" }
         run: npm run product-release:e2e
       - name: Build the exact Production iOS OTA input
-        if: needs.classify.outputs.certification-profile == 'FULL'
+        if: steps.prior-product.outputs.reused != 'true' && needs.classify.outputs.certification-profile == 'FULL'
         working-directory: mobile
         env:
           BACKYRD_RELEASE_BUILD: "1"
@@ -365,6 +379,7 @@ jobs:
           npx expo export --platform ios --clear --output-dir "$RUNNER_TEMP/mobile-ios"
           node scripts/verify-ios-ota-export.mjs "$RUNNER_TEMP/mobile-ios"
       - name: Seal the tested Product artifact
+        if: steps.prior-product.outputs.reused != 'true'
         env:
           DELIVERY_TARGET: "${{ needs.classify.outputs.delivery-target }}"
           CERTIFICATION_PROFILE: "${{ needs.classify.outputs.certification-profile }}"
@@ -379,9 +394,11 @@ jobs:
           if test "$CERTIFICATION_PROFILE" = FULL; then mobile_args=(--mobile-bundle "$RUNNER_TEMP/mobile-ios"); fi
           node scripts/ci/product-release-manifest.mjs evidence --certification-profile "$CERTIFICATION_PROFILE" --source-sha "$HEAD_SHA" --output "$RUNNER_TEMP/product-release-tests.json"
           node scripts/ci/product-release-manifest.mjs build --certification-profile "$CERTIFICATION_PROFILE" --delivery-target "$DELIVERY_TARGET" --mode "$MODE" --base-sha "$BASE_SHA" --source-sha "$HEAD_SHA" --checkout-sha "$CHECKOUT_SHA" --canonical-main-sha "$CANONICAL_MAIN_SHA" --test-evidence "$RUNNER_TEMP/product-release-tests.json" "${mobile_args[@]}" --output "$RUNNER_TEMP/product-release"
-      - uses: supabase/setup-cli@46f7f98c7f948ad727d22c1e67fab04c223a0520 # v3.0.0
+      - if: steps.prior-product.outputs.reused != 'true'
+        uses: supabase/setup-cli@46f7f98c7f948ad727d22c1e67fab04c223a0520 # v3.0.0
         with: { version: 2.98.2 }
       - name: Bundle the exact deployment artifact with Supabase Edge Runtime
+        if: steps.prior-product.outputs.reused != 'true'
         run: |
           node scripts/ci/verify-edge-deploy-closure.mjs --bundle "$RUNNER_TEMP/product-release/bundle"
           node scripts/ci/verify-edge-deploy-closure.mjs --bundle "$RUNNER_TEMP/product-release/bundle" --slug decision-admin-diagnostic

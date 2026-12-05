@@ -1,3 +1,4 @@
+import { BOUNDED_SQL_SCOPE, scopeBoundedSql } from "./bounded-sql-release.mjs";
 // A narrowly bounded first isolated release. Other release modes remain unchanged.
 import { MODERATION_INBOX_SCOPE,DECISION_RESULT_READ_SCOPE,REVIEW_ABUSE_HOLD_SCOPE,MODERATION_MEDIA_SNAPSHOT_PREPARATION_SCOPE,MODERATION_MEDIA_CUTOVER_SCOPE, MODERATION_MEDIA_SCOPE, MODERATION_CHAIN_SCOPE, CONTEXT_V8_TIMEOUT_SCOPE, COMMUNITY_CONTENT_SCOPE, ADMIN_PROFILE_SCOPE, BETA_FEEDBACK_SCOPE, scopeBetaFeedbackMigrations } from './nuknuk-beta-feedback-release.mjs';
 import { createHash } from "node:crypto";
@@ -395,7 +396,9 @@ export function voltaAppliedReceipt(state, read, isAncestor) {
 }
 /** Copy config + exact tracked migrations; remove only the four explicitly deferred files. */
 export function prepareResearchMigrationWorkspace(plan,root,output) {
-  const scoped=[MODERATION_INBOX_SCOPE,DECISION_RESULT_READ_SCOPE,REVIEW_ABUSE_HOLD_SCOPE,MODERATION_MEDIA_SNAPSHOT_PREPARATION_SCOPE,MODERATION_MEDIA_CUTOVER_SCOPE,MODERATION_MEDIA_SCOPE,MODERATION_CHAIN_SCOPE,CONTEXT_V8_TIMEOUT_SCOPE,COMMUNITY_CONTENT_SCOPE,ADMIN_PROFILE_SCOPE,BETA_FEEDBACK_SCOPE].includes(plan.isolatedResearchScope?.contractVersion)
+  const scoped=plan.isolatedResearchScope?.contractVersion===BOUNDED_SQL_SCOPE
+    ? scopeBoundedSql({pending:[...plan.pendingMigrations,...plan.deferredMigrations],scope:plan.isolatedResearchScope,baseSha:plan.baseSha,deployFunctions:plan.deployFunctions,authDeploy:plan.authConfig?.deploy===true,retiredFunctions:plan.retiredFunctions,expectedDeferred:DEFERRED_BOOKING_MIGRATIONS,knownRestore:hasNuknukActivityRestoreIdentity(plan.isolatedResearchScope.restoreDrill),read:path=>readFileSync(resolve(root,path)),functions:plan.functions})
+    : [MODERATION_INBOX_SCOPE,DECISION_RESULT_READ_SCOPE,REVIEW_ABUSE_HOLD_SCOPE,MODERATION_MEDIA_SNAPSHOT_PREPARATION_SCOPE,MODERATION_MEDIA_CUTOVER_SCOPE,MODERATION_MEDIA_SCOPE,MODERATION_CHAIN_SCOPE,CONTEXT_V8_TIMEOUT_SCOPE,COMMUNITY_CONTENT_SCOPE,ADMIN_PROFILE_SCOPE,BETA_FEEDBACK_SCOPE].includes(plan.isolatedResearchScope?.contractVersion)
     ? scopeBetaFeedbackMigrations({pending:[...plan.pendingMigrations,...(plan.deferredMigrations??[])],scope:plan.isolatedResearchScope,
       baseSha:plan.baseSha,deployFunctions:plan.deployFunctions,authDeploy:plan.authConfig?.deploy===true,retiredFunctions:plan.retiredFunctions})
     : plan.isolatedResearchScope?.contractVersion === "backyrd.beta-social-delivery-scope@1.0"

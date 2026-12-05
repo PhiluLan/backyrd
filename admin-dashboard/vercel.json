@@ -1,3 +1,6 @@
 {
-  "installCommand": "npm --prefix .. ci --ignore-scripts && npm ci"
+  "installCommand": "npm --prefix .. ci --ignore-scripts && npm ci",
+  "git": {
+    "deploymentEnabled": false
+  }
 }

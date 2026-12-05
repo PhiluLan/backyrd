@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+import { DEFERRED_BOOKING_MIGRATIONS as BOUNDED_DEFERRED, hasNuknukActivityRestoreIdentity as boundedRestoreVerified } from "./isolated-research-migration.mjs";
+import { boundedSqlApplied, scopeBoundedSql } from "./bounded-sql-release.mjs";
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { dirname, posix, resolve } from "node:path";
@@ -661,8 +663,11 @@ export const buildProductionPlan = ({ repo, baseSha, headSha }) => {
   for(const m of appliedResultRead?.migrations??[])preappliedPaths.add(m.path);
   const appliedInbox=moderationInboxAppliedReceipt(state,head.read,source=>{try{git(repo,['merge-base','--is-ancestor',source,headSha]);return true;}catch{return false;}});
   for(const m of appliedInbox?.migrations??[])preappliedPaths.add(m.path);
+  for (const m of boundedSqlApplied(state,head.read,source=>{try{git(repo,['merge-base','--is-ancestor',source,headSha]);return true;}catch{return false;}})) preappliedPaths.add(m.path);
   const allPending = migrations.filter((entry) => !preappliedPaths.has(entry.path));
   const authority = head.files.has("delivery/product-authority-v1.json") ? JSON.parse(head.text("delivery/product-authority-v1.json")) : null;
+  const boundedScope=authority?.boundedDeliveryScope??null;
+  if(boundedScope&&Object.entries(authority).some(([key,value])=>value&&!key.startsWith("completed")&&key!=="boundedDeliveryScope"&&(/DeliveryScope$/.test(key)||key==='isolatedResearchMigrationScope'||key==='isolatedVoltaMigrationScope')))throw Error('bounded_sql_scope_conflict');
   const codeOnlyScope = authority?.codeOnlyDeliveryScope ?? null;
   if (authority?.spotKnowledgeDeliveryScope && (["nuknukActivityDeliveryScope", "codeOnlyDeliveryScope", "analyticsPageviewsDeliveryScope", "isolatedResearchMigrationScope", "isolatedVoltaMigrationScope", "betaSocialDeliveryScope", "betaSecurityDeliveryScope", "seasonalEventDeliveryScope", "regionalDecisionDeliveryScope", "weatherContextDeliveryScope"].some(key => authority[key]))) throw new Error("spot_knowledge_release_scope_conflict");
   const nuknukActivityScope = authority?.spotKnowledgeDeliveryScope ?? authority?.nuknukActivityDeliveryScope ?? null;
@@ -670,8 +675,8 @@ export const buildProductionPlan = ({ repo, baseSha, headSha }) => {
   const betaFeedbackScope = authority?.adminModerationInboxDeliveryScope ?? authority?.decisionCompletedResultDeliveryScope ?? authority?.reviewAbusePrepublicationDeliveryScope ?? authority?.moderationMediaSnapshotPreparationDeliveryScope ?? authority?.moderationMediaCutoverDeliveryScope ?? authority?.moderationMediaDeliveryScope ?? authority?.moderationChainDeliveryScope ?? authority?.decisionContextV8TimeoutDeliveryScope ?? authority?.adminCommunityContentDeliveryScope ?? authority?.adminProfileDeliveryScope ?? authority?.nuknukBetaFeedbackDeliveryScope ?? null;
   if([authority?.adminModerationInboxDeliveryScope,authority?.decisionCompletedResultDeliveryScope,authority?.reviewAbusePrepublicationDeliveryScope,authority?.moderationMediaSnapshotPreparationDeliveryScope,authority?.moderationMediaCutoverDeliveryScope,authority?.moderationMediaDeliveryScope,authority?.moderationChainDeliveryScope,authority?.decisionContextV8TimeoutDeliveryScope,authority?.adminCommunityContentDeliveryScope,authority?.adminProfileDeliveryScope,authority?.nuknukBetaFeedbackDeliveryScope].filter(Boolean).length>1)throw Error("admin_profile_release_scope_conflict");
   if (betaFeedbackScope && ["spotKnowledgeDeliveryScope", "nuknukActivityDeliveryScope", "codeOnlyDeliveryScope", "analyticsPageviewsDeliveryScope", "isolatedResearchMigrationScope", "isolatedVoltaMigrationScope", "betaSocialDeliveryScope", "betaSecurityDeliveryScope", "seasonalEventDeliveryScope", "regionalDecisionDeliveryScope", "weatherContextDeliveryScope"].some(key => authority[key])) throw new Error("nuknuk_beta_feedback_release_scope_conflict");
-  const boundedFunctionScope = betaFeedbackScope ?? analyticsPageviewsScope ?? nuknukActivityScope ?? codeOnlyScope;
-  const functionReceipts = [boundedFunctionScope?.existingFunctionReceipt, boundedFunctionScope?.researchWorkerReceipt,boundedFunctionScope?.preservedProductFunctionReceipt];
+  const boundedFunctionScope = boundedScope ?? betaFeedbackScope ?? analyticsPageviewsScope ?? nuknukActivityScope ?? codeOnlyScope;
+  const functionReceipts = [...(boundedScope?.preservedFunctionReceipts??[]),boundedFunctionScope?.existingFunctionReceipt, boundedFunctionScope?.researchWorkerReceipt,boundedFunctionScope?.preservedProductFunctionReceipt];
   if (boundedFunctionScope?.decisionFunctionReceipt) functionReceipts.push(boundedFunctionScope.decisionFunctionReceipt);
   const codeOnlyDeferredFunctions = [];
   for (const receipt of functionReceipts.filter(Boolean)) {
@@ -797,7 +802,9 @@ export const buildProductionPlan = ({ repo, baseSha, headSha }) => {
   }
   const deployFunctions = functions.filter((item) => item.deploy).map((item) => item.slug);
   if (authority?.isolatedResearchMigrationScope && authority?.isolatedVoltaMigrationScope) throw new Error("isolated_migration_scopes_conflict");
-  const scoped = betaFeedbackScope
+  const scoped = boundedScope
+    ? scopeBoundedSql({pending:allPending,scope:boundedScope,baseSha,deployFunctions,authDeploy:authConfig?.deploy===true,retiredFunctions,expectedDeferred:BOUNDED_DEFERRED,knownRestore:boundedRestoreVerified(boundedScope.restoreDrill),read:head.read,functions})
+    : betaFeedbackScope
     ? scopeBetaFeedbackMigrations({pending:allPending,scope:betaFeedbackScope,baseSha,deployFunctions,authDeploy:authConfig?.deploy===true,retiredFunctions})
     : analyticsPageviewsScope
     ? scopeAnalyticsPageviewsMigrations({ pending: allPending, scope: analyticsPageviewsScope, baseSha, deployFunctions,

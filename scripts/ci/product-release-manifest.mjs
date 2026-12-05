@@ -1,10 +1,12 @@
 #!/usr/bin/env node
+import { boundedSqlRecovery } from "../deployment/bounded-sql-release.mjs";
 
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { cpSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { dirname, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { productTestInput } from "./product-test-input.mjs";
 import { buildProductionPlan, parseSupabaseFunctionConfig } from "../deployment/supabase-production-plan.mjs";
 import { MOOD_LEARNING_SCOPE, MOOD_LEARNING_MIGRATION, NUKNUK_FAILURE_SCOPE, NUKNUK_FAILURE_MIGRATION, SPOT_KNOWLEDGE_SCOPE, SPOT_KNOWLEDGE_MIGRATION, ADMIN_FEEDBACK_INBOX_SCOPE, ADMIN_FEEDBACK_INBOX_MIGRATION, DECISION_FEEDBACK_IDENTITY_SCOPE, DECISION_FEEDBACK_IDENTITY_MIGRATION, decisionFeedbackIdentityAppliedReceipt, BETA_SOCIAL_MIGRATION, BETA_SECURITY_MIGRATIONS, NUKNUK_ACTIVITY_MIGRATION, ANALYTICS_PAGEVIEWS_SCOPE, ANALYTICS_PAGEVIEWS_MIGRATION, SPOT_SEARCH_FRESHNESS_SCOPE, SPOT_SEARCH_FRESHNESS_MIGRATION, BASEL_PLACE_SOURCES_SCOPE, BASEL_PLACE_SOURCES_MIGRATION, BASEL_OVERTURE_SCOPE, BASEL_OVERTURE_MIGRATION, WORLD_RESEARCH_BATCHES_SCOPE, WORLD_RESEARCH_BATCHES_MIGRATION, BASEL_PLACE_IMPORT_CREATE_SCOPE, BASEL_PLACE_IMPORT_CREATE_MIGRATION, SPOT_CATEGORY_APPROVAL_SCOPE, SPOT_CATEGORY_APPROVAL_MIGRATION, SPOT_CRAWLER_SCOPE, SPOT_CRAWLER_MIGRATION, CRAWLER_APPROVAL_SCOPE, CRAWLER_APPROVAL_MIGRATION, CRAWLER_BASICS_SCOPE, CRAWLER_BASICS_MIGRATION, CRAWLER_SHORTLIST_SCOPE, CRAWLER_SHORTLIST_MIGRATION, CRAWLER_VISIT_SCOPE, CRAWLER_VISIT_MIGRATION, DECISION_CONTEXT_TIMEOUT_SCOPE, DECISION_CONTEXT_TIMEOUT_MIGRATION, DECISION_PRODUCT_FEEDBACK_SCOPE, DECISION_PRODUCT_FEEDBACK_MIGRATION, hasNuknukActivityRestoreIdentity } from "../deployment/isolated-research-migration.mjs";
 import { isExactProductAdditiveSet, isExactPreappliedPriorityReceipt } from "./product-additive-migration-scope.mjs";
@@ -189,9 +191,19 @@ export function buildProductReleaseTestEvidence({ root, sourceSha = "HEAD", cert
   };
 }
 
-export function verifyProductReleaseTestEvidence(evidence, identity, certificationProfile = "FULL") {
+export function verifyProductReleaseTestEvidence(evidence, identity, certificationProfile = "FULL", root) {
   requireValue((evidence?.certificationProfile ?? "FULL") === certificationProfile, "release_test_evidence_profile_mismatch");
-  requireValue(evidence?.contractVersion === "backyrd.product-release-test-evidence@1.0", "release_test_evidence_contract_invalid");
+  requireValue(["backyrd.product-release-test-evidence@1.0", "backyrd.product-release-test-evidence@2.0"].includes(evidence?.contractVersion), "release_test_evidence_contract_invalid");
+  if (evidence.contractVersion.endsWith("@2.0")) {
+    const proof = evidence.reusedExecution;
+    requireValue(identity.mode === "POST_MERGE_MAIN" && SHA.test(proof?.sourceSha ?? "") && SHA.test(proof?.sourceTreeSha ?? "")
+      && HASH.test(proof?.manifestHash ?? "") && HASH.test(proof?.inputHash ?? "") && Number.isSafeInteger(proof?.runId) && proof.runId > 0,
+      "release_reused_execution_invalid");
+    if (root) requireValue(isAncestor(root, proof.sourceSha, identity.sourceSha)
+      && git(root, ["rev-parse", `${proof.sourceSha}^{tree}`]) === proof.sourceTreeSha
+      && productTestInput(root, proof.sourceSha) === proof.inputHash && productTestInput(root, identity.sourceSha) === proof.inputHash,
+      "release_reused_execution_inputs_changed");
+  } else requireValue(evidence.reusedExecution === undefined, "release_reused_execution_contract_required");
   requireValue(evidence.sourceSha === identity.sourceSha && evidence.sourceTreeSha === identity.sourceTreeSha, "release_test_evidence_source_invalid");
   requireValue(JSON.stringify(Object.keys(evidence.results ?? {}).sort()) === JSON.stringify([...requiredProductTests(certificationProfile)].sort()), "release_test_evidence_set_invalid");
   requireValue(Object.values(evidence.results).every((status) => status === "PASS"), "release_test_evidence_not_green");
@@ -224,6 +236,7 @@ function verifiedBetaSocialRecovery(plan, additive, migrations) {
 
 export function verifiedArchiveRecovery(plan, additive, migrations) {
   if (verifiedBetaFeedbackRecovery(plan, additive, migrations)) return true;
+  if (boundedSqlRecovery(plan,additive,migrations,hasNuknukActivityRestoreIdentity(plan.isolatedResearchScope?.restoreDrill))) return true;
   const scope = plan.isolatedResearchScope;
   const analytics = scope?.contractVersion === ANALYTICS_PAGEVIEWS_SCOPE;
   const spotSearch = scope?.contractVersion === SPOT_SEARCH_FRESHNESS_SCOPE;
@@ -263,7 +276,7 @@ export function buildProductReleaseManifest({ root, sourceSha = "HEAD", outputDi
   requireValue(DELIVERY_TARGETS.has(deliveryTarget), "release_delivery_target_invalid");
   verifyProductReleaseIdentity(identity);
   requireValue(identity.sourceSha === git(root, ["rev-parse", `${sourceSha}^{commit}`]), "release_manifest_identity_source_mismatch");
-  verifyProductReleaseTestEvidence(testEvidence, identity, certificationProfile);
+  verifyProductReleaseTestEvidence(testEvidence, identity, certificationProfile, root);
   verifyCertificationScope(certificationProfile, deliveryTarget, mobileBundle ? [mobileBundle] : []);
   const actualPlan = productionPlan ?? buildProductionPlan({
     repo: root,
@@ -467,7 +480,7 @@ export function verifyProductReleaseManifest({ artifactDir, expectedHash, expect
   const { evidenceHash, ...rawEvidence } = manifest.testEvidence;
   const certificationProfile = manifest.certificationProfile ?? "FULL";
   verifyCertificationScope(certificationProfile, deliveryTarget, manifest.components.mobileUpdate ?? []);
-  verifyProductReleaseTestEvidence(rawEvidence, manifest.identity, certificationProfile);
+  verifyProductReleaseTestEvidence(rawEvidence, manifest.identity, certificationProfile, checkoutRoot);
   requireValue(evidenceHash === sha256(JSON.stringify(rawEvidence)), "release_test_evidence_hash_mismatch");
   requireValue(manifest.buildOnceDeploySameArtifact === true, "release_build_once_policy_invalid");
   requireValue(manifest.productionPlan?.canonicalMainSha === manifest.sourceSha && manifest.productionPlan.executionAuthorized === false, "release_production_plan_invalid");

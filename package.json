@@ -8,7 +8,7 @@
   ],
   "scripts": {
     "release:backend": "node scripts/ci/release-backend.mjs",
-    "ci:delivery-policy": "node --test scripts/ci/release-receipt-change.test.mjs scripts/ci/verify-release-receipt.test.mjs scripts/ci/verify-certification-run.test.mjs scripts/ci/release-process-optimization.test.mjs scripts/ci/release-backend.test.mjs scripts/ci/publish-certified-ios.test.mjs scripts/ci/resolve-change-context.test.mjs scripts/ci/resolve-prior-gates.test.mjs scripts/ci/classify-change.test.mjs scripts/ci/validate-supply-chain-change.test.mjs scripts/ci/product-release-manifest.test.mjs scripts/ci/verify-risk-gate.test.mjs scripts/ci/delivery-workflow-v2.test.mjs scripts/deployment/nuknuk-beta-feedback-release.test.mjs",
+    "ci:delivery-policy": "node --test scripts/ci/release-receipt-change.test.mjs scripts/ci/verify-release-receipt.test.mjs scripts/ci/verify-certification-run.test.mjs scripts/ci/release-process-optimization.test.mjs scripts/ci/release-backend.test.mjs scripts/ci/publish-certified-ios.test.mjs scripts/ci/resolve-change-context.test.mjs scripts/ci/resolve-prior-gates.test.mjs scripts/ci/classify-change.test.mjs scripts/ci/validate-supply-chain-change.test.mjs scripts/ci/product-release-manifest.test.mjs scripts/ci/verify-risk-gate.test.mjs scripts/ci/delivery-workflow-v2.test.mjs scripts/deployment/nuknuk-beta-feedback-release.test.mjs scripts/ci/promote-tested-artifact.test.mjs scripts/ci/release-train.test.mjs scripts/ci/prepare-sql-release.test.mjs scripts/deployment/bounded-sql-release.test.mjs",
     "ci:deep-recertification": "npm run decision-product:ci && npm run user-intelligence-vnext:test && npm run world-knowledge:test",
     "city-bootstrap": "node scripts/spot-intelligence/city-bootstrap.mjs",
     "city-bootstrap:test": "node --test packages/city-bootstrap-runtime/test/*.test.mjs",
@@ -43,7 +43,11 @@
     "supabase:reset": "npx supabase db reset",
     "validate:spot-intelligence-machine-acl": "bash scripts/ci/validate-spot-intelligence-machine-acceptance-acl.sh",
     "validate:canonical-product-mood": "node scripts/ci/validate-canonical-product-mood-v1.mjs",
-    "decision-product:ci": "node scripts/ci/run-product-decision-ci.mjs"
+    "decision-product:ci": "node scripts/ci/run-product-decision-ci.mjs",
+    "release:run": "node scripts/ci/release-train.mjs",
+    "release:web": "node scripts/ci/release-web.mjs",
+    "release:prepare-sql": "node scripts/ci/prepare-sql-release.mjs",
+    "release:record": "node scripts/ci/record-release.mjs"
   },
   "repository": {
     "type": "git",
