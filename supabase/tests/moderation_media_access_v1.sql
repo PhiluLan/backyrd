@@ -16,13 +16,13 @@ select id,id,now(),now() from auth.users where id::text like 'a5060000-%';
 update public.profiles set is_admin=(id='a5060000-0000-4000-8000-000000000001'),is_private=false where id::text like 'a5060000-%';
 insert into public.admin_users(user_id,role) values('a5060000-0000-4000-8000-000000000001','super_admin');
 insert into public.spots(id,name,lat,lng,status,data_origin,owner_id) values
- ('a5060000-0000-4000-8000-000000000010','Synthetic media spot',47.55,7.59,'approved','REAL','a5060000-0000-4000-8000-000000000002');
+ ('a5060000-0000-4000-8000-000000000010','Synthetic media spot',47.55,7.59,'approved','REAL','a5060000-0000-4000-8000-000000000004');
 select set_config('request.jwt.claim.sub','a5060000-0000-4000-8000-000000000002',true);
 insert into public.reviews(id,spot_id,user_id,text) values('a5060000-0000-4000-8000-000000000020','a5060000-0000-4000-8000-000000000010','a5060000-0000-4000-8000-000000000002','Synthetic media experience');
 insert into storage.objects(bucket_id,name,owner,metadata) values
  ('review-photos','a5060000-0000-4000-8000-000000000020/0.jpg','a5060000-0000-4000-8000-000000000002','{"mimetype":"image/jpeg","size":64}'),
  ('profile-photos','avatar_a5060000-0000-4000-8000-000000000002_test.jpg','a5060000-0000-4000-8000-000000000002','{}'),
- ('spot-photos','a5060000-0000-4000-8000-000000000010/header.jpg','a5060000-0000-4000-8000-000000000002','{}'),
+ ('spot-photos','a5060000-0000-4000-8000-000000000010/header.jpg','a5060000-0000-4000-8000-000000000004','{}'),
  ('spot-photos','a5060000-0000-4000-8000-000000000010/orphan.jpg','a5060000-0000-4000-8000-000000000004','{}');
 update public.spots set header_photo_path='a5060000-0000-4000-8000-000000000010/header.jpg' where id='a5060000-0000-4000-8000-000000000010';
 update public.profiles set avatar_url='https://hjgcrrzfjchzqoegcywn.supabase.co/storage/v1/object/public/profile-photos/avatar_a5060000-0000-4000-8000-000000000002_test.jpg' where id='a5060000-0000-4000-8000-000000000002';
