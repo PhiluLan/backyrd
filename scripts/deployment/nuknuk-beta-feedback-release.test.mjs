@@ -191,3 +191,17 @@ test('media preparation is limited to its exact preparation migrations and sourc
   assert.throws(()=>moderationMediaAppliedReceipt(state(),read,()=>false),/applied_receipt_invalid/);
   assert.throws(()=>moderationMediaAppliedReceipt(state(),()=>Buffer.from('changed bytes'),()=>true),/applied_receipt_invalid/);
  });
+
+test('media cutover permits exactly one migration and its two measured safety functions',async()=>{
+ const {MODERATION_MEDIA_CUTOVER_SCOPE,MODERATION_MEDIA_CUTOVER_MIGRATIONS,MODERATION_MEDIA_CUTOVER_FUNCTIONS,validateModerationFunctionBinding,moderationMediaCutoverAppliedReceipt}=await import('./nuknuk-beta-feedback-release.mjs');
+ const candidate={...structuredClone(scope),contractVersion:MODERATION_MEDIA_CUTOVER_SCOPE,migrations:MODERATION_MEDIA_CUTOVER_MIGRATIONS,functions:MODERATION_MEDIA_CUTOVER_FUNCTIONS,functionSourceBindings:MODERATION_MEDIA_CUTOVER_FUNCTIONS.map(slug=>({slug,sourceSetHash:'a'.repeat(64),verifyJwt:slug==='safety-evaluate'}))};
+ const input=()=>({scope:structuredClone(candidate),baseSha:scope.baseSha,pending:[...DEFERRED_BOOKING_MIGRATIONS,...MODERATION_MEDIA_CUTOVER_MIGRATIONS],deployFunctions:[...MODERATION_MEDIA_CUTOVER_FUNCTIONS],authDeploy:false,retiredFunctions:[]});
+ assert.deepEqual(scopeBetaFeedbackMigrations(input()).pendingMigrations,MODERATION_MEDIA_CUTOVER_MIGRATIONS);
+ const functions=()=>candidate.functionSourceBindings.map(f=>({...f,deploy:true}));validateModerationFunctionBinding(candidate,functions());
+ for(const mutate of [v=>v.pending.push(BETA_FEEDBACK_MIGRATIONS[0]),v=>v.deployFunctions.push('safety-text-worker'),v=>v.authDeploy=true,v=>v.scope.restoreDrill={},v=>v.scope.executionAuthorized=true,v=>v.scope.migrations[0]={...v.scope.migrations[0],sha256:'0'.repeat(64)}]){const value=input();mutate(value);assert.throws(()=>scopeBetaFeedbackMigrations(value),/delivery_scope_invalid/);}
+ for(const mutate of [v=>v.functions[0].sourceSetHash='b'.repeat(64),v=>v.functions[0].verifyJwt=false,v=>v.functions[1].verifyJwt=true,v=>v.functions.pop(),v=>v.scope.functionSourceBindings.pop(),v=>v.functions.push({slug:'content-media',deploy:true})]){const value={scope:structuredClone(candidate),functions:functions()};mutate(value);assert.throws(()=>validateModerationFunctionBinding(value.scope,value.functions),/binding_invalid/);}
+ const read=path=>readFileSync(new URL('../../'+path,import.meta.url));const receipt={status:'APPLIED_AND_VERIFIED',migrations:MODERATION_MEDIA_CUTOVER_MIGRATIONS,sourceSha:'c'.repeat(40),deploymentRunId:1,manifestHash:'d'.repeat(64)};
+ assert.equal(moderationMediaCutoverAppliedReceipt({},read,()=>true),null);assert.deepEqual(moderationMediaCutoverAppliedReceipt({supabase:{moderationMediaCutoverRelease:receipt}},read,()=>true),receipt);
+ assert.throws(()=>moderationMediaCutoverAppliedReceipt({supabase:{moderationMediaCutoverRelease:receipt}},read,()=>false),/receipt_invalid/);
+ assert.throws(()=>moderationMediaCutoverAppliedReceipt({supabase:{moderationMediaCutoverRelease:receipt}},()=>Buffer.from('changed'),()=>true),/receipt_invalid/);
+});

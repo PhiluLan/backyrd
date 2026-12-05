@@ -20,6 +20,8 @@ function runtime(file,{rpc,from,fetch,requestSecret=secret,envSecret=secret}={})
    if(id.endsWith('transport.ts'))return load('supabase/functions/_shared/safety/transport.ts');
    if(id.endsWith('orchestrator.ts'))return load('supabase/functions/_shared/safety/orchestrator.ts');
    if(id.endsWith('moment-media.ts'))return load('supabase/functions/_shared/safety/moment-media.ts');
+   if(id.endsWith('source-media.ts'))return load('supabase/functions/_shared/safety/source-media.ts');
+   if(id.endsWith('protected-media.ts'))return load('packages/shared/src/protected-media.ts');
    throw Error(`unmocked module ${id}`);
   };
   vm.runInContext(`(function(require,exports){${js}\n})`,context)(require,exports);return exports;
