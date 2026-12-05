@@ -313,7 +313,7 @@ non-deploy scope and all research-worker receipts remain enforced. Actual jq
 positive/negative fixtures exercise the shell expression. No runtime, SQL or
 policy bytes change; this is not permission to bypass the guard or change modes.
 
-### Transport-only snapshot preservation (preparation, not yet deployed)
+### Transport-only snapshot preservation (applied and independently verified)
 
 The media cutover `20261205063250` remains immutable and unapplied. A read-only
 preflight found historical profile/Review captures whose text differs from the
@@ -341,3 +341,22 @@ ACL 8b483166fb30c05f742a51da6afae44dd92727f15f1c347cf912c3573676bfb0,
 schema 691fec3d5a4808e74b3722be298db760aabeabcf2d12c26979b2ddf2e01a83a6.
 The SQL execution passed; the job initially failed only because its generated
 release evidence had not yet been attached. It is not a production execution.
+
+Actual preparation deployment 47505187795 SUCCESS from Main b391c23b6ea1b08f902cbbde42cbd730645b3275,
+exact PRODUCT certification 47504418655 / Main risk 47504399949 SUCCESS.
+Manifest d8a9b848a6e5f5428b0400ec1bb3662cb8978bf424ffd89cef1d2efafb5c8b1b;
+independently reproduced audit a983cdefdc08075697b2c878d0d7f4c5262642a4a492e4b8645544ece1ef28ac.
+All ten live SQL bodies match the sealed source byte for byte; all 32 actual
+Edge Function versions, gateway modes and bundle hashes remain unchanged.
+796 registry items retain the identical hash/lifecycle digest; 997 decision
+events remain unchanged. The two private helpers are denied to anon and
+ordinary authenticated clients. Security advisors remain 7/7 with no additions.
+A read-only projection of current standard media addresses found no unexplained
+collector refreshes; the immutable cutover still contains its separate narrow
+legacy Review binding and transactional all-snapshot guard. Three protected
+buckets are still public. No provider/Decision tests or production fixtures ran.
+
+The active scope now proposes only the original cutover migration and its two
+Safety Functions, backed by the actual preparation receipt. It is NOT an
+applied-cutover receipt. Storage signing-key revocation, CDN purge and physical
+device/authenticated acceptance remain open; whole-chain Beta acceptance is false.
