@@ -331,7 +331,9 @@ begin
 end
 $$;
 
-revoke all on function public.finalize_review_with_media_v1(uuid,uuid,text,text,text,text[],text[],boolean) from public,anon,authenticated;
+-- Preserve the existing V1 authorization for compatible older clients and its
+-- atomic contract tests. Active Mobile/Web capture continues to use V2.
+revoke all on function public.finalize_review_with_media_v1(uuid,uuid,text,text,text,text[],text[],boolean) from public,anon;
 
 -- Compatibility rows contain no additional copy of a user's media and are erased
 -- when the actual source goes away. Existing private case retention stays separate.

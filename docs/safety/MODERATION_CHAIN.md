@@ -152,3 +152,8 @@ Do not flip bucket flags until compatible Mobile/Web/Admin clients have shipped.
 Public URL blocking alone does not revoke old signed URLs: the final cutover must
 separately verify Storage-specific signing-key revocation/CDN invalidation without
 rotating Auth keys. Previously downloaded bytes cannot be recalled.
+
+Compatibility note: the atomic V1 Review-media RPC retains its existing client
+ACL while V2 remains the active capture path. The preparation tightens own-project
+object proof in the shared V1 finalizer; it does not revoke legacy RPC permissions
+as an unrelated migration side effect.

@@ -20,7 +20,7 @@ export const CONTEXT_V8_TIMEOUT_MIGRATIONS=Object.freeze([
  Object.freeze({path:'supabase/migrations/20261205010631_decision_context_v8_timeout_budget_v1.sql',sha256:'32f51fa1752ab567b4b7f5c2f988c6947cbe01df129466c6298258ceb5c5ce83'}),
 ]);
 export const MODERATION_MEDIA_SCOPE='backyrd.moderation-media-preparation-scope@1.0';
-export const MODERATION_MEDIA_MIGRATIONS=Object.freeze([{"path": "supabase/migrations/20261205035556_protect_moderated_media_access_v1.sql", "sha256": "c4f19cc7c2e5e8379f0fe2fbbba5239669d5f74e8b81d0712717f8b7fadf234f"}, {"path": "supabase/migrations/20261205041354_enforce_public_moderation_eligibility_v1.sql", "sha256": "16a44c067f80c4d5ec8fca48823ff5ad37e2de50a5098e983a1991f8e76de32f"}].map(Object.freeze));
+export const MODERATION_MEDIA_MIGRATIONS=Object.freeze([{"path": "supabase/migrations/20261205035556_protect_moderated_media_access_v1.sql", "sha256": "8eeff7b22a4748a6f6ae4e2f0c96be7385535883f9f91b256b85287ae99fd423"}, {"path": "supabase/migrations/20261205041354_enforce_public_moderation_eligibility_v1.sql", "sha256": "16a44c067f80c4d5ec8fca48823ff5ad37e2de50a5098e983a1991f8e76de32f"}].map(Object.freeze));
 export const MODERATION_MEDIA_FUNCTIONS=Object.freeze(['content-media']);
 export const MODERATION_CHAIN_SCOPE='backyrd.moderation-chain-delivery-scope@1.0';
 export const MODERATION_CHAIN_MIGRATIONS=Object.freeze([Object.freeze({path:'supabase/migrations/20261205011234_harden_moderation_chain_v1.sql',sha256:'7d9969607467b59c161460eff6fdceb0474328fce1e034bc08155204a1a817fe'})]);

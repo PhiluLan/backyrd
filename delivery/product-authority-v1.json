@@ -93,7 +93,7 @@
     },
     {
       "path": "supabase/migrations/20261205035556_protect_moderated_media_access_v1.sql",
-      "sha256": "c4f19cc7c2e5e8379f0fe2fbbba5239669d5f74e8b81d0712717f8b7fadf234f",
+      "sha256": "8eeff7b22a4748a6f6ae4e2f0c96be7385535883f9f91b256b85287ae99fd423",
       "scope": "DELETED_SOURCE_PRIVATE_MEDIA_BINDINGS_AND_EXPIRED_RATE_COUNTERS_ONLY"
     }
   ],
@@ -103,7 +103,7 @@
     "migrations": [
       {
         "path": "supabase/migrations/20261205035556_protect_moderated_media_access_v1.sql",
-        "sha256": "c4f19cc7c2e5e8379f0fe2fbbba5239669d5f74e8b81d0712717f8b7fadf234f"
+        "sha256": "8eeff7b22a4748a6f6ae4e2f0c96be7385535883f9f91b256b85287ae99fd423"
       },
       {
         "path": "supabase/migrations/20261205041354_enforce_public_moderation_eligibility_v1.sql",
@@ -2553,7 +2553,7 @@
     "migrations": [
       {
         "path": "supabase/migrations/20261205035556_protect_moderated_media_access_v1.sql",
-        "sha256": "c4f19cc7c2e5e8379f0fe2fbbba5239669d5f74e8b81d0712717f8b7fadf234f"
+        "sha256": "8eeff7b22a4748a6f6ae4e2f0c96be7385535883f9f91b256b85287ae99fd423"
       },
       {
         "path": "supabase/migrations/20261205041354_enforce_public_moderation_eligibility_v1.sql",
