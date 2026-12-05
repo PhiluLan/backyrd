@@ -1,4 +1,5 @@
 import { supabase } from "./supabase";
+import {originalMediaReference} from "./storage";
 
 export type SafetySnapshotInput = {
   entityType: "profile" | "review" | "social_post";
@@ -24,7 +25,7 @@ export async function registerSafetySnapshot(
       p_actor_user_id: input.actorUserId ?? null,
       p_spot_id: input.spotId ?? null,
       p_text_content: input.textContent ?? null,
-      p_image_urls: input.imageUrls ?? [],
+      p_image_urls: (input.imageUrls ?? []).map(originalMediaReference),
       p_source_surface: input.sourceSurface,
       p_source_context: input.sourceContext ?? {},
     },

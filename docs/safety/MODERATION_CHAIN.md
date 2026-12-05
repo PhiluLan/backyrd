@@ -192,3 +192,29 @@ scope is archived and ordinary code-only delivery restored without advancing the
 global migration baseline. This is preparation, not public URL revocation: bucket
 privacy/signing keys, compatible client rollout and physical-device acceptance
 remain separate. No source-data fixtures, provider calls or training were created.
+
+## Compatible client candidate (not a storage cutover)
+
+Mobile Spot artwork/gallery and profile images, Web/Owner canonical artwork, and
+Admin Spot/profile/Review/Moment previews use the prepared source-authorized
+transport. Local picker drafts stay local. Private access is obtained with the
+captured real session, and responses are discarded if that session changes.
+Client capabilities are transient and are stripped before reporting an image or
+persisting a source. A failed protected image never falls back to the raw Storage
+URL. Moment text remains available when an attachment is unavailable.
+
+Local acceptance on the candidate: Mobile and Admin TypeScript pass; 289 Admin
+contracts pass (one pre-existing optional skip); the isolated production Admin
+build passes. All 15 built-UI browser cases pass at 390/1280px, including current
+session image access, denied-image placeholders, no raw-URL fallback, deletion
+confirmation/retry, non-Admin denial, and moderation evidence failure. Browser
+transport uses synthetic fixtures only; these are not production-user or physical
+iPhone acceptance. Seven session/response/transport tests also pass. Existing
+Web and Mobile contract results remain tied to their actual source inputs.
+
+Before the final bucket/key cutover, preserve the observed legacy relative Review
+photo stored in the historical Spot bucket, with a source/hash-bound mapping;
+transport must not invent ownership or change its moderation snapshot. Verify
+original-reference identity for backfills and pending Spot-photo deletion jobs.
+Neither these client changes nor the preparation receipt proves old public/signed
+Storage URLs have been revoked.

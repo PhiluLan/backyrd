@@ -58,6 +58,7 @@ new Function("exports", "require", "module", output)(
   module.exports,
   (specifier) => {
     if (specifier === "./supabase") return { supabase };
+    if (specifier === "./storage") return {protectedImageUrl:value=>value};
     if (specifier === "expo-crypto") return {
       CryptoDigestAlgorithm: { SHA256: "SHA256" },
       digest: async (_algorithm, input) => {

@@ -1,3 +1,4 @@
+import {originalMediaReference} from "../../lib/storage";
 import { backyrdTheme } from "../../theme/backyrd";
 import { Ionicons } from "@expo/vector-icons";
 import React, { useMemo, useState } from "react";
@@ -190,7 +191,7 @@ export default function ReportContentButton({
             p_actor_user_id: actorUserId,
             p_spot_id: spotId,
             p_text_content: textContent,
-            p_image_urls: imageUrls,
+            p_image_urls: imageUrls.map(originalMediaReference),
             p_locale: locale,
             p_context: {
               ...sourceContext,

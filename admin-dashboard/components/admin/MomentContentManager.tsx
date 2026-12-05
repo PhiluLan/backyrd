@@ -1,4 +1,5 @@
 "use client";
+import {ProtectedImage} from "@/components/ProtectedImage";
 import { useEffect, useState } from "react";
 import { ContentRemovalDialog } from "./ContentRemovalDialog";
 import { EmptyState, ErrorState, LoadingState, StatusBadge } from "./AdminUi";
@@ -26,7 +27,7 @@ export function MomentContentManager() {
         <header><div><strong>{item.creator_name}</strong><span>{new Date(item.created_at).toLocaleString("de-CH", { dateStyle: "medium", timeStyle: "short" })}</span></div><StatusBadge tone={item.status === "deleted" ? "danger" : item.status === "hidden" ? "warning" : "success"}>{item.status === "deleted" ? "Gelöscht" : item.status === "hidden" ? "Ausgeblendet" : "Veröffentlicht"}</StatusBadge></header>
         <p className="admin-reviewText">{item.caption || "Moment ohne Text"}</p>
         <p>{item.spot_name || "Ohne Spot"} · {item.visibility === "public" ? "Öffentlich" : item.visibility === "followers" ? "Für Follower" : "Privat"}</p>
-        {item.media[0]?.url && item.media[0].type === "image" && <img className="admin-momentPreview" src={item.media[0].url} alt="Moment-Aufnahme" />}
+        {item.media[0]?.url && item.media[0].type === "image" && <ProtectedImage bucket="social-post-media" className="admin-momentPreview" src={item.media[0].url} alt="Moment-Aufnahme" />}
         <footer><span>{item.media[0]?.type === "video" ? "Enthält ein Video" : "Moment"}</span><button disabled={item.status === "deleted"} onClick={() => setSelected(item)}>{item.status === "deleted" ? "Bereits gelöscht" : "Moment löschen"}</button></footer>
       </article>)}</div>}
       <div className="admin-contentPagination"><button className="bi-actionButton" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - 20))}>Zurück</button><span>Seite {Math.floor(offset / 20) + 1}</span><button className="bi-actionButton" disabled={offset + 20 >= data.total} onClick={() => setOffset(offset + 20)}>Weiter</button></div>

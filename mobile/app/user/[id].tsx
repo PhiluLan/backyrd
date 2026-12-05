@@ -1,4 +1,5 @@
 import { backyrdTheme, usesFixedDarkAppearance } from "../../theme/backyrd";
+import {protectedImageUrl} from "../../lib/storage";
 import { hydrateSocialPosts } from "../../lib/social-feed";
 // mobile/app/user/[id].tsx
 import React, { useCallback, useMemo, useRef, useState } from "react";
@@ -200,8 +201,7 @@ export default function UserProfileScreen() {
 
   const headerImage = useMemo(() => {
     return (
-      profile?.header_photo_url ||
-      profile?.avatar_url ||
+      protectedImageUrl(profile?.header_photo_url || profile?.avatar_url,"profile-photos") ||
       "https://placehold.co/1000x800/111116/FFFFFF?text=Backyrd"
     );
   }, [profile?.avatar_url, profile?.header_photo_url]);
@@ -730,7 +730,7 @@ export default function UserProfileScreen() {
       <Stack.Screen options={{ headerShown: false }} />
 
       <Animated.View style={[styles.headerBackdrop, { height: headerHeight }]} pointerEvents="none">
-        <Image source={{ uri: headerImage }} style={styles.headerImage} blurRadius={8} />
+        <Image source={{ uri: headerImage, cache: "reload" }} style={styles.headerImage} blurRadius={8} />
         <LinearGradient
           colors={isLight ? ["rgba(242,242,247,0)", "rgba(242,242,247,0.82)", "#F2F2F7"] : ["rgba(0,0,0,0)", "rgba(0,0,0,0.78)", "#000000"]}
           style={StyleSheet.absoluteFill}

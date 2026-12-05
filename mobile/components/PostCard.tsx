@@ -46,6 +46,7 @@ export type SocialFeedPost = {
     id?: string;
     storage_path?: string | null;
     public_url?: string | null;
+    access_status?: "AVAILABLE" | "UNAVAILABLE";
     media_type?: string | null;
     width?: number | null;
     height?: number | null;
@@ -83,7 +84,7 @@ type Props = {
 function mediaUrls(post: SocialFeedPost) {
   return Array.isArray(post.media)
     ? post.media
-        .map((item) => item.public_url || item.storage_path || null)
+        .map((item) => item.access_status === "UNAVAILABLE" ? null : item.public_url || item.storage_path || null)
         .filter((value): value is string => Boolean(value))
     : [];
 }
@@ -158,7 +159,7 @@ export default function SocialPostCard({
   const experienceImages = images.filter(url => !failedImages.has(url));
   useEffect(() => { setFailedImages(new Set()); setImageIndex(0); }, [post.post_id, mediaIdentity]);
   const primaryMedia = post.media?.find(
-    (item) => item.public_url || item.storage_path,
+    (item) => item.access_status !== "UNAVAILABLE" && (item.public_url || item.storage_path),
   );
   useEffect(() => setMediaFailed(false), [post.post_id, imageUrl]);
   const tags = useMemo(

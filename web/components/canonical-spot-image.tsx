@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { type ReactNode } from "react";
+import {usePrivateImage} from "@/lib/use-private-image";
 import { spotImageUrl } from "@/lib/spot-image-url";
 
 type Props = {
@@ -19,9 +20,8 @@ export function CanonicalSpotImage({
   className = "",
   children,
 }: Props) {
-  const [failed, setFailed] = useState(false);
-  const image =
-    ownerAdminImageUrl?.trim() && !failed ? spotImageUrl(ownerAdminImageUrl) : null;
+  const access=usePrivateImage(spotImageUrl(ownerAdminImageUrl));
+  const image=access.failed?null:access.src;
   return (
     <div className={`b-spot-image ${children ? "b-spot-image-has-content" : ""} ${className}`}>
       {image ? (
@@ -29,7 +29,7 @@ export function CanonicalSpotImage({
           src={image}
           alt={spotName}
           loading="lazy"
-          onError={() => setFailed(true)}
+          onError={access.onError}
         />
       ) : (
         <div

@@ -1,5 +1,6 @@
 "use client";
 
+import {ProtectedImage} from "@/components/ProtectedImage";
 import { useEffect, useMemo, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
@@ -267,7 +268,7 @@ export default function SpotOwnerPage() {
     return (
       <div className="by-userRow">
         {p.avatar_url ? (
-          <img src={p.avatar_url} alt="" className="by-avatar" />
+          <ProtectedImage bucket="profile-photos" src={p.avatar_url} alt="" className="by-avatar" />
         ) : (
           <div className="by-avatar" />
         )}
@@ -319,7 +320,7 @@ export default function SpotOwnerPage() {
             {currentOwnerId ? (
               <div className="by-userRow">
                 {currentOwner?.avatar_url ? (
-                  <img src={currentOwner.avatar_url} alt="" className="by-avatar" />
+                  <ProtectedImage bucket="profile-photos" src={currentOwner.avatar_url} alt="" className="by-avatar" />
                 ) : (
                   <div className="by-avatar" />
                 )}
@@ -504,7 +505,7 @@ export default function SpotOwnerPage() {
                 >
                   <div className="by-userRow">
                     {p.avatar_url ? (
-                      <img src={p.avatar_url} alt="" className="by-avatar by-avatar-sm" />
+                      <ProtectedImage bucket="profile-photos" src={p.avatar_url} alt="" className="by-avatar by-avatar-sm" />
                     ) : (
                       <div className="by-avatar by-avatar-sm" />
                     )}

@@ -257,7 +257,7 @@ assert.doesNotMatch(home, /GERADE ANGESAGT/i, "Home must not make an unsupported
 assert.match(spotImages, /distribution_trust_spot_catalog_v1/, "image discovery must reuse Product visibility");
 assert.match(spotImages, /resolveCanonicalSpotImage/, "image precedence must have one canonical resolver");
 assert.match(spotImages, /OWNER_ADMIN[\s\S]*BACKYRD_FALLBACK/, "only the verified header image may become the primary source");
-assert.match(spotArtwork, /cachePolicy="memory-disk"/, "editorial images must use the device cache");
+assert.match(spotArtwork, /cachePolicy=\{activeOwnerUrl \? "none" : "memory-disk"\}/, "protected Owner media must reauthorize; the existing secondary image cache remains available");
 assert.match(spotArtwork, /onError=/, "image errors must have an explicit fallback path");
 assert.match(spotArtwork, /preferredOwnerImageFailed/, "a broken preferred image must fall through to Google");
 assert.doesNotMatch(tabs, /checkForUpdateAsync|fetchUpdateAsync|reloadAsync/, "Tabs must not control OTA lifecycle");

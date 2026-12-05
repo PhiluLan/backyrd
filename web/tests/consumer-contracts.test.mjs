@@ -195,8 +195,9 @@ test("Review Mood input keeps one canonical picker and optional free expression"
 
 test("canonical Owner image failures remain local and fall back without changing source priority", async () => {
   const image = await read("web/components/canonical-spot-image.tsx");
-  assert.match(image, /onError=\{\(\) => setFailed\(true\)\}/);
-  assert.match(image, /ownerAdminImageUrl\?\.trim\(\) && !failed/);
+  assert.match(image, /usePrivateImage\(spotImageUrl\(ownerAdminImageUrl\)\)/);
+  assert.match(image, /access.failed\?null:access.src/);
+  assert.match(image, /onError=\{access.onError\}/);
   assert.match(image, /b-spot-fallback/);
   assert.doesNotMatch(image, /spot_photos|gallery|google/i);
 });

@@ -2,6 +2,7 @@ import * as Crypto from "expo-crypto";
 import { Directory, File, Paths } from "expo-file-system";
 
 import { supabase } from "./supabase";
+import {protectedImageUrl} from "./storage";
 
 export const REVIEW_MEDIA_BUCKET = "review-photos";
 export const REVIEW_MEDIA_MAX_BYTES = 12 * 1024 * 1024;
@@ -309,7 +310,9 @@ export async function uploadReservedReviewMedia(input: {
   if ((reservation as { state?: unknown } | null)?.state === "FINALIZED") {
     for (const item of prepared) {
       storagePaths.push(item.path);
-      publicUrls.push(supabase.storage.from(REVIEW_MEDIA_BUCKET).getPublicUrl(item.path).data.publicUrl);
+      const url=protectedImageUrl(supabase.storage.from(REVIEW_MEDIA_BUCKET).getPublicUrl(item.path).data.publicUrl,REVIEW_MEDIA_BUCKET);
+      if(!url)throw new ReviewMediaError("storage_upload","MEDIA_REFERENCE_INVALID",null,null,storagePaths);
+      publicUrls.push(url);
     }
     return { storagePaths, publicUrls };
   }
@@ -326,7 +329,9 @@ export async function uploadReservedReviewMedia(input: {
     const { data } = supabase.storage.from(REVIEW_MEDIA_BUCKET).getPublicUrl(path);
     if (!data.publicUrl) throw new ReviewMediaError("storage_upload", "PUBLIC_URL_UNAVAILABLE", index, null, [...storagePaths, path]);
     storagePaths.push(path);
-    publicUrls.push(data.publicUrl);
+    const url=protectedImageUrl(data.publicUrl,REVIEW_MEDIA_BUCKET);
+    if(!url)throw new ReviewMediaError("storage_upload","MEDIA_REFERENCE_INVALID",null,null,storagePaths);
+    publicUrls.push(url);
   }
   return { storagePaths, publicUrls };
 }
