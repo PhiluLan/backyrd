@@ -48,9 +48,11 @@ test('Beta release selects exact authorized SQL and functions while excluding Bo
   assert.deepEqual(result.pendingMigrations, BETA_FEEDBACK_MIGRATIONS);
   assert.deepEqual(result.deferredMigrations, DEFERRED_BOOKING_MIGRATIONS);
   const plan = { ...result, deployFunctions: BETA_FEEDBACK_FUNCTIONS };
-  assert.equal(verifiedBetaFeedbackRecovery(plan, authority.additiveProductMigrationScope, BETA_FEEDBACK_MIGRATIONS), true);
-  assert.equal(verifiedBetaFeedbackRecovery({ ...plan, authDeploy: true }, authority.additiveProductMigrationScope, BETA_FEEDBACK_MIGRATIONS), false);
-  assert.equal(verifiedBetaFeedbackRecovery(plan, { ...authority.additiveProductMigrationScope, restoreDrillReceipt: {} }, BETA_FEEDBACK_MIGRATIONS), false);
+  // Historical recovery is a fixture, independent from today's active SQL scope.
+  const recovery = { restoreDrillStatus: 'ISOLATED_DATABASE_AND_MEDIA_RESTORE_PASS', restoreDrillReceipt: scope.restoreDrill };
+  assert.equal(verifiedBetaFeedbackRecovery(plan, recovery, BETA_FEEDBACK_MIGRATIONS), true);
+  assert.equal(verifiedBetaFeedbackRecovery({ ...plan, authDeploy: true }, recovery, BETA_FEEDBACK_MIGRATIONS), false);
+  assert.equal(verifiedBetaFeedbackRecovery(plan, { ...recovery, restoreDrillReceipt: {} }, BETA_FEEDBACK_MIGRATIONS), false);
 });
 test('Beta release rejects SQL, Auth, function, retirement, base and recovery drift', () => {
   for (const mutate of [

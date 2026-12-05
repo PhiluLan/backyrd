@@ -360,3 +360,42 @@ The active scope now proposes only the original cutover migration and its two
 Safety Functions, backed by the actual preparation receipt. It is NOT an
 applied-cutover receipt. Storage signing-key revocation, CDN purge and physical
 device/authenticated acceptance remain open; whole-chain Beta acceptance is false.
+
+### Actual protected-media cutover (technical delivery complete; acceptance open)
+
+Production 47507010791 SUCCESS from Main 7a133fd3a804e98bf7dd02e637a17786be86439b;
+PRODUCT certificate 47506264805 and Main risk 47506249097 SUCCESS.
+Manifest eab453f7eec0f12399aa330deb94904d1e2546ca083beae7e74f4f0bc0a42405;
+independent audit 4c852d3900ea6c03057bdb7db91190c7ca60ecbc8c555ab6ad9f73d896adf3de.
+Exactly the original migration 20261205063250 applied; Booking remains 0/4 and
+Auth unchanged. All 23 live SQL bodies and 16 deployed Edge file instances
+(9 unique files) match the certified source byte for byte. Of all 32 live
+Functions, only Safety evaluate154/JWTtrue and image-worker143/JWTfalse changed.
+Decision310/Diagnostic106/Mail144/Media1/Text142 remain unchanged.
+All four protected buckets are private. The 796 registry hash/lifecycle digest
+and the count of 997 decision events are unchanged; all four tested source
+types have complete registry coverage. No new security-advisor findings.
+Existing compatible Admin8306390751 and iOS delivery remain source-compatible;
+no additional client publication or model/adapter/prompt/training change occurred.
+
+The first CDN purge request was rejected without mutation for an unnecessary
+Content-Type on an empty DELETE. The corrected documented request returned200
+for all four buckets. Afterward the previously cached raw-public canary returned
+400 while the protected gateway returned200 with exactly the original image
+SHA256 and no-store; private grant and both Safety endpoints denied anonymous
+requests401. No production fixtures, Decisions, provider tests or Learning
+writes were created.
+
+**Acceptance remains open.** An unexpired legacy signed canary still returns200.
+Storage URL-signing keys have NOT been rotated/revoked. Rotation alone is not
+revocation; the previous Storage key must be revoked, followed by another CDN
+purge and a new denial probe. Browser caches/past downloads are not claimed
+revoked. Native Mac remains locked; authorized GitHub-to-Supabase browser flow
+reached a GitHub login form, not an authenticated Dashboard. No password/session
+was extracted or fabricated. Authenticated physical-device acceptance and the
+controlled review of historical failed moderation jobs remain open. Automatic
+policy stays shadow; no bulk enforcement or automatic provider replay occurred.
+Whole-chain Beta acceptance is therefore false despite successful technical
+cutover. The actual receipt is supabase.moderationMediaCutoverRelease; SQL scope
+is archived and ordinary code-only authority restored with actual new Safety
+fingerprints. All earlier receipts and the global baseline are preserved.

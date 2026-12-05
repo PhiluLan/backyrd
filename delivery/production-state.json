@@ -1495,6 +1495,79 @@
         "wholeChainBetaAcceptance": false
       },
       "scope": "Private transport-equivalence guards preserve historical moderation captures, human decisions, mirrors and embedding state. One forward preparation migration only. Immutable media cutover remains unapplied and is a separate release."
+    },
+    "moderationMediaCutoverRelease": {
+      "status": "APPLIED_AND_VERIFIED",
+      "sourceSha": "7a133fd3a804e98bf7dd02e637a17786be86439b",
+      "certificationRunId": 47506264805,
+      "deploymentRunId": 47507010791,
+      "manifestHash": "eab453f7eec0f12399aa330deb94904d1e2546ca083beae7e74f4f0bc0a42405",
+      "auditHash": "4c852d3900ea6c03057bdb7db91190c7ca60ecbc8c555ab6ad9f73d896adf3de",
+      "migrations": [
+        {
+          "path": "supabase/migrations/20261205063250_activate_protected_media_delivery_v1.sql",
+          "sha256": "4851109222da722bfdb477a2809285acf4f02519ad5db55657dd68b90c74d055"
+        }
+      ],
+      "functions": [
+        {
+          "slug": "safety-evaluate",
+          "version": 154,
+          "verifyJwt": true,
+          "bundleHash": "a88719aebef1fd6efce4cba72e2c4dd65e4c0094692753b00b3ad46e05060f27",
+          "sourceSetHash": "c4aa15ba0df60f46407d31331f877139c07eee1cce4d0a9bf048fd2612feb021",
+          "deferredCandidateSourceSetHash": null
+        },
+        {
+          "slug": "safety-image-worker",
+          "version": 143,
+          "verifyJwt": false,
+          "bundleHash": "bc3059ec728c6f26a151d4e4059322f68e64142e486732e44e1c2654313805b6",
+          "sourceSetHash": "528665d4165d957a827c93200ebfd9b22a3665c42e97892bef3c02921900eee5",
+          "deferredCandidateSourceSetHash": null
+        }
+      ],
+      "verification": {
+        "canonicalDatabaseAcceptancePassed": true,
+        "canonicalDatabaseReceiptHash": "b30630d99a8d14ed4586b2b6185ea5e14762988b318a93f003a32e8e22495429",
+        "historicalCutoverDatabaseReceiptHash": "d2cb1f0f6c8174f5876debb63bf2077ed4e76461f237354321f58ca606a65717",
+        "liveSqlBodiesByteMatched": 23,
+        "liveEdgeSourceInstancesByteMatched": 16,
+        "liveEdgeUniqueSourceFilesByteMatched": 9,
+        "allLiveEdgeFunctionsCompared": 32,
+        "unplannedLiveEdgeChanges": 0,
+        "protectedBucketsPrivate": 4,
+        "snapshotsUnchanged": 796,
+        "snapshotDigestUnchanged": "c30981390600bb60e31ff70b946ba117",
+        "decisionEventCountUnchanged": 997,
+        "gatewayImageByteSha256Unchanged": "1d2b04d006ad455a5cedf4d57dba715d5c85d4a04abcf12618661de8bc708832",
+        "gatewayNoStoreVerified": true,
+        "rawPublicCanaryDenied": true,
+        "anonymousSafetyEndpointsDenied": 2,
+        "anonymousPrivateGrantDenied": true,
+        "cdnPurgeQueuedForAllFourBuckets": true,
+        "browserCacheRevocationClaimed": false,
+        "legacySignedCanaryStillReadable": true,
+        "legacySignedCanaryExpiredAtProbe": false,
+        "storageSigningKeyRotationAndRevocationVerified": false,
+        "newSecurityAdvisorFindings": 0,
+        "adminCompatiblePublishedSourceSha": "657332bf5be83b216f521f2f39213006c95d4dab",
+        "adminCompatibleDeploymentId": 8306390751,
+        "authChanges": false,
+        "deferredBookingApplied": 0,
+        "productionFixturesCreated": 0,
+        "providerTestCallsCreated": 0,
+        "physicalDeviceVerified": false,
+        "authenticatedConsumerVerified": false,
+        "wholeChainBetaAcceptance": false
+      },
+      "remainingAcceptance": [
+        "Storage URL-signing-key rotation and previous-key revocation in the Dashboard",
+        "Purge again after key revocation and prove rejection of the unexpired legacy signed canary",
+        "Authenticated real-device acceptance",
+        "Controlled operational review of historical failed moderation jobs; no automatic provider replay"
+      ],
+      "scope": "Actual bounded protected-media cutover: original immutable migration and safety-evaluate/image-worker only. Storage objects and ownership preserved. Protected gateway remains usable; cached public canary denied after CDN purge. Storage signing keys not yet rotated/revoked and old signed canary remains readable. This is an applied technical cutover receipt, not whole-chain Beta acceptance."
     }
   },
   "mobile": {
