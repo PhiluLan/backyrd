@@ -109,3 +109,29 @@ frozen file/inode/size plan. Git references were unchanged; disk reserve rose
 from about 34.1 to 53.2 GiB. Current/new packs and active Git processes were left
 alone. A shared development volume remains a capacity risk; monitor reserve and
 Git maintenance growth before expanding the beta.
+
+## Short App-switch result recovery — 2026-12-05
+
+The completed-result release is actually applied from Main `c11344a11be6200c8cdca1698524cb4c7a7b1a2e`:
+Decision 312 and Diagnostic 108, plus the service-only result-read RPC. The
+canonical backend receipt is `supabase.decisionCompletedResultRelease` in
+`delivery/production-state.json`; the preceding Review/Safety/Storage receipts
+remain intact. Original account/payload/release seals, current consent and hard
+visibility, unchanged World/event sources and original learning completion are
+checked before the original result is returned. Recovery performs no model,
+context-evaluation or learning write. R14 and its serving configuration are
+unchanged. The RPC has a 3 s budget; the existing context-v8 budget remains 15 s.
+
+Production iOS 1.1.2 update `01a24637-f212-7c32-8a4e-d63bbc0ec5ee` is publicly
+verified against its certified artifact, including all 51 non-launch assets and
+the actual Hermes bytes. The preceding full Review OTA receipt is archived as
+`mobile.completedReviewAbusePrepublicationIosRelease`. The active SQL/additive
+scopes are archived and the normal Decision-only code scope is restored; this
+receipt step does not deploy again. Existing daily media backup 47510451030 was
+used under the unchanged 24-hour workflow check; no new data export was started.
+
+Physical-device acceptance remains open: install the new update, issue the
+coffee request, briefly switch Apps, and verify that the original result appears
+after returning. Saved server matches alone do not pass this check. Force-quit,
+process death and extended background execution are not promised. The earlier
+failed device attempts remain failures in the incident record.
