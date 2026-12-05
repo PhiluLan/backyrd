@@ -486,6 +486,7 @@ export function evaluateLibrarianProduct(input: {
       && !candidate.failedFactIds.length
       && candidate.facts.some(f => walkInIds.has(f.factId) && f.state === "UNKNOWN"));
   const limitations = [...new Set([...cohort.limitations,
+    ...(librarianVisitPurpose(meaning.facts) === "COFFEE" ? ["LIBRARIAN_STANDALONE_COFFEE_SELECTION"] : []),
     ...(!meaning.facts.some(fact => fact.modality === "REQUIRED" && librarianSearchCriterion(fact))
       ? ["LIBRARIAN_SEARCH_DIRECTION_MISSING"] : []),
     ...(result.conditionUnknownIds.length ? ["LIBRARIAN_WEATHER_CONDITION_OPEN"] : []),

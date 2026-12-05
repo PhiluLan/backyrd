@@ -248,7 +248,8 @@ without changing NukNuk output, prompts or model weights:
 
 - A standalone coffee visit, including coffee with cake or baked goods,
   prefers a verified primary café or selected `CAFE` offering over incidental
-  coffee in a restaurant. This affects ordering only. Mixed exhibition/coffee
+  coffee in a restaurant. Initially this affected ordering only; the standalone
+  coffee selection policy below supersedes that part. Mixed exhibition/coffee
   requests retain their non-food purpose and all admission requirements.
 - Open discovery with a stated child aged six or younger gives an explicitly
   selected `MOVEMENT_PLAY` or `CHILDREN_COURSE` offering contextual priority.
@@ -386,7 +387,7 @@ restaurant's generic `DRINKS` offer alone cannot earn this priority. Beverage
 availability, entry rules, requested time and all other hard conditions are
 still proven first. A meal or museum plus a drink retains its main purpose;
 unselected alternative branches do not supply ranking duties. Coffee keeps its
-separate dedicated-café rule. Restaurant alternatives are retained, not declared
+separate dedicated-café rule. For drinks, restaurant alternatives are retained, not declared
 unable to serve drinks.
 
 The same typed visit-purpose helper also chooses between eligible offers within
@@ -458,3 +459,21 @@ recovery without blaming the user's network. Account changes cannot join or
 resume another account's pending work. Process death and extended background
 execution are not covered. Physical-iPhone acceptance after the new publication
 is required separately from mock and SQL checks.
+
+
+### Standalone coffee selection — ranking policy v10
+
+A pure coffee visit (also coffee with cake/baked goods) is selected from eligible
+independent café experiences when at least one exists. The result window is not
+filled with restaurants that merely list coffee. A smaller matching list is
+intentional. This uses the existing verified primary-category/selected-CAFE proof
+and applies only after every hard condition, availability and admission gate.
+The evaluator carries typed request purpose as internal selection context; it
+is removed from public limitations rather than shown as an invented uncertainty.
+
+An explicit restaurant request, a non-food activity with coffee, and a required
+meal alternative keep their original purposes. If no independent café passes the
+gates, the existing eligible alternatives remain; a closed or inaccessible café
+never suppresses an otherwise valid option. Coffee availability is not relabeled
+as false. The policy never names particular venues, fabricates an offer, alters
+personal preferences or changes NukNuk weights/prompts.
