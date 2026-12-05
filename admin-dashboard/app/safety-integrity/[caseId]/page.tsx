@@ -67,6 +67,7 @@ const CATEGORY: Record<string,string> = {
 };
 const SOURCE: Record<string,string> = {
   automated_shadow: "Automatische Vorprüfung",
+  automated_policy: "Automatische Schutzregel",
   human_admin: "Menschliche Entscheidung",
   openai: "Automatische Inhaltsanalyse",
   specialized_moderation: "Spezialisierte Inhaltsanalyse",
@@ -255,6 +256,7 @@ export default function Page() {
   const integrityCase=integritySignals.length>0 || t(c.explanation_code,"")==="REVIEW_INTEGRITY_SIGNAL";
   const highestIntegrityScore=integritySignals.reduce((max,s)=>Math.max(max,n(obj(s.scores).integrity_score)),0);
   const highRiskIntegrity=integritySignals.some(s=>t(obj(s.categories).risk_level,"")==="high_risk");
+  const prepublicationHold=c.explanation_code==="DIRECT_PERSONAL_ABUSE_PREPUBLICATION" && content.lifecycle_status==="hidden";
   const why=n(c.final_severity)>=3?`Die automatische Prüfung vermutet ${cat.toLowerCase()}, konnte den Zusammenhang aber nicht sicher beurteilen.`:"Die automatische Prüfung hat keinen eindeutigen schweren Regelverstoß erkannt.";
 
   return <div className="by-page" style={{padding:"32px 34px 60px",maxWidth:1500,margin:"0 auto"}}>
@@ -262,13 +264,14 @@ export default function Page() {
     <header style={{margin:"24px 0"}}><div style={{color:"#ff4f8b",fontSize:13,fontWeight:850,textTransform:"uppercase",letterSpacing:".08em",marginBottom:10}}>{integrityCase?"Review Integrity Case":"Moderationsfall"}</div><h1 className="by-title" style={{margin:0,fontSize:"clamp(36px,4vw,54px)"}}>{body.split("\n")[0]||"Inhalt prüfen"}</h1><p className="by-muted" style={{margin:"12px 0 0",maxWidth:800}}>{integrityCase?"Prüfe die Bewertung, die erkannten Verhaltensmuster und den Kontext. Integrity-Signale sind Hinweise – die endgültige Entscheidung trifft ein Mensch.":"Prüfe den Inhalt im Zusammenhang und entscheide, ob er sichtbar bleiben darf."}</p></header>
     {error?<div className="by-card" style={{padding:16,marginBottom:18,color:"#ff8585"}}>{error}</div>:null}
 
+    {prepublicationHold ? <section className="by-card" role="status" style={{padding:22,marginBottom:18,borderColor:"#ff4f8b"}}><h2>Automatisch zurückgehalten</h2><p>Die Vorprüfung hat eine mögliche direkte persönliche Beleidigung erkannt. Der Beitrag und sein verknüpfter Moment sind noch nicht öffentlich. Prüfe den Zusammenhang und gib den Inhalt frei oder entferne ihn. Es wurde keine Kontosanktion verhängt.</p></section> : null}
     <section className="by-card moderation-summary" style={{padding:22,marginBottom:18,display:"grid",gap:12,background:"linear-gradient(135deg,rgba(255,79,139,.08),rgba(255,255,255,.02))"}}>
       {(integrityCase?[["Status",dict(STATUS,c.case_status)],["Falltyp","Review Integrity"],["Integrity-Risiko",highRiskIntegrity?"Hohes Risiko":"Auffällig"],["Automatische Reaktion","Nur menschliche Prüfung"]]:[["Status",dict(STATUS,c.case_status)],["Dringlichkeit",sev.label],["Vermutetes Thema",cat],["Nächster Schritt",c.case_status==="needs_review"?"Menschlich prüfen":dict(ACTION,c.final_action)]]).map(([a,b])=><div key={a} style={{padding:15,borderRadius:15,background:"rgba(0,0,0,.2)",border:"1px solid rgba(255,255,255,.07)"}}><div className="by-muted by-small">{a}</div><strong style={{display:"block",marginTop:7,fontSize:17,lineHeight:1.35}}>{b}</strong></div>)}
     </section>
 
     <div className="moderation-columns" style={{display:"grid",gap:18,alignItems:"start"}}>
       <main style={{display:"grid",gap:18}}>
-        <Card title="Was wurde veröffentlicht?" subtitle="Das ist der Inhalt, den Nutzer in Backyrd sehen.">
+        <Card title={prepublicationHold ? "Welcher Beitrag wird geprüft?" : "Was wurde veröffentlicht?"} subtitle={prepublicationHold ? "Dieser Inhalt ist bis zur menschlichen Entscheidung nicht öffentlich." : "Das ist der Inhalt, den Nutzer in Backyrd sehen."}>
           <div style={{padding:20,borderRadius:17,background:"rgba(0,0,0,.24)",border:"1px solid rgba(255,255,255,.07)",fontSize:18,lineHeight:1.65,whiteSpace:"pre-wrap"}}>{body}</div>
           {mediaUnavailable?<div role="alert" style={{color:"#ffbd63"}}>Die Bildbelege konnten nicht vollständig geladen werden. Lade den Fall erneut; bis dahin ist keine Entscheidung möglich.</div>:null}
           {images.length?<div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(220px,1fr))",gap:12}}>{mediaUrls.map((url,i)=><a key={url} href={url} target="_blank" rel="noreferrer"><img src={url} alt={`Zu prüfendes Bild ${i+1}`} onLoad={()=>setLoadedMedia(current=>current.includes(url)?current:[...current,url])} onError={()=>setMediaUnavailable(true)} style={{display:"block",width:"100%",height:320,objectFit:"contain",background:"#070708",borderRadius:16}}/></a>)}</div>:<div className="by-muted">Dieser Inhalt enthält keine Bilder.</div>}

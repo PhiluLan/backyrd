@@ -1113,6 +1113,7 @@ export default function SafetyIntegrityPage() {
                         }}
                       >
                         {contentTypeLabel(row.content_type)}
+                        {row.explanation_code === "DIRECT_PERSONAL_ABUSE_PREPUBLICATION" && row.case_status === "needs_review" ? <div style={{color:"#ff8fb3",marginTop:8}}>Automatisch zurückgehalten · mögliche Beleidigung</div> : null}
                       </div>
 
                       {integrityCase ? (
@@ -1603,6 +1604,7 @@ export default function SafetyIntegrityPage() {
                       >
                         Nutzer-Meldung ·{" "}
                         {contentTypeLabel(row.content_type)}
+
                       </div>
 
                       <div
@@ -1849,6 +1851,7 @@ export default function SafetyIntegrityPage() {
                       >
                         Einspruch ·{" "}
                         {contentTypeLabel(row.content_type)}
+
                       </div>
 
                       <div

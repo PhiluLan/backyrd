@@ -250,3 +250,15 @@ test('older media cutover insert is disabled until the exact newer preparation i
  assert.equal(needed(scope,[...SQL,...DEFERRED_BOOKING_MIGRATIONS],applied),false);
  assert.equal(needed(scope,[{...SQL[0],sha256:'0'.repeat(64)}],applied),false);
 });
+
+test('Review abuse release applies one immutable SQL, preserves other domains and requires actual applied evidence',async()=>{
+ const {REVIEW_ABUSE_HOLD_SCOPE:SCOPE,REVIEW_ABUSE_HOLD_MIGRATIONS:SQL,reviewAbuseHoldAppliedReceipt:applied}=await import('./nuknuk-beta-feedback-release.mjs');
+ const candidate={...structuredClone(scope),contractVersion:SCOPE,migrations:SQL,functions:[]};
+ const input=()=>({scope:structuredClone(candidate),baseSha:scope.baseSha,pending:[...DEFERRED_BOOKING_MIGRATIONS,...SQL],deployFunctions:[],authDeploy:false});
+ const result=scopeBetaFeedbackMigrations(input());assert.deepEqual(result.pendingMigrations,SQL);assert.deepEqual(result.deferredMigrations,DEFERRED_BOOKING_MIGRATIONS);
+ for(const mutate of [v=>v.scope.migrations[0]={...v.scope.migrations[0],sha256:'0'.repeat(64)},v=>v.pending.push(BETA_FEEDBACK_MIGRATIONS[0]),v=>v.deployFunctions.push('safety-evaluate'),v=>v.authDeploy=true,v=>v.scope.restoreDrill={}]){const i=input();mutate(i);assert.throws(()=>scopeBetaFeedbackMigrations(i),/delivery_scope_invalid/);}
+ const read=p=>readFileSync(new URL('../../'+p,import.meta.url));const receipt={status:'APPLIED_AND_VERIFIED',sourceSha:'c'.repeat(40),deploymentRunId:1,manifestHash:'d'.repeat(64),migrations:SQL};
+ assert.equal(applied({},read,()=>true),null);assert.deepEqual(applied({supabase:{reviewAbusePrepublicationRelease:receipt}},read,()=>true),receipt);
+ assert.throws(()=>applied({supabase:{reviewAbusePrepublicationRelease:receipt}},read,()=>false),/receipt_invalid/);assert.throws(()=>applied({supabase:{reviewAbusePrepublicationRelease:receipt}},()=>Buffer.from('changed'),()=>true),/receipt_invalid/);
+ const active=authority.reviewAbusePrepublicationDeliveryScope;if(active){assert.deepEqual(active.migrations,SQL);assert.deepEqual(authority.additiveProductMigrationScope.migrations,SQL);}
+});

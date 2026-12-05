@@ -1,3 +1,5 @@
+import { getReviewPublication } from "../../lib/review-publication";
+import { reviewPublicationCopy } from "../../../packages/shared/src/review-publication";
 import { backyrdTheme } from "../../theme/backyrd";
 import React, { useEffect, useRef, useState } from "react";
 import { View, StyleSheet, ActivityIndicator, Pressable, Alert, ScrollView, AccessibilityInfo } from "react-native";
@@ -270,6 +272,12 @@ export default function QuickReviewScreen() {
       pendingUploadedPaths.current = [];
       setProgress(null);
       void trackAnalyticsEvent({ eventName: "review_submitted", screenName: "review_quick", entityType: "review", entityId: reviewData.id, spotId, decisionId: decisionId ?? null, properties: { photo_count: 1, source: source ?? "spot" } });
+      const publication = await getReviewPublication(reviewId);
+      if (publication.status !== "PUBLISHED") {
+        const copy = reviewPublicationCopy(publication);
+        Alert.alert(copy.title, copy.body, [{ text: copy.action, onPress: () => router.replace("/safety-center") }]);
+        return;
+      }
       router.replace(`/spot/${spotId}`);
     } catch (e: any) {
       const errorMessage = String(e?.message ?? e ?? "");

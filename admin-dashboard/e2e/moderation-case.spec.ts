@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 const caseId="a5050000-0000-4000-8000-000000000040",userId="a5050000-0000-4000-8000-000000000001";
-async function setup(page:Page,withImage=false){
+async function setup(page:Page,withImage=false,held=false){
  const user={id:userId,aud:"authenticated",role:"authenticated",email:"admin@example.invalid",app_metadata:{},user_metadata:{}};
  const encode=(v:unknown)=>Buffer.from(JSON.stringify(v)).toString("base64url"),exp=Math.floor(Date.now()/1000)+3600;
  await page.addInitScript(s=>{for(const key of ["sb-127-auth-token","sb-example-auth-token"])localStorage.setItem(key,JSON.stringify(s));},{access_token:`${encode({alg:"HS256",typ:"JWT"})}.${encode({sub:userId,role:"authenticated",exp})}.fixture`,refresh_token:"fixture",expires_at:exp,expires_in:3600,token_type:"bearer",user});
@@ -8,7 +8,7 @@ async function setup(page:Page,withImage=false){
  await page.route("**/rest/v1/rpc/admin_is_admin_v1",r=>r.fulfill({json:true}));
  await page.route("**/rest/v1/rpc/admin_list_product_feedback_v2",r=>r.fulfill({status:503,json:{}}));
  let version=1,attempt=0;const writes:Record<string,unknown>[]=[];
- await page.route("**/rest/v1/rpc/safety_admin_case_detail_v1",r=>r.fulfill({json:{case:{id:caseId,priority:60,case_status:"needs_review",final_action:"allow",final_category:"harassment",final_severity:3,final_confidence:.5},content:{id:caseId,entity_type:"review",entity_id:caseId,text_content:`Synthetischer Inhalt ${version}`,content_hash:`snapshot-${version}`,actor_user_id:userId,image_urls:withImage?[`${caseId}/fixture.jpg`]:[]},actor:null,signals:[{id:"signal",flagged:true,source_content_hash:null,provider:"backyrd_local_policy"}],decision_events:[],reports:[],appeals:[],text_jobs:[],image_jobs:[]}}));
+ await page.route("**/rest/v1/rpc/safety_admin_case_detail_v1",r=>r.fulfill({json:{case:{id:caseId,priority:60,case_status:"needs_review",final_action:held?"temporary_hide":"allow",final_category:"harassment",final_severity:3,final_confidence:.5,explanation_code:held?"DIRECT_PERSONAL_ABUSE_PREPUBLICATION":null},content:{id:caseId,lifecycle_status:held?"hidden":"live",entity_type:"review",entity_id:caseId,text_content:`Synthetischer Inhalt ${version}`,content_hash:`snapshot-${version}`,actor_user_id:userId,image_urls:withImage?[`${caseId}/fixture.jpg`]:[]},actor:null,signals:[{id:"signal",flagged:true,source_content_hash:null,provider:"backyrd_local_policy"}],decision_events:[],reports:[],appeals:[],text_jobs:[],image_jobs:[]}}));
  await page.route("**/rest/v1/rpc/distribution_trust_admin_detail_v1",r=>r.fulfill({json:{}}));
  await page.route("**/rest/v1/rpc/safety_admin_decide_user_content_v2",r=>{writes.push(r.request().postDataJSON());attempt++;if(attempt===1){version=2;return r.fulfill({status:409,json:{message:"content_changed_review_again",code:"40001"}});}if(attempt===2)return r.fulfill({json:{ok:false}});return r.fulfill({json:{ok:true,case_id:caseId}});});
  return writes;
@@ -62,4 +62,13 @@ test('Bildbelege müssen tatsächlich geladen sein; private Vorschau nutzt keine
  const save=page.getByRole('button',{name:'Entscheidung speichern',exact:true});await expect(save).toBeDisabled();expect(writes).toHaveLength(0);
  releaseImage();const image=page.getByAltText('Zu prüfendes Bild 1',{exact:true});
  await expect.poll(()=>image.evaluate((img:HTMLImageElement)=>img.complete&&img.naturalWidth>0)).toBe(true);await expect(save).toBeEnabled();expect(storageSigns).toBe(0);expect(writes).toHaveLength(0);
+});
+
+test('Zurückgehaltene Beleidigung zeigt menschliche Prüfung statt Veröffentlichung',async({page},info)=>{
+ await page.setViewportSize({width:390,height:844});await setup(page,false,true);
+ await page.goto(`/safety-integrity/${caseId}`);
+ await expect(page.getByText('Automatisch zurückgehalten',{exact:true})).toBeVisible();
+ await page.screenshot({path:info.outputPath('held-review-390.png'),fullPage:true});
+ await expect(page.getByRole('button',{name:'Entscheidung speichern',exact:true})).toBeVisible();
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
 });

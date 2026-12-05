@@ -1,3 +1,5 @@
+import { getReviewPublication } from "../../lib/review-publication";
+import type { ReviewPublication } from "../../../packages/shared/src/review-publication";
 import { useUnsavedMoment } from "../../hooks/useUnsavedMoment";
 import { MomentShared } from "../../components/reviews/MomentShared";
 import React, { useEffect, useRef, useState } from "react";
@@ -87,6 +89,7 @@ export default function NewReviewScreen() {
   const [progress, setProgress] = useState<ReviewMediaProgress | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [shared, setShared] = useState(false);
+  const [publication, setPublication] = useState<ReviewPublication>({ status: "UNKNOWN", reason: null });
   const [unlockedAchievements, setUnlockedAchievements] = useState<any[]>([]);
   const mediaReady = photos.length === 0 || photos.every((photo) => Boolean(photo.prepared));
   const hasContent = Boolean(moodA.trim() || moodB.trim() || text.trim() || photos.length);
@@ -235,6 +238,10 @@ export default function NewReviewScreen() {
       setProgress(null);
       void trackAnalyticsEvent({ eventName: "review_submitted", screenName: "review_new", entityType: "review", entityId: reviewId, spotId, decisionId: decisionId ?? null, properties: { photo_count: photos.length, has_text: Boolean(text.trim()), source: source ?? "spot" } });
 
+      const outcome = await getReviewPublication(reviewId);
+      setPublication(outcome);
+      if (outcome.status !== "PUBLISHED") { setShared(true); return; }
+
       const newlyUnlocked = await awardAchievementsForUser(user.id).catch((error) => {
         console.info("Achievement sync after review publish failed", error);
         return [];
@@ -335,7 +342,7 @@ export default function NewReviewScreen() {
     }
   }
 
-  if (shared) return <MomentShared placeName={null} moods={[moodA, moodB]} onViewPlace={() => router.replace(`/spot/${spotId}` as never)} onDone={() => router.replace("/(tabs)")} />;
+  if (shared) return <MomentShared publication={publication} placeName={null} moods={[moodA, moodB]} onViewPlace={() => router.replace(`/spot/${spotId}` as never)} onDone={() => router.replace("/(tabs)")} />;
 
   return (
     <KeyboardAvoidingView

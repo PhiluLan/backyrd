@@ -5,6 +5,7 @@ import { createReviewWithPhotos } from "@/lib/backyrd-api";
 import { supabase } from "@/lib/supabase/client";
 import { Button } from "./ui";
 import { MoodSelection } from "./mood-selection";
+import { parseReviewPublication, reviewPublicationCopy, UNKNOWN_REVIEW_PUBLICATION, type ReviewPublication } from "../../../packages/shared/src/review-publication";
 
 export function ReviewForm() {
   const params = useSearchParams();
@@ -14,6 +15,7 @@ export function ReviewForm() {
   const [a, setA] = useState("");
   const [b, setB] = useState("");
   const [busy, setBusy] = useState(false);
+  const [publication, setPublication] = useState<ReviewPublication | null>(null);
   const [error, setError] = useState<string | null>(null);
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -45,6 +47,12 @@ export function ReviewForm() {
         setError(result.error);
         return;
       }
+      let outcome = UNKNOWN_REVIEW_PUBLICATION;
+      try {
+        const status = await supabase.rpc("safety_review_publication_status_v1", { p_review_id: result.review_id });
+        if (!status.error) outcome = parseReviewPublication(status.data, result.review_id);
+      } catch { /* The review is saved; a status-read failure is not a failed submission. */ }
+      if (outcome.status !== "PUBLISHED") { setPublication(outcome); return; }
       router.replace(`/spots/${spotId}`);
       router.refresh();
     } catch {
@@ -52,6 +60,14 @@ export function ReviewForm() {
     } finally {
       setBusy(false);
     }
+  }
+  if (publication) {
+    const copy = reviewPublicationCopy(publication);
+    return <div className="b-narrow b-main"><section className="b-surface" role="status" style={{ padding: 28 }}>
+      <h1 className="b-display b-page-title">{copy.title}</h1><p className="b-muted">{copy.body}</p>
+      <Button onClick={() => router.push("/settings/safety")}>{copy.action}</Button>
+      <Button variant="secondary" onClick={() => router.push(`/spots/${spotId}`)}>Zum Ort</Button>
+    </section></div>;
   }
   return (
     <div className="b-narrow b-main">
@@ -96,7 +112,7 @@ export function ReviewForm() {
             Abbrechen
           </Button>
           <Button type="submit" disabled={busy}>
-            {busy ? "Wird geteilt …" : "Review teilen"}
+            {busy ? "Wird gespeichert …" : "Review teilen"}
           </Button>
         </div>
       </form>

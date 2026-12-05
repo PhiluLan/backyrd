@@ -19,6 +19,8 @@ export const CONTEXT_V8_TIMEOUT_SCOPE='backyrd.decision-context-v8-timeout-deliv
 export const CONTEXT_V8_TIMEOUT_MIGRATIONS=Object.freeze([
  Object.freeze({path:'supabase/migrations/20261205010631_decision_context_v8_timeout_budget_v1.sql',sha256:'32f51fa1752ab567b4b7f5c2f988c6947cbe01df129466c6298258ceb5c5ce83'}),
 ]);
+export const REVIEW_ABUSE_HOLD_SCOPE='backyrd.review-abuse-prepublication-scope@1.0';
+export const REVIEW_ABUSE_HOLD_MIGRATIONS=Object.freeze([Object.freeze({path:'supabase/migrations/20261205104551_review_direct_abuse_prepublication_hold_v1.sql',sha256:'e65f1400320bb043777123cdca2d176128335face211ef62336f155dd4d9c640'})]);
 export const MODERATION_MEDIA_SNAPSHOT_PREPARATION_SCOPE='backyrd.moderation-media-snapshot-preparation-scope@1.0';
 export const MODERATION_MEDIA_SNAPSHOT_PREPARATION_MIGRATIONS=Object.freeze([Object.freeze({path:'supabase/migrations/20261205085919_preserve_moderation_snapshots_on_media_alias_updates_v1.sql',sha256:'85b66acb3e8c4f148c3cd7523209a9183d55128a5ff33c4ebe1a7a15558fe6cf'})]);
 export const MODERATION_MEDIA_CUTOVER_SCOPE='backyrd.moderation-media-cutover-scope@1.0';
@@ -43,7 +45,9 @@ export function validateModerationFunctionBinding(scope,functions){
    ||selected.some(f=>{const b=bindings.find(b=>b.slug===f.slug);return !/^[a-f0-9]{64}$/.test(b?.sourceSetHash??'')||b.sourceSetHash!==f.sourceSetHash||f.verifyJwt!==(f.slug==='safety-evaluate')||b.verifyJwt!==f.verifyJwt;}))throw Error('moderation_function_binding_invalid');
 }
 
-const batchDefinition=scope=>scope?.contractVersion===MODERATION_MEDIA_SNAPSHOT_PREPARATION_SCOPE
+const batchDefinition=scope=>scope?.contractVersion===REVIEW_ABUSE_HOLD_SCOPE
+ ? {migrations:REVIEW_ABUSE_HOLD_MIGRATIONS,functions:[]}
+ : scope?.contractVersion===MODERATION_MEDIA_SNAPSHOT_PREPARATION_SCOPE
  ? {migrations:MODERATION_MEDIA_SNAPSHOT_PREPARATION_MIGRATIONS,functions:[],deferredMigrations:[...DEFERRED_BOOKING_MIGRATIONS,...MODERATION_MEDIA_CUTOVER_MIGRATIONS]}
  : scope?.contractVersion===MODERATION_MEDIA_CUTOVER_SCOPE
  ? {migrations:MODERATION_MEDIA_CUTOVER_MIGRATIONS,functions:MODERATION_MEDIA_CUTOVER_FUNCTIONS}
@@ -174,4 +178,8 @@ export function mediaCutoverNeedsOlderMigrationInsert(scope,pending,appliedPrepa
   && equal(appliedPreparation.migrations,MODERATION_MEDIA_SNAPSHOT_PREPARATION_MIGRATIONS)
   && scope?.contractVersion === MODERATION_MEDIA_CUTOVER_SCOPE
   && equal(pending,MODERATION_MEDIA_CUTOVER_MIGRATIONS);
+}
+
+export function reviewAbuseHoldAppliedReceipt(state,read,isAncestor){
+ return boundedBatchAppliedReceipt(state,read,isAncestor,'reviewAbusePrepublicationRelease',REVIEW_ABUSE_HOLD_MIGRATIONS,'review_abuse_prepublication_applied_receipt_invalid');
 }
