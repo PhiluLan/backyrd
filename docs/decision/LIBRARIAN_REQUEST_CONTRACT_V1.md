@@ -1,12 +1,18 @@
 # Lossless Luna and Spot matching boundary
 
-## Cross-domain selection hardening (2026-12-05, candidate)
+## Cross-domain selection hardening (2026-12-05, deployed)
 
 Task class: PRODUCT_RELEASE, backend only. Owned runtime: the canonical
 Decision core and the two existing Decision/diagnostic adapters. No migration,
 client contract, model weights, training, Auth or booking activation is included.
-Matching 77, world-language 11, ranking 11 and evaluation release 18 are code
-identities; they are not a claim that this candidate is deployed or beta accepted.
+Matching 77, world-language 11, ranking 11 and evaluation release 18 were deployed
+from Main `2224128a0a5197893563ed90bb4a4bdcae6e090c`: Decision 314 and Diagnostic 110.
+Main certification 47558171510 and Production 47558665512 passed. The independent
+audit is `dff2631e3f2a3d07e415a7087af06530a407fcb25c4979f4b5b6ba36df99f742`.
+Both delivery documents retain the actual `librarianCrossDomainRelease`. All 157
+retrieved live source instances match the certified package; the other 30
+Functions and R14 adapter/static-prefix are unchanged. Anonymous endpoints return
+401. These facts do not establish authenticated device or all-domain beta acceptance.
 
 The acceptance matrix exercises all 57 authored offer kinds through matching
 and the active HTTP composition. It checks correct domain selection, unrelated
