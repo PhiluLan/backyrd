@@ -274,7 +274,7 @@
       "deferredMigrationCount": 4,
       "authChanged": false,
       "adminDiagnosticQuotaApplied": false,
-      "note": "Audited code-only release of Decision v218 and Admin diagnostic v13. Global shipped SQL baseline stays unchanged because four Booking migrations remain deferred. Real authenticated diagnostic confirms Volta Bräu and Alchemist with no unknown or failed mandatory facts. No learning or Spot writes. Admin test quota and calendar expiry removed; JWT/Admin/runtime controls remain. Presentation follow-up: selected-offer reason labels Volta offer as Führung, which is not a suitable bar recommendation explanation."
+      "note": "Audited code-only release of Decision v218 and Admin diagnostic v13. Global shipped SQL baseline stays unchanged because four Booking migrations remain deferred. Real authenticated diagnostic confirms Volta Br\u00e4u and Alchemist with no unknown or failed mandatory facts. No learning or Spot writes. Admin test quota and calendar expiry removed; JWT/Admin/runtime controls remain. Presentation follow-up: selected-offer reason labels Volta offer as F\u00fchrung, which is not a suitable bar recommendation explanation."
     },
     "regionalDecisionRelease": {
       "status": "APPLIED_AND_VERIFIED",
@@ -1965,10 +1965,10 @@
           "status": "BLOCKED_BY_VERCEL_DAILY_DEPLOYMENT_LIMIT",
           "sourceSha": "8a1115d77833366de37b04fde9455f5b502f007d",
           "observedCommitStatuses": [
-            "Vercel – backyrd-intelligence",
-            "Vercel – backyrd-web"
+            "Vercel \u2013 backyrd-intelligence",
+            "Vercel \u2013 backyrd-web"
           ],
-          "reason": "Deployment rate limited — retry in 24 hours.",
+          "reason": "Deployment rate limited \u2014 retry in 24 hours.",
           "existingAdminHumanQueueReceivesHeldCases": true,
           "newAdminBannerAndWebPublicationCopyPublished": false
         }
@@ -2235,6 +2235,24 @@
         }
       ],
       "scope": "For standalone coffee visits, select eligible independent cafe experiences without filling their result window with incidental restaurant coffee. Explicit restaurants, non-food mixed visits, meal alternatives and every hard gate retain authority. No independent eligible cafe leaves existing alternatives available. Internal selection context is not emitted as a public uncertainty. Model, prompt, adapter, user preferences, current App/OTA and completed App-switch recovery remain unchanged."
+    },
+    "additiveProductMigrationScope": {
+      "contractVersion": "backyrd.product-v1-additive-migration-scope@1.0",
+      "projectRef": "hjgcrrzfjchzqoegcywn",
+      "migrations": [
+        {
+          "path": "supabase/migrations/20261205154012_admin_moderation_task_inbox_v1.sql",
+          "sha256": "a68138f5848a6874ebdc1cca63a303aac34a6698d93dfb1536930a17a1a664a1"
+        }
+      ],
+      "executionAuthorized": false,
+      "restoreDrillStatus": "ISOLATED_DATABASE_AND_MEDIA_RESTORE_PASS",
+      "guaranteedDatabaseRollback": false,
+      "restoreDrillReceipt": {
+        "runId": 43878789183,
+        "artifactId": 14231428566,
+        "artifactDigest": "sha256:05df22f9723963b1cf7d0861bfed98154da461ab90405ed79a9ec1ce145323af"
+      }
     }
   },
   "mobile": {
