@@ -8,7 +8,7 @@ import {
   DecisionProductCandidateAssessmentSchema, DecisionProductContextSchema, DecisionProductEvaluationSchema, DecisionProductRequestSchema, DecisionProductWorldCohortSchema, PRODUCT_DECISION_VERSIONS,
   buildDecisionInteractionLearningEvent, buildDecisionProductExecution,
   canonicalJson, contentHash, createDecisionProductHttpHandler,
-  createDecisionProductEvaluator, evaluateProductV1IntentClassification, inferProductV1Intent, PRODUCT_INTENT_DOMAINS, PRODUCT_INTENT_LEXICON, PRODUCT_INTENT_ONTOLOGY, productRetrievalIntent, resolveDecisionProductContext, resolveProductV1Intent, validateDecisionProductExecution, withContentHash,
+  createDecisionProductEvaluator, evaluateProductV1IntentClassification, inferProductV1Intent, PRODUCT_INTENT_DOMAINS, PRODUCT_INTENT_LEXICON, PRODUCT_INTENT_ONTOLOGY, productRetrievalIntent, resolveDecisionProductContext, resolveProductV1Intent, validateDecisionProductReplay, validateDecisionProductExecution, withContentHash,
 } from "../dist/index.js";
 
 const ACTOR = Object.freeze({ userId: "product-user", subjectBindingHash: "2".repeat(64), authenticationContextHash: "3".repeat(64), sessionBindingHash: "4".repeat(64), sessionId: "product-session" });
@@ -480,6 +480,30 @@ test("recursive replay rejects fully rehashed inner manipulation", async () => {
   assert.throws(() => validateDecisionProductExecution(input, { ...built, response: forgedResponse }), /recursive_integrity_mismatch/);
 });
 
+test("durable replay binds trusted stored bytes, actor, session, payload, privacy and current eligibility", async () => {
+  const input = await fixture(productRequest("Ruhiges Café in Zürich", "sealed-replay"), "ACTIVE");
+  const built = buildDecisionProductExecution(input); const seal = contentHash(built);
+  const later = { ...input, authority: { ...input.authority, serverTime: "2026-09-18T18:00:12.000Z" } };
+  assert.equal(validateDecisionProductReplay(later, built, seal).response.resultHash, built.response.resultHash);
+  assert.throws(() => validateDecisionProductReplay(later, built, "0".repeat(64)), /replay_hash/);
+  assert.throws(() => validateDecisionProductReplay({ ...later, actor: { ...input.actor, sessionBindingHash: "9".repeat(64) } }, built, seal), /replay_binding/);
+  const other = productRequest("Ruhiges Café in Zürich", "different-payload");
+  const otherInput = await fixture(other, "ACTIVE");
+  assert.throws(() => validateDecisionProductReplay(otherInput, built, seal), /replay_binding/);
+  const neutral = await fixture(input.request, "NO_CONSENT");
+  assert.throws(() => validateDecisionProductReplay(neutral, built, seal), /replay_binding/);
+  const candidate = built.response.candidates.find(item => item.rank !== null);
+  assert.ok(candidate);
+  const evaluation = { ...input.evaluation, candidates: input.evaluation.candidates.map(item => item.candidateId === candidate.spotId
+    ? withContentHash(Object.fromEntries(Object.entries({ ...item, tier: "INELIGIBLE" }).filter(([key]) => key !== "assessmentHash")), "assessmentHash") : item) };
+  evaluation.evaluationHash = contentHash(Object.fromEntries(Object.entries(evaluation).filter(([key]) => key !== "evaluationHash")));
+  assert.throws(() => validateDecisionProductReplay({ ...later, evaluation }, built, seal), /replay_eligibility/);
+  const changed = structuredClone(built); changed.response.candidates[0].presentation.name = "forged";
+  assert.throws(() => validateDecisionProductReplay(later, changed, seal), /replay_hash/);
+  changed.response.resultHash = contentHash(Object.fromEntries(Object.entries(changed.response).filter(([key]) => key !== "resultHash")));
+  assert.throws(() => validateDecisionProductReplay(later, changed, contentHash(changed)), /candidateHash|presentationHash/);
+});
+
 test("candidate input order, display names and commercial-looking unknown fields cannot influence ranking", async () => {
   const input = await fixture(productRequest("Ruhiges Café in Zürich", "neutrality"), "NO_CONSENT");
   const original = buildDecisionProductExecution(input);
@@ -626,7 +650,7 @@ test("HTTP boundary accepts any authenticated account, replays byte-identically,
     auth: { async authenticate() { return ACTOR; } }, rateLimit: { async consume() { return true; } },
     control: { timeoutMilliseconds: 2_000, maxRequestBytes: 16_384, async assertBoundary() {} },
     async evaluate() { evaluatedCount += 1; const { request: _request, actor: _actor, ...rest } = evaluated; return rest; },
-    idempotency: { async commit(value) { const existing = records.get(value.idempotencyKey); if (existing) return { status: "REPLAYED", execution: existing }; records.set(value.idempotencyKey, value.execution); return { status: "CREATED" }; } },
+    idempotency: { async commit(value) { const existing = records.get(value.idempotencyKey); if (existing) return { status: "REPLAYED", execution: existing, responseHash: contentHash(existing) }; records.set(value.idempotencyKey, value.execution); return { status: "CREATED" }; } },
     interaction: { async resolve() { throw new Error("interaction_not_expected"); } },
     learning: {
       contractVersion: "backyrd.user-intelligence.product-decision-learning-port@1.0",
@@ -643,6 +667,33 @@ test("HTTP boundary accepts any authenticated account, replays byte-identically,
   const denied = createDecisionProductHttpHandler({ ...ports, control: { ...ports.control, async assertBoundary(boundary) { if (boundary === "AUTH") throw new Error("kill-switch"); } } });
   const unavailable = await denied(new Request("https://example.test/functions/v1/decision-v13", { method: "POST", headers: { authorization: "Bearer valid", "content-type": "application/json" }, body: JSON.stringify(request) }));
   assert.equal(unavailable.status, 503); const unavailableBody = await unavailable.json(); assert.equal(unavailableBody.status, "UNAVAILABLE"); assert.equal(unavailableBody.legacyFallbackUsed, false);
+});
+
+test("HTTP replay preserves the committed response when a later evaluation has a new time", async () => {
+  const request = productRequest("Ruhiges Café in Zürich", "time-drift-replay");
+  const evaluated = await fixture(request, "ACTIVE");
+  let original; let calls = 0;
+  const handler = createDecisionProductHttpHandler({
+    auth: { async authenticate() { return ACTOR; } },
+    rateLimit: { async consume() { return true; } },
+    control: { timeoutMilliseconds: 2_000, maxRequestBytes: 16_384, async assertBoundary() {} },
+    async evaluate() {
+      const { request: _request, actor: _actor, ...rest } = evaluated;
+      return { ...rest, authority: { ...rest.authority, serverTime: calls++ ? "2026-09-18T18:00:12.000Z" : rest.authority.serverTime } };
+    },
+    idempotency: { async commit(value) {
+      if (original) return { status: "REPLAYED", execution: original, responseHash: contentHash(original) };
+      original = value.execution; return { status: "CREATED" };
+    } },
+    interaction: { async resolve() { throw new Error("unexpected"); } },
+    learning: { contractVersion: "backyrd.user-intelligence.product-decision-learning-port@1.0", async record(event) {
+      return { contractVersion: "backyrd.user-intelligence.product-decision-learning-receipt@1.0", status: "REPLAYED", persisted: true, eventId: event.eventId, recordHash: contentHash(event), neutralProjectionRequired: false };
+    } },
+  });
+  const invoke = () => handler(new Request("https://example.test", { method: "POST", headers: { authorization: "Bearer valid" }, body: JSON.stringify(request) }));
+  const one = await invoke(); const oneText = await one.text();
+  const two = await invoke(); const twoText = await two.text();
+  assert.equal(one.status, 200); assert.equal(two.status, 200); assert.equal(twoText, oneText);
 });
 
 test("Emergency-OFF during evaluation suppresses output and later writes", async () => {
@@ -678,7 +729,7 @@ test("active learning uses canonical idempotent User receipts on create and repl
     auth: { async authenticate() { return ACTOR; } }, rateLimit: { async consume() { return true; } },
     control: { timeoutMilliseconds: 2_000, maxRequestBytes: 16_384, async assertBoundary() {} },
     async evaluate() { const { request: _request, actor: _actor, ...rest } = evaluated; return rest; },
-    idempotency: { async commit(value) { const existing = records.get(value.idempotencyKey); if (existing) return { status: "REPLAYED", execution: existing }; records.set(value.idempotencyKey, value.execution); return { status: "CREATED" }; } },
+    idempotency: { async commit(value) { const existing = records.get(value.idempotencyKey); if (existing) return { status: "REPLAYED", execution: existing, responseHash: contentHash(existing) }; records.set(value.idempotencyKey, value.execution); return { status: "CREATED" }; } },
     interaction: { async resolve() { throw new Error("interaction_not_expected"); } },
     learning: {
       contractVersion: "backyrd.user-intelligence.product-decision-learning-port@1.0",
