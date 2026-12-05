@@ -15,6 +15,11 @@ const root = resolve(new URL("../..", import.meta.url).pathname);
 const suppliedBundle = process.env.BACKYRD_PRODUCT_MOBILE_BUNDLE;
 const output = suppliedBundle ? resolve(suppliedBundle) : mkdtempSync(join(tmpdir(), "backyrd-product-mobile-"));
 const endpoint = "https://example.invalid";
+// Valid own-project Storage sources; public rendering must use the protected
+// transport. Direct Storage requests remain unexpected and fail the journey.
+const fixtureStorageImage = name => `${endpoint}/storage/v1/object/public/spot-photos/${name}`;
+const fixtureProtectedImage = name => `${endpoint}/functions/v1/content-media?ref=${Buffer.from(JSON.stringify(["spot-photos",name,fixtureStorageImage(name)])).toString("base64url")}`;
+
 const publicKey = "ci-public-placeholder-key-000000000000";
 const hash = (value) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
 const mime = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".json": "application/json", ".png": "image/png", ".ttf": "font/ttf", ".woff": "font/woff", ".woff2": "font/woff2" };
@@ -220,16 +225,16 @@ try {
       assert.equal(url.searchParams.get("limit"),"20");
       return route.fulfill({status:200,contentType:"application/json",body:JSON.stringify([{id:"11111111-1111-4111-a111-111111111111",name:"Café Moment",address:"Testgasse 1",lat:46.94,lng:7.44,status:"approved"}])});
     }
-    if (path === "/fixture-startup-photo.jpg") {
+    if (request.url() === fixtureProtectedImage("fixture-startup-photo.jpg")) {
       await startupPhotoPending;
       return route.fulfill({status:200,contentType:"image/jpeg",path:resolve(root,"mobile/assets/headers/bern_day.jpg")});
     }
-    if (path === "/fixture-spot-photo.jpg") { fixturePhotoRequests++; return route.fulfill({status:200,contentType:"image/jpeg",path:resolve(root,"mobile/assets/headers/bern_day.jpg")}); }
+    if (request.url() === fixtureProtectedImage("fixture-spot-photo.jpg")) { fixturePhotoRequests++; return route.fulfill({status:200,contentType:"image/jpeg",path:resolve(root,"mobile/assets/headers/bern_day.jpg")}); }
     if (path === "/rest/v1/rpc/backyrd_web_canonical_spot_image_headers_v1") {
       const {p_spot_ids: ids} = JSON.parse(request.postData() ?? "{}");
       assert.ok(Array.isArray(ids) && ids.length <= 5, "covers are a bounded batch for visible candidates");
       const photos = new Map([[spots[0].spotId, "fixture-startup-photo.jpg"], [spots[1].spotId, "fixture-spot-photo.jpg"]]);
-      return route.fulfill({status:200,contentType:"application/json",body:JSON.stringify(ids.map(id=>({spot_id:id,header_photo_path:photos.has(id) ? `${endpoint}/${photos.get(id)}` : null})))});
+      return route.fulfill({status:200,contentType:"application/json",body:JSON.stringify(ids.map(id=>({spot_id:id,header_photo_path:photos.has(id) ? fixtureStorageImage(photos.get(id)) : null})))});
     }
     if (path === "/auth/v1/token" && url.searchParams.get("grant_type") === "password") {
       passwordLogins += 1;
@@ -271,7 +276,7 @@ try {
   await context.route("https://weatherkit.apple.com/fixture-weather-logo.png", route => route.fulfill({status:200,contentType:"image/png",path:resolve(root,"mobile/assets/icon.png")}));
 
   const appUrl = `http://127.0.0.1:${address.port}`;
-  const startupPhotoRequest = page.waitForRequest(request => request.url() === `${endpoint}/fixture-startup-photo.jpg`);
+  const startupPhotoRequest = page.waitForRequest(request => request.url() === fixtureProtectedImage("fixture-startup-photo.jpg"));
   await page.goto(appUrl, { waitUntil: "domcontentloaded" });
   await startupPhotoRequest;
   // Hold the cover past the full splash animation to check that content controls the handoff.
