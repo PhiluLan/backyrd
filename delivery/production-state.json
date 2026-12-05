@@ -1364,18 +1364,18 @@
     "technicalStatus": "SHIPPED_PRODUCT_VERIFIED",
     "productionVerified": true,
     "latestPublishedIos": {
-      "sourceSha": "e147a3ca2684f855100c8d3d279dae7eab07d70a",
+      "sourceSha": "0ae8f428fb4ce943bee7bc3e82e634fb856357f1",
       "runtimeVersion": "1.1.2",
       "channel": "production",
-      "otaGroupId": "434c0e92-a4ee-49d5-a099-ed99350cf288",
-      "iosUpdateId": "01a23650-cc64-75ad-99dc-22ab8701b2c2",
-      "certificationRunId": 46860261494,
-      "manifestHash": "630263dbd7d2caea1eb485ca5207d0e8123b94122c328b075c16dde2be3cd5e2",
+      "otaGroupId": "ca9b3f95-643a-4a03-9252-7b1d4994820a",
+      "iosUpdateId": "01a243f0-fab5-7e63-8ee4-3140de1a463e",
+      "certificationRunId": 47464115831,
+      "manifestHash": "096dc4717c6d0c70b75512f59024809891169f51a9090243be474a8a92a60f5d",
       "technicalStatus": "PUBLISHED_CERTIFIED_ARTIFACT",
       "installedDeviceVerified": false,
       "servedBundleMatchesCertifiedArtifact": true,
       "productionPublicConfigurationVerified": true,
-      "note": "Private precise error diagnosis and friendly manual retry/edit recovery. Exact certified Hermes delivery verified; no physical-iPhone acceptance or live understanding accuracy claim."
+      "note": "Honest generic search error recovery; context-v8 SQL timeout repair separately applied and verified. Exact certified Hermes delivery and production public configuration verified; no physical-device acceptance or authenticated Consumer replay claim."
     }
   },
   "reviewMediaIncident": {
