@@ -3176,5 +3176,111 @@
         }
       ]
     }
+  },
+  "decisionRequestReplayRelease": {
+    "schemaVersion": "backyrd.decision-request-replay-release@1",
+    "status": "APPLIED_AND_VERIFIED",
+    "sourceSha": "0364f99d9ba977749780c716191d7b46e812be93",
+    "pr": 884,
+    "prRiskGateRunId": 47508470597,
+    "mainRiskGateRunId": 47509207240,
+    "certificationRunId": 47509231156,
+    "deploymentRunId": 47510001677,
+    "manifestHash": "d7ff736c06b529dcbd9cfcff3d75062d895dada1c940cb490eb5e82733eb4ee1",
+    "auditHash": "0bc9ef6ef02a91ea3134155581a5962dd161a31249ee2ddb9845b0156129cf80",
+    "planHash": "6aa589e55e0b56d5fec833bb3f918852b99ea276193fc0016d284ea9db5c6df1",
+    "functions": [
+      {
+        "slug": "decision-admin-diagnostic",
+        "version": 107,
+        "verifyJwt": true,
+        "bundleHash": "7095302518fab8ae92a1d820aafd7e64dadd2a727cdb2e91bf17a37ee733d05f",
+        "sourceSetHash": "fbc91e14b52ad1b4f1e395360bb38735a02d644e06756347a7bb4b03c8d5b7cc",
+        "deferredCandidateSourceSetHash": null
+      },
+      {
+        "slug": "decision-v13",
+        "version": 311,
+        "verifyJwt": true,
+        "bundleHash": "7c683dbbbd8ecbe35d9ba00434aa422217975581ff7d86f732bcbbfb06b3a637",
+        "sourceSetHash": "7a0620f6b0848f207a44f4fa5b9da4a4d7b2782fcaa3c8efff48da1a1b981767",
+        "deferredCandidateSourceSetHash": null
+      }
+    ],
+    "appliedMigrations": [],
+    "deferredMigrations": [
+      {
+        "path": "supabase/migrations/20261020184245_booking_restaurant_service_lifecycle_v1.sql",
+        "sha256": "281f102648d780ec6e4ca4fad8a22929747767f656a517288430ec1cfc3388b9"
+      },
+      {
+        "path": "supabase/migrations/20261020185443_booking_reservation_amendments_v1.sql",
+        "sha256": "23ec32e5ccac1f445ca143dd93e34b631bc939eacffb91538e37793b5c1300bc"
+      },
+      {
+        "path": "supabase/migrations/20261020192107_booking_restaurant_walk_ins_v1.sql",
+        "sha256": "69d98e0afa071cc4c531f3743d5fb79084b84cd7d8e324dfc3968b74cdc71bb2"
+      },
+      {
+        "path": "supabase/migrations/20261020195933_booking_restaurant_table_layout_v1.sql",
+        "sha256": "7451adfe549f187623ab51be089d3ddc7554764b125903454d564acac4a1505d"
+      }
+    ],
+    "authDeployed": false,
+    "modelChanged": false,
+    "trainingRestarted": false,
+    "verification": {
+      "coreTestsPassed": 921,
+      "coreTestsSkipped": 1,
+      "nativeLifecycleAndIntegrationTestsPassed": 7,
+      "localIntegratedReleaseTestsPassed": 73,
+      "liveFileInstancesByteMatched": 6,
+      "unchangedFunctionCount": 30,
+      "anonymousDecisionStatus": 401,
+      "anonymousDiagnosticStatus": 401,
+      "contextV8BudgetUnchanged": "15s",
+      "productionFixturesCreated": 0,
+      "authenticatedConsumerReplayVerified": false,
+      "physicalDeviceAcceptanceVerified": false
+    },
+    "verifiedSourceFiles": [
+      {
+        "slug": "decision-v13",
+        "version": 311,
+        "path": "packages/decision-vnext-core/dist/product-decision.js",
+        "sha256": "0be34ef353c8ca7cf8996d504f6202946f149fc2d17456b9ce80606b3b2b5cc7"
+      },
+      {
+        "slug": "decision-v13",
+        "version": 311,
+        "path": "packages/decision-vnext-core/dist/product-decision-production-adapter.js",
+        "sha256": "b625b1039bc28b92cd25039ea80d80299172c6d36b30b3c15f5f6849c8cd271a"
+      },
+      {
+        "slug": "decision-v13",
+        "version": 311,
+        "path": "packages/decision-vnext-core/dist/product-failure-diagnostics.js",
+        "sha256": "1389245834f997698cdaf638100b49e405e150d7c1749b325fdc2484ccd6b991"
+      },
+      {
+        "slug": "decision-admin-diagnostic",
+        "version": 107,
+        "path": "packages/decision-vnext-core/dist/product-decision.js",
+        "sha256": "0be34ef353c8ca7cf8996d504f6202946f149fc2d17456b9ce80606b3b2b5cc7"
+      },
+      {
+        "slug": "decision-admin-diagnostic",
+        "version": 107,
+        "path": "packages/decision-vnext-core/dist/product-decision-production-adapter.js",
+        "sha256": "b625b1039bc28b92cd25039ea80d80299172c6d36b30b3c15f5f6849c8cd271a"
+      },
+      {
+        "slug": "decision-admin-diagnostic",
+        "version": 107,
+        "path": "packages/decision-vnext-core/dist/product-failure-diagnostics.js",
+        "sha256": "1389245834f997698cdaf638100b49e405e150d7c1749b325fdc2484ccd6b991"
+      }
+    ],
+    "scope": "Original durable response verified against its independently stored byte hash, recursive seals, actor/session/request bindings, current privacy state and current eligibility. Short native App switches permit at most one transport resume with the same idempotency key and same account. No schema, Auth, model, prompt, ranking-policy or training change; physical-device acceptance remains open."
   }
 }
