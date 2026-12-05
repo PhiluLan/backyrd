@@ -4,6 +4,8 @@
   "private": true,
   "scripts": {
     "dev": "next dev --turbopack",
+    "prepare:ci": "npm run prepare:world-knowledge && npm run prepare:decision-learning",
+    "check:ci": "npm run prepare:ci && npm --ignore-scripts run test:contracts && npm --ignore-scripts run typecheck && npm --ignore-scripts run build",
     "prepare:world-knowledge": "tsc -p ../packages/world-knowledge-core/tsconfig.build.json --typeRoots ./node_modules/@types",
     "prebuild": "npm run prepare:world-knowledge && npm run prepare:decision-learning",
     "build": "next build",

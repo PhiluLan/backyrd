@@ -592,3 +592,49 @@ test('cutover classification imports only the exact bounded candidate authority 
  const rejected=plan({files:{[m.path]:source+'\ndelete from public.reviews;','decision-lab/config/anchor.json':JSON.stringify(anchor)}});
  assert.equal(rejected.flags.destructive,true);
 });
+
+test('a production-state edit without the strict matching receipt transition still certifies Product', () => {
+  const result = plan({ files: { 'delivery/production-state.json': '{"claim":"evidence only"}' } });
+  assert.equal(result.flags.receiptOnly, false);
+  assert.ok(result.requiredGates.includes('release-certification'));
+});
+
+function certificationResumeFixture(files = ['docs/operations/report.md']) {
+  const baseSha = 'a'.repeat(40), previousHeadSha = 'b'.repeat(40), headSha = 'c'.repeat(40);
+  return {
+    fullPlan: { context: { eventName: 'pull_request', baseSha, headSha }, requiredGates: ['delivery-policy', 'release-certification', 'repository-security'] },
+    deltaPlan: { context: { baseSha: previousHeadSha, headSha }, flags: {}, changedFiles: files, requiredGates: ['delivery-policy', 'repository-security'] },
+    resume: { eligible: true, baseSha, headSha, previousHeadSha, successfulGates: ['delivery-policy', 'release-certification'], actualSuccessfulGates: ['release-certification'] },
+  };
+}
+test('unchanged PR runtime tests survive publication-only fixes without fabricating a new artifact', () => {
+  const result = applyVerifiedGateResume(certificationResumeFixture(['scripts/ci/publish-certified-ios.mjs', 'scripts/ci/publish-certified-ios.test.mjs']));
+  assert.deepEqual(result.requiredGates, ['delivery-policy', 'repository-security']);
+  assert.deepEqual(result.gateResume.candidateCertificationTestReuse, { kind: 'PR_TEST_RESULTS_ONLY', productionArtifactAuthorized: false, freshMainCertificationRequired: true });
+});
+test('manual publishing control fixes retain their own checks while reusing unchanged PR runtime tests', () => {
+  const args = certificationResumeFixture(['.github/workflows/manual-product-artifact-certification.yml']);
+  args.deltaPlan.requiredGates.push('release-certification', 'supply-chain');
+  args.fullPlan.requiredGates.push('supply-chain');
+  const result = applyVerifiedGateResume(args);
+  assert.ok(!result.requiredGates.includes('release-certification'));
+  assert.ok(result.requiredGates.includes('delivery-policy'));
+  assert.ok(result.requiredGates.includes('supply-chain'));
+});
+for (const file of ['mobile/app/(tabs)/wohin.tsx', 'package-lock.json', 'delivery/product-authority-v1.json', 'docs/architecture/PRODUCT_V1_ACTIVE_SURFACE.md', '.github/workflows/risk-gate.yml', 'scripts/ci/product-release-manifest.mjs']) {
+  test('changed protected runtime or certification input still runs Product: ' + file, () => {
+    assert.ok(applyVerifiedGateResume(certificationResumeFixture(['docs/operations/report.md', file])).requiredGates.includes('release-certification'));
+  });
+}
+test('an aggregate green result without an actual Product job cannot supply certification evidence', () => {
+  const args = certificationResumeFixture(); args.resume.actualSuccessfulGates = [];
+  assert.ok(applyVerifiedGateResume(args).requiredGates.includes('release-certification'));
+});
+test('Main always certifies its own exact artifact and cannot reuse a PR test receipt', () => {
+  const args = certificationResumeFixture(); args.fullPlan.context.eventName = 'push';
+  assert.ok(applyVerifiedGateResume(args).requiredGates.includes('release-certification'));
+});
+test('test deletion never takes the publication-only runtime reuse path', () => {
+  const args = certificationResumeFixture(); args.deltaPlan.flags.testDeletion = true;
+  assert.ok(applyVerifiedGateResume(args).requiredGates.includes('release-certification'));
+});

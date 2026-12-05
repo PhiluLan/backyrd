@@ -27,13 +27,27 @@ const HASH = /^[0-9a-f]{64}$/;
 const MAX_GIT_OUTPUT = 50 * 1024 * 1024;
 const DELIVERY_TARGETS = new Set(["PRODUCT", "IOS_OTA"]);
 const MODES = new Set(["PR_CANDIDATE", "POST_MERGE_MAIN"]);
-const REQUIRED_TESTS = Object.freeze([
+const FULL_TESTS = Object.freeze([
   "decision-vnext-single-route",
   "product-release-contracts",
   "product-release-e2e",
   "ios-ota-export",
   "edge-runtime-bundle",
 ]);
+// Backend certification checks shared client contracts, but never claims a device
+// journey or an iOS export. Legacy artifacts without a profile remain FULL.
+const BACKEND_TESTS = Object.freeze([
+  "decision-vnext-single-route", "product-release-contracts", "edge-runtime-bundle",
+]);
+export function requiredProductTests(profile = "FULL") {
+  requireValue(["FULL", "BACKEND"].includes(profile), "release_certification_profile_invalid");
+  return profile === "BACKEND" ? BACKEND_TESTS : FULL_TESTS;
+}
+function verifyCertificationScope(profile, target, mobileEntries) {
+  requiredProductTests(profile);
+  requireValue(profile !== "BACKEND" || target === "PRODUCT", "release_backend_profile_cannot_publish_ios");
+  requireValue(profile !== "BACKEND" || mobileEntries.length === 0, "release_backend_profile_contains_mobile");
+}
 const SOURCE_SETS = Object.freeze({
   worldArtifact: ["packages/world-knowledge-core/package.json", "packages/world-knowledge-core/src"],
   userArtifact: ["packages/user-intelligence-vnext-core/package.json", "packages/user-intelligence-vnext-core/src"],
@@ -164,20 +178,22 @@ export function resolveProductReleaseIdentity({ root, mode, sourceSha, baseSha, 
   return identity;
 }
 
-export function buildProductReleaseTestEvidence({ root, sourceSha = "HEAD" }) {
+export function buildProductReleaseTestEvidence({ root, sourceSha = "HEAD", certificationProfile = "FULL" }) {
   const source = git(root, ["rev-parse", `${sourceSha}^{commit}`]);
   return {
     contractVersion: "backyrd.product-release-test-evidence@1.0",
     sourceSha: source,
     sourceTreeSha: git(root, ["rev-parse", `${source}^{tree}`]),
-    results: Object.fromEntries(REQUIRED_TESTS.map((name) => [name, "PASS"])),
+    ...(certificationProfile === "FULL" ? {} : { certificationProfile }),
+    results: Object.fromEntries(requiredProductTests(certificationProfile).map((name) => [name, "PASS"])),
   };
 }
 
-export function verifyProductReleaseTestEvidence(evidence, identity) {
+export function verifyProductReleaseTestEvidence(evidence, identity, certificationProfile = "FULL") {
+  requireValue((evidence?.certificationProfile ?? "FULL") === certificationProfile, "release_test_evidence_profile_mismatch");
   requireValue(evidence?.contractVersion === "backyrd.product-release-test-evidence@1.0", "release_test_evidence_contract_invalid");
   requireValue(evidence.sourceSha === identity.sourceSha && evidence.sourceTreeSha === identity.sourceTreeSha, "release_test_evidence_source_invalid");
-  requireValue(JSON.stringify(Object.keys(evidence.results ?? {}).sort()) === JSON.stringify([...REQUIRED_TESTS].sort()), "release_test_evidence_set_invalid");
+  requireValue(JSON.stringify(Object.keys(evidence.results ?? {}).sort()) === JSON.stringify([...requiredProductTests(certificationProfile)].sort()), "release_test_evidence_set_invalid");
   requireValue(Object.values(evidence.results).every((status) => status === "PASS"), "release_test_evidence_not_green");
   return true;
 }
@@ -243,11 +259,12 @@ export function verifiedArchiveRecovery(plan, additive, migrations) {
 const trackedFor = (root, sourceSha, paths) => git(root, ["ls-tree", "-r", "--name-only", sourceSha, "--", ...paths]).split("\n").filter(Boolean).sort();
 const readProductionState = (root, sourceSha) => JSON.parse(git(root, ["show", `${sourceSha}:delivery/production-state.json`]));
 
-export function buildProductReleaseManifest({ root, sourceSha = "HEAD", outputDir, mobileBundle, identity, testEvidence, productionPlan, deliveryTarget = "PRODUCT" }) {
+export function buildProductReleaseManifest({ root, sourceSha = "HEAD", outputDir, mobileBundle, identity, testEvidence, productionPlan, deliveryTarget = "PRODUCT", certificationProfile = "FULL" }) {
   requireValue(DELIVERY_TARGETS.has(deliveryTarget), "release_delivery_target_invalid");
   verifyProductReleaseIdentity(identity);
   requireValue(identity.sourceSha === git(root, ["rev-parse", `${sourceSha}^{commit}`]), "release_manifest_identity_source_mismatch");
-  verifyProductReleaseTestEvidence(testEvidence, identity);
+  verifyProductReleaseTestEvidence(testEvidence, identity, certificationProfile);
+  verifyCertificationScope(certificationProfile, deliveryTarget, mobileBundle ? [mobileBundle] : []);
   const actualPlan = productionPlan ?? buildProductionPlan({
     repo: root,
     baseSha: readProductionState(root, identity.sourceSha).supabase.shippedSourceSha,
@@ -318,7 +335,7 @@ export function buildProductReleaseManifest({ root, sourceSha = "HEAD", outputDi
       fileIndex.set(name, { path: name, bytes: content.length, sha256: sha256(content) });
     }
   }
-  verifyIosOtaBundle(bundleRoot, [...fileIndex.values()].filter(({ path }) => path.startsWith("mobile-update/")));
+  if (certificationProfile === "FULL") verifyIosOtaBundle(bundleRoot, [...fileIndex.values()].filter(({ path }) => path.startsWith("mobile-update/")));
   const files = [...fileIndex.values()].sort((left, right) => left.path.localeCompare(right.path));
   const byPaths = (paths) => paths.map((path) => fileIndex.get(path));
   requireValue(actualPlan?.canonicalMainSha === identity.sourceSha && HASH.test(actualPlan.planHash), "release_production_plan_identity_invalid");
@@ -414,6 +431,7 @@ export function buildProductReleaseManifest({ root, sourceSha = "HEAD", outputDi
   const body = {
     contractVersion: "backyrd.product-release-manifest@3.0",
     deliveryTarget,
+    ...(certificationProfile === "FULL" ? {} : { certificationProfile }),
     sourceSha: identity.sourceSha,
     sourceTreeSha: identity.sourceTreeSha,
     identity,
@@ -447,7 +465,9 @@ export function verifyProductReleaseManifest({ artifactDir, expectedHash, expect
   requireValue(!expectedMode || manifest.identity.mode === expectedMode, "release_manifest_mode_mismatch");
   verifyProductReleaseIdentity(manifest.identity);
   const { evidenceHash, ...rawEvidence } = manifest.testEvidence;
-  verifyProductReleaseTestEvidence(rawEvidence, manifest.identity);
+  const certificationProfile = manifest.certificationProfile ?? "FULL";
+  verifyCertificationScope(certificationProfile, deliveryTarget, manifest.components.mobileUpdate ?? []);
+  verifyProductReleaseTestEvidence(rawEvidence, manifest.identity, certificationProfile);
   requireValue(evidenceHash === sha256(JSON.stringify(rawEvidence)), "release_test_evidence_hash_mismatch");
   requireValue(manifest.buildOnceDeploySameArtifact === true, "release_build_once_policy_invalid");
   requireValue(manifest.productionPlan?.canonicalMainSha === manifest.sourceSha && manifest.productionPlan.executionAuthorized === false, "release_production_plan_invalid");
@@ -514,7 +534,7 @@ export function verifyProductReleaseManifest({ artifactDir, expectedHash, expect
   const bundledPaths = walk(resolve(artifactDir, "bundle")).filter((path) => statSync(path).isFile())
     .map((path) => relative(resolve(artifactDir, "bundle"), path)).sort();
   requireValue(JSON.stringify(bundledPaths) === JSON.stringify(sealedPaths), "release_unsealed_artifact_file");
-  verifyIosOtaBundle(resolve(artifactDir, "bundle"), manifest.components.mobileUpdate ?? []);
+  if (certificationProfile === "FULL") verifyIosOtaBundle(resolve(artifactDir, "bundle"), manifest.components.mobileUpdate ?? []);
   for (const [name, entries] of Object.entries(manifest.components)) {
     requireValue(manifest.componentIdentities?.[name]?.artifactHash === componentHash(entries), `release_component_identity_mismatch:${name}`);
   }
@@ -558,12 +578,12 @@ if (invoked) {
   try {
     const root = resolve(args.root ?? new URL("../..", import.meta.url).pathname);
     if (process.argv[2] === "evidence") {
-      const result = buildProductReleaseTestEvidence({ root, sourceSha: args["source-sha"] ?? "HEAD" });
+      const result = buildProductReleaseTestEvidence({ root, sourceSha: args["source-sha"] ?? "HEAD", certificationProfile: args["certification-profile"] ?? "FULL" });
       writeFileSync(resolve(args.output), `${JSON.stringify(result, null, 2)}\n`);
       process.stdout.write(`${JSON.stringify({ status: "PASS", sourceSha: result.sourceSha })}\n`);
     } else if (process.argv[2] === "build") {
       const identity = resolveProductReleaseIdentity({ root, mode: args.mode, sourceSha: args["source-sha"] ?? "HEAD", baseSha: args["base-sha"], checkoutSha: args["checkout-sha"] ?? "HEAD", canonicalMainSha: args["canonical-main-sha"], candidateHeadSha: args["candidate-head-sha"] });
-      const result = buildProductReleaseManifest({ root, sourceSha: identity.sourceSha, outputDir: resolve(args.output), mobileBundle: args["mobile-bundle"], identity, testEvidence: JSON.parse(readFileSync(resolve(args["test-evidence"]), "utf8")), deliveryTarget: args["delivery-target"] ?? "PRODUCT" });
+      const result = buildProductReleaseManifest({ root, sourceSha: identity.sourceSha, outputDir: resolve(args.output), mobileBundle: args["mobile-bundle"], identity, testEvidence: JSON.parse(readFileSync(resolve(args["test-evidence"]), "utf8")), deliveryTarget: args["delivery-target"] ?? "PRODUCT", certificationProfile: args["certification-profile"] ?? "FULL" });
       process.stdout.write(`${JSON.stringify({ status: "PASS", manifestHash: result.manifestHash, mode: result.identity.mode })}\n`);
     } else if (process.argv[2] === "verify") {
       const result = verifyProductReleaseManifest({ artifactDir: resolve(args.artifact), expectedHash: args["expected-hash"], expectedSourceSha: args["expected-source-sha"], expectedMode: args["expected-mode"], expectedDeliveryTarget: args["expected-delivery-target"], checkoutRoot: args["checkout-root"] ? resolve(args["checkout-root"]) : undefined });

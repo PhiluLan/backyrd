@@ -32,6 +32,10 @@ export function successfulPriorGates(checkRuns) {
     && run?.app?.slug === "github-actions"
     && typeof run?.details_url === "string" && /\/actions\/runs\/\d+/.test(run.details_url));
   if (finalGatePassed) return [...allReusableGates];
+  return actualSuccessfulPriorGates(checkRuns);
+}
+
+export function actualSuccessfulPriorGates(checkRuns) {
   return [...new Set(checkRuns
     .filter((run) => run?.status === "completed"
       && run?.conclusion === "success"
@@ -63,6 +67,7 @@ export async function resolvePriorGates({ root, eventName, eventAction, baseSha,
   try {
     if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repository ?? "") || !token) throw new Error("github_authority_missing");
     const candidates = git(root, ["rev-list", "--first-parent", "--max-count=12", previousHeadSha, `^${baseSha}`]).split("\n").filter(Boolean);
+    let nearestVerified;
     for (const candidateSha of candidates) {
       const lineage = validateResumeLineage({ root, baseSha, previousHeadSha: candidateSha, headSha });
       const response = await fetchImpl(`https://api.github.com/repos/${repository}/commits/${candidateSha}/check-runs?per_page=100`, {
@@ -77,13 +82,21 @@ export async function resolvePriorGates({ root, eventName, eventAction, baseSha,
       if (!Array.isArray(payload.check_runs)) continue;
       const successfulGates = successfulPriorGates(payload.check_runs);
       if (successfulGates.length === 0) continue;
-      return {
+      const receipt = {
         eligible: true,
         reason: candidateSha === previousHeadSha ? "verified_incremental_pull_request" : "verified_ancestor_gate_receipt",
         ...lineage,
         successfulGates,
+        actualSuccessfulGates: actualSuccessfulPriorGates(payload.check_runs),
       };
+      nearestVerified ??= receipt;
+      // A report-only run may have a green aggregate but no executed Product
+      // job. Continue to the actual producer so consecutive reports can reuse
+      // the same real test evidence. Classification still checks the entire
+      // producer-to-head delta; this never relabels or ships that old artifact.
+      if (receipt.actualSuccessfulGates.includes("release-certification")) return receipt;
     }
+    if (nearestVerified) return nearestVerified;
     throw new Error("no_verified_prior_gate_receipt");
   } catch (error) {
     return { eligible: false, reason: `full_rerun_required:${error.message}`, successfulGates: [] };
