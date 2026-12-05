@@ -49,6 +49,7 @@ select pg_temp.inbox_assert(exists(select 1 from jsonb_array_elements(public.saf
 select public.safety_admin_decide_appeal_v2(current_setting('inbox.appeal')::uuid,current_setting('inbox.hash'),'overturned','Nach menschlicher Prüfung im Zusammenhang wieder freigegeben.');
 select pg_temp.inbox_assert(not exists(select 1 from jsonb_array_elements(public.safety_admin_task_inbox_v1('open','all','Inbox fixture',100,0)->'rows') r where r->>'case_id'=current_setting('inbox.case')),'completed appeal remains actionable');
 select pg_temp.inbox_assert(exists(select 1 from jsonb_array_elements(public.safety_admin_task_inbox_v1('history','appeal','Inbox fixture',100,0)->'rows') r where r->>'action'='overturned'),'appeal outcome missing from history');
+select pg_temp.inbox_assert((select count(*)=1 from jsonb_array_elements(public.safety_admin_task_inbox_v1('history','all','Inbox fixture',100,0)->'rows') r where r->>'case_id'=current_setting('inbox.case')),'completed appeal duplicated in history');
 reset role;
 select pg_temp.inbox_assert((select lifecycle_status='live' from public.safety_content_items where entity_type='review' and entity_id='d6080000-0000-4000-8000-000000000020'),'human appeal approval did not restore content');
 -- Stable, complete pagination and literal search; counters stay independent of

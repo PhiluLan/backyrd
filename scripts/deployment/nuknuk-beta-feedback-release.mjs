@@ -23,7 +23,7 @@ export const CONTEXT_V8_TIMEOUT_MIGRATIONS=Object.freeze([
  Object.freeze({path:'supabase/migrations/20261205010631_decision_context_v8_timeout_budget_v1.sql',sha256:'32f51fa1752ab567b4b7f5c2f988c6947cbe01df129466c6298258ceb5c5ce83'}),
 ]);
 export const MODERATION_INBOX_SCOPE='backyrd.admin-moderation-inbox-scope@1.0';
-export const MODERATION_INBOX_MIGRATIONS=Object.freeze([Object.freeze({path:'supabase/migrations/20261205154012_admin_moderation_task_inbox_v1.sql',sha256:'9b3994b1ac421095a3283d5a3c5c624d2df28d65e85bc61d8c511d4159aade41'})]);
+export const MODERATION_INBOX_MIGRATIONS=Object.freeze([Object.freeze({path:'supabase/migrations/20261205154012_admin_moderation_task_inbox_v1.sql',sha256:'a68138f5848a6874ebdc1cca63a303aac34a6698d93dfb1536930a17a1a664a1'})]);
 export const REVIEW_ABUSE_HOLD_SCOPE='backyrd.review-abuse-prepublication-scope@1.0';
 export const REVIEW_ABUSE_HOLD_MIGRATIONS=Object.freeze([Object.freeze({path:'supabase/migrations/20261205104551_review_direct_abuse_prepublication_hold_v1.sql',sha256:'e65f1400320bb043777123cdca2d176128335face211ef62336f155dd4d9c640'})]);
 export const MODERATION_MEDIA_SNAPSHOT_PREPARATION_SCOPE='backyrd.moderation-media-snapshot-preparation-scope@1.0';

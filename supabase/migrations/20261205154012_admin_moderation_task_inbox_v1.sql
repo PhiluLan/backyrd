@@ -15,7 +15,7 @@ begin
   select c.id::text as task_id,'case'::text as entry_type,c.id as case_id,null::uuid as appeal_id,null::uuid as report_id,
    case when c.explanation_code='REVIEW_INTEGRITY_SIGNAL' or i.entity_type='review_integrity_case' then 'integrity'
     when exists(select 1 from public.safety_user_reports r where r.case_id=c.id and r.report_status in ('submitted','attached_to_case','under_review')) then 'report'
-    when c.case_status='failed' or c.explanation_code in ('TEXT_EVALUATION_QUEUED','IMAGE_ANALYSIS_QUEUED','NO_POLICY_VIOLATION','EVALUATION_RETRIES_EXHAUSTED') then 'technical' else 'content' end as kind,
+    when c.case_status='failed' or (c.case_status='needs_review' and c.explanation_code in ('TEXT_EVALUATION_QUEUED','IMAGE_ANALYSIS_QUEUED','NO_POLICY_VIOLATION','EVALUATION_RETRIES_EXHAUSTED')) then 'technical' else 'content' end as kind,
    case when c.case_status in ('needs_review','failed') then 'open' else 'history' end as bucket,
    i.content_type,i.entity_type,coalesce(nullif(p.display_name,''),nullif(p.username,''),'Unbekannter Account') as actor_name,
    s.name as spot_name,left(coalesce(i.text_content,''),280) as preview,
@@ -24,6 +24,7 @@ begin
   from public.safety_cases c join public.safety_content_items i on i.id=c.content_item_id
   left join public.profiles p on p.id=i.actor_user_id left join public.spots s on s.id=i.spot_id
   where not exists(select 1 from active_appeals a where a.case_id=c.id)
+   and not (coalesce(c.decision_source,'')='appeal_human' and exists(select 1 from public.safety_appeals a where a.case_id=c.id and a.status='decided'))
    and ((c.case_status in ('needs_review','failed') and i.lifecycle_status not in ('removed','deleted'))
     or (c.case_status in ('decided','closed') and (c.decision_source in ('human','human_admin','appeal_human') or c.final_action in ('remove','temporary_hide','limit'))))
  ), appeals as (
