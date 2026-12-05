@@ -68,9 +68,11 @@ test("Production workflow is manual-only and retains the source-aware plan", asy
 
 test('every registered archive-backed SQL scope receives the actual archive integrity check in Production', async()=>{
  const scopes=await import('./isolated-research-migration.mjs');
+ const {MODERATION_CHAIN_SCOPE}=await import('./nuknuk-beta-feedback-release.mjs');
  const workflow=await readFile(new URL('../../.github/workflows/supabase-production.yml',import.meta.url),'utf8');
  const line=workflow.split('\n').find(line=>line.includes('.isolatedResearchScope.contractVersion | IN('));
  assert.ok(line,'archive-backed scope condition missing');
+ assert.ok(line.includes(JSON.stringify(MODERATION_CHAIN_SCOPE)), 'moderation must verify the actual restore archive');
  for(const [name,scope] of Object.entries(scopes).filter(([name])=>name.endsWith('_SCOPE')))
   assert.ok(line.includes(JSON.stringify(scope)),`${name} must not skip archive verification`);
  const block=workflow.slice(workflow.indexOf(line),workflow.indexOf('supabase functions list',workflow.indexOf(line)));
