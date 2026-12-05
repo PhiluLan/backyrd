@@ -4,10 +4,15 @@ import { Ionicons } from "@expo/vector-icons";
 
 import { backyrdTheme as theme } from "../theme/backyrd";
 import { AppText } from "./foundation/AppText";
+import {protectedMediaDisplayUrl} from "../../packages/shared/src/protected-media";
+import {supabaseRuntimeConfig} from "../lib/supabaseRuntimeConfig";
 
 export default function Avatar({ uri, name, size = 36, fallback = "initials", onImageSettled }: { uri?: string | null; name?: string | null; size?: number; fallback?: "initials" | "smiley"; onImageSettled?: () => void }) {
+  // Picker drafts remain local; persisted profile images use the same revocable transport.
+  const imageUri=uri && /^(?:file|content|ph|assets-library|blob):/.test(uri)
+    ? uri : protectedMediaDisplayUrl(uri,supabaseRuntimeConfig.url??"https://invalid.backyrd.local","profile-photos");
   const [failed, setFailed] = useState(false);
-  useEffect(() => setFailed(false), [uri]);
+  useEffect(() => setFailed(false), [imageUri]);
   const initials = useMemo(() => (name ?? "?")
     .trim()
     .split(/\s+/)
@@ -16,8 +21,8 @@ export default function Avatar({ uri, name, size = 36, fallback = "initials", on
     .join("") || "?", [name]);
   const frame = { width: size, height: size, borderRadius: size / 2 };
 
-  if (uri && !failed) {
-    return <Image accessibilityLabel={`${name?.trim() || "Backyrd"} Profilbild`} onError={() => setFailed(true)} onLoadEnd={onImageSettled} source={{ uri }} style={[styles.image, frame]} />;
+  if (imageUri && !failed) {
+    return <Image accessibilityLabel={`${name?.trim() || "Backyrd"} Profilbild`} onError={() => setFailed(true)} onLoadEnd={onImageSettled} source={{ uri:imageUri,cache:"reload" }} style={[styles.image, frame]} />;
   }
   return (
     <View accessibilityLabel={`${name?.trim() || "Backyrd"} Profilbild-Platzhalter`} style={[styles.fallback, frame]}>

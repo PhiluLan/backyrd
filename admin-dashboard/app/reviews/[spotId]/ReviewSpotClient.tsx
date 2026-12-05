@@ -1,5 +1,6 @@
 "use client";
 
+import {ProtectedImage} from "@/components/ProtectedImage";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { supabase } from "@/lib/supabaseClient";
@@ -97,7 +98,7 @@ export default function ReviewSpotClient({ spotId }: { spotId: string }) {
               <header><div><strong>{profile?.first_name ?? "Backyrd Nutzer"}</strong><span>{new Date(review.created_at).toLocaleString("de-CH", {dateStyle:"medium",timeStyle:"short"})}</span></div><StatusBadge tone="success">Aktiv</StatusBadge></header>
               <p className="admin-reviewText">{review.text || "Kein Text – dieses Review enthält nur strukturierte Signale."}</p>
               <div className="admin-reviewMoods"><span>Moods</span>{moods.length ? moods.map((mood) => <b key={mood}>{mood}</b>) : <em>Keine</em>}</div>
-              {review.review_photos?.length ? <div className="admin-reviewPhotos">{review.review_photos.map((photo) => <img key={photo.url} src={photo.url} alt="Review-Aufnahme" />)}</div> : null}
+              {review.review_photos?.length ? <div className="admin-reviewPhotos">{review.review_photos.map((photo) => <ProtectedImage bucket="review-photos" key={photo.url} src={photo.url} alt="Review-Aufnahme" />)}</div> : null}
               <footer><span>Quelle: Product Review</span><button onClick={() => setSelected(review)}>Review löschen</button></footer>
             </article>
           );

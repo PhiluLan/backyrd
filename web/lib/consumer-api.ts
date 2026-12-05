@@ -1,5 +1,7 @@
 import { parseMomentMentions, type MentionPerson } from "../../packages/shared/src/presentation/social";
 import { supabase } from "@/lib/supabase/client";
+import {privateMediaAccess} from "./media-access";
+import {protectedMediaReference,type PrivateMediaRequest} from "../../packages/shared/src/protected-media";
 
 export type CatalogSpot = {
   id: string;
@@ -172,16 +174,16 @@ export async function followUser(userId: string, following: boolean) {
   if (error || receipt?.following_id !== userId || receipt?.is_following !== following) throw new Error("Der Follow-Status konnte nicht bestätigt werden.");
 }
 export async function resolveMomentMedia(media: MomentMedia[]) {
-  return Promise.all(
-    media.map(async (item) => {
-      if (item.public_url) return item.public_url;
-      if (!item.storage_path) return null;
-      const { data } = await supabase.storage
-        .from("social-post-media")
-        .createSignedUrl(item.storage_path, 3600);
-      return data?.signedUrl ?? null;
-    }),
-  );
+  const values=media.map(item=>item.storage_path?.trim()||item.public_url?.trim()||null);
+  const references:PrivateMediaRequest[]=Array.from(new Set(values.filter((value):value is string=>Boolean(value)&&Boolean(protectedMediaReference(value,process.env.NEXT_PUBLIC_SUPABASE_URL!,"social-post-media"))))).map(value=>({value,defaultBucket:"social-post-media"}));
+  if(!references.length)return values.map(()=>null);
+  const session=await supabase.auth.getSession();const subject=session.data.session?.user.id;
+  if(session.error||!subject)return values.map(()=>null);
+  let urls:ReadonlyMap<string,string|null>;
+  try{urls=await privateMediaAccess(references);}catch{return values.map(()=>null);}
+  const current=await supabase.auth.getSession();
+  if(current.error||current.data.session?.user.id!==subject)return values.map(()=>null);
+  return values.map(value=>value?urls.get(value)??null:null);
 }
 export async function getMomentComments(postId: string) {
   const { data, error } = await supabase.rpc("get_social_comments_v1", {

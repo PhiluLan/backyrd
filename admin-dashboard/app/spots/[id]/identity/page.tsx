@@ -1,5 +1,6 @@
 "use client";
 
+import {ProtectedImage} from "@/components/ProtectedImage";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -295,7 +296,7 @@ export default function GoogleBackfillPage() {
             >
               <div className="sqb-media">
                 {candidate.imageUrl ? (
-                  <img
+                  <ProtectedImage
                     src={candidate.imageUrl}
                     alt=""
                     className="sqb-image"

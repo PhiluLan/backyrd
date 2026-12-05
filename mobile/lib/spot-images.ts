@@ -1,4 +1,5 @@
 import { supabase } from "./supabase";
+import { protectedImageUrl } from "./storage";
 import type { SpotHoursRow } from "./spot-opening-status";
 
 export type CanonicalSpotImageInput = {
@@ -72,9 +73,10 @@ function normalizedUrl(value: string | null | undefined) {
     }
   };
 
-  if (/^https?:\/\//i.test(clean)) return encodeOnce(clean);
+  if (/^https?:\/\//i.test(clean)) { const protectedUrl=protectedImageUrl(clean,"spot-photos");return protectedUrl?encodeOnce(protectedUrl):null; }
   const publicUrl = supabase.storage.from("spot-photos").getPublicUrl(clean.replace(/^\/+/, "")).data.publicUrl;
-  return encodeOnce(publicUrl);
+  const protectedUrl=protectedImageUrl(publicUrl,"spot-photos");
+  return protectedUrl?encodeOnce(protectedUrl):null;
 }
 
 /**

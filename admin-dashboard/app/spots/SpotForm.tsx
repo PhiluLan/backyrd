@@ -1,5 +1,6 @@
 "use client";
 
+import {ProtectedImage} from "@/components/ProtectedImage";
 import { useState, useEffect, useRef } from "react";
 import { uploadSpotPhoto, validateSpotPhoto } from "@/lib/spotMediaUpload";
 import { supabase } from "@/lib/supabaseClient";
@@ -1217,7 +1218,7 @@ export function SpotForm({
           ) : null}
 
           {photoPreviewUrl ? (
-            <img
+            <ProtectedImage
               src={photoPreviewUrl}
               className="by-photoPreview"
               alt="Header"
@@ -1244,7 +1245,7 @@ export function SpotForm({
           <div className="by-gallery">
             {existingGallery.map((photo) => (
               <div key={photo.id} className="by-galleryItem">
-                <img src={photo.url} alt="" className="by-galleryImg" />
+                <ProtectedImage src={photo.url} alt="" className="by-galleryImg" />
                 <button
                   type="button"
                   className="by-galleryDelete"
@@ -1258,7 +1259,7 @@ export function SpotForm({
 
             {galleryFiles.map((file, idx) => (
               <div key={`new-${idx}`} className="by-galleryItem">
-                <img
+                <ProtectedImage
                   src={URL.createObjectURL(file)}
                   alt=""
                   className="by-galleryImg"

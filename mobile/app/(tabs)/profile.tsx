@@ -1,3 +1,4 @@
+import { protectedImageUrl, privateMediaAccess } from "../../lib/storage";
 import { hydrateSocialPosts } from "../../lib/social-feed";
 import { SavedMoments } from "../../components/SavedMoments";
 // mobile/app/(tabs)/profile.tsx
@@ -19,11 +20,11 @@ import {
 import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
 import { Ionicons } from "@expo/vector-icons";
-import { useRouter } from "expo-router";
+import { useRouter, useFocusEffect } from "expo-router";
 import * as ImagePicker from "expo-image-picker";
 import { decode } from "base64-arraybuffer";
 
-import { supabase } from "@/lib/supabase";
+import { supabase, supabaseRuntimeUrl } from "@/lib/supabase";
 import { ensureProfile } from "@/lib/profile";
 import SocialPostCard, { type SocialFeedPost } from "@/components/PostCard";
 import CommentsSheet from "@/components/CommentsSheet";
@@ -36,6 +37,7 @@ import { StateView } from "@/components/foundation/StateView";
 import { ProductText as Text, ProductTextInput as TextInput } from "@/components/foundation/AppText";
 import { backyrdTheme as theme, useBackyrdTheme } from "@/theme/backyrd";
 import type { User } from "@supabase/supabase-js";
+import {protectedMediaReference} from "../../../packages/shared/src/protected-media";
 import { isMissingAuthSession } from "../../../packages/shared/src/auth-errors";
 import { isAccountUsername, profilePhotoObjectKey } from "../../../packages/shared/src/account-entry";
 
@@ -265,7 +267,22 @@ export default function ProfileScreen() {
 
   const displayName = useMemo(() => profileName(profile), [profile]);
   const sinceLabel = useMemo(() => formatSince(profile?.since_date), [profile?.since_date]);
-  const avatarImage = profile?.avatar_url || null;
+  const [privateAvatar,setPrivateAvatar]=useState<{owner:string;source:string;uri:string}|null>(null);
+  const avatarSource=profile?.avatar_url??null;
+  useFocusEffect(useCallback(()=>{
+    let active=true;
+    setPrivateAvatar(null);
+    const owner=user?.id;
+    if(owner && profile?.id===owner && avatarSource && protectedMediaReference(avatarSource,supabaseRuntimeUrl,"profile-photos")){
+      void privateMediaAccess([{value:avatarSource,defaultBucket:"profile-photos"}]).then(urls=>{
+        const uri=urls.get(avatarSource);
+        if(active&&uri)setPrivateAvatar({owner,source:avatarSource,uri});
+      }).catch(()=>{/* Public display/initials remain honest when a private preview is unavailable. */});
+    }
+    return ()=>{active=false;};
+  },[user?.id,profile?.id,avatarSource]));
+  const avatarImage = privateAvatar?.owner===user?.id&&privateAvatar?.source===avatarSource
+    ? privateAvatar.uri : protectedImageUrl(avatarSource,"profile-photos");
 
   const interestChips = useMemo(() => splitChips(profile?.interests).slice(0, 5), [profile?.interests]);
   const personalityChips = useMemo(() => splitChips(profile?.personality).slice(0, 4), [profile?.personality]);
@@ -427,7 +444,8 @@ export default function ProfileScreen() {
       if (uploadError) throw uploadError;
       if (!stillCurrent()) return;
       const { data: urlData } = supabase.storage.from("profile-photos").getPublicUrl(fileName);
-      const url = urlData.publicUrl;
+      const url = protectedImageUrl(urlData.publicUrl,"profile-photos");
+      if(!url)throw new Error("avatar_reference_invalid");
       const { data, error: updateError } = await supabase.from("profiles").update({ avatar_url: url, header_photo_url: url }).eq("id", user.id).select("id").single();
       if (updateError || data?.id !== user.id) throw updateError ?? new Error("avatar_save_not_confirmed");
       if (!stillCurrent()) return;

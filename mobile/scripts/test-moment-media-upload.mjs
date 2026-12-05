@@ -300,44 +300,29 @@ assert.doesNotMatch(feedSource, /create_social_post_v2 failed/);
 // Persisted private paths are signed again after a fresh app/module start, so
 // a successfully created photo remains renderable after restart.
 let signedUrlCalls = 0;
+const mediaContractModule={exports:{}};
+const mediaContractOutput=ts.transpileModule(fs.readFileSync(path.resolve('../packages/shared/src/protected-media.ts'),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;
+new Function('exports',mediaContractOutput)(mediaContractModule.exports);
+const mediaContract=mediaContractModule.exports;
+const accessUrl=n=>mediaContract.protectedMediaUrl(mediaContract.protectedMediaReference(expectedPath,'https://project.invalid','social-post-media'),'https://project.invalid')+'&cap=synthetic-'+n;
 function loadSocialMediaModule() {
   const target = { exports: {} };
   const output = ts.transpileModule(socialMediaSource, {
-    compilerOptions: {
-      module: ts.ModuleKind.CommonJS,
-      target: ts.ScriptTarget.ES2020,
-    },
+    compilerOptions: {module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020},
   }).outputText;
-  new Function("exports", "require", "module", output)(
-    target.exports,
-    (specifier) => {
-      if (specifier !== "./supabase") {
-        throw new Error(`Unexpected social media dependency: ${specifier}`);
-      }
-      return {
-        supabase: {
-          storage: {
-            from: (bucket) => {
-              assert.equal(bucket, "social-post-media");
-              return {
-                createSignedUrls: async (paths) => {
-                  signedUrlCalls += 1;
-                  return {
-                    data: paths.map((storedPath) => ({
-                      path: storedPath,
-                      signedUrl: `https://media.example/signed/${signedUrlCalls}`,
-                    })),
-                    error: null,
-                  };
-                },
-              };
-            },
-          },
-        },
-      };
-    },
-    target,
-  );
+  new Function("exports", "require", "module", output)(target.exports,(specifier)=>{
+    if(specifier.includes('packages/shared/src/protected-media'))return mediaContract;
+    if(specifier==='./storage')return {privateMediaAccess:async references=>{
+      signedUrlCalls++;
+      assert.deepEqual(references,[{value:expectedPath,defaultBucket:'social-post-media'}]);
+      return new Map([[expectedPath,accessUrl(signedUrlCalls)]]);
+    }};
+    if(specifier==='./supabase')return {supabaseRuntimeUrl:'https://project.invalid',supabase:{auth:{
+      getSession:async()=>({data:{session:{user:{id:'user-1'},access_token:'synthetic-session'}},error:null}),
+      onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}})
+    }}};
+    throw new Error(`Unexpected social media dependency: ${specifier}`);
+  },target);
   return target.exports;
 }
 
@@ -347,10 +332,10 @@ const persistedPost = {
 };
 const firstHydration = await loadSocialMediaModule()
   .hydrateSocialMediaSignedUrls([persistedPost]);
-assert.equal(firstHydration[0].media[0].public_url, "https://media.example/signed/1");
+assert.equal(firstHydration[0].media[0].public_url, accessUrl(1));
 const afterRestartHydration = await loadSocialMediaModule()
   .hydrateSocialMediaSignedUrls([persistedPost]);
-assert.equal(afterRestartHydration[0].media[0].public_url, "https://media.example/signed/2");
+assert.equal(afterRestartHydration[0].media[0].public_url, accessUrl(2));
 assert.equal(signedUrlCalls, 2);
 assert.match(fs.readFileSync(path.resolve("lib/social-feed.ts"), "utf8"), /hydrateSocialPosts\(visiblePosts\)/);
 

@@ -1,17 +1,8 @@
-const PUBLIC_STORAGE_PREFIX = "/storage/v1/object/public/spot-photos/";
+import {protectedMediaReference} from "../../../packages/shared/src/protected-media";
 
 export function spotPhotoStoragePath(rawUrl: string, supabaseUrl: string): string | null {
-  try {
-    const url = new URL(rawUrl);
-    const expectedOrigin = new URL(supabaseUrl).origin;
-    if (url.origin !== expectedOrigin || !url.pathname.startsWith(PUBLIC_STORAGE_PREFIX)) return null;
-    const encodedPath = url.pathname.slice(PUBLIC_STORAGE_PREFIX.length);
-    const path = decodeURIComponent(encodedPath);
-    if (!path || path.startsWith("/") || path.includes("..") || path.includes("\\") || path.length > 1024) return null;
-    return path;
-  } catch {
-    return null;
-  }
+  const reference=protectedMediaReference(rawUrl,supabaseUrl,"spot-photos");
+  return reference?.bucket==="spot-photos"&&reference.path.length<=1024?reference.path:null;
 }
 
 export function photoDeleteErrorMessage(code: string): string {

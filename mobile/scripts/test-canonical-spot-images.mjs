@@ -20,12 +20,16 @@ const sharedSurfaceSources = [
 let headerRows = [];
 let headerError = null;
 const headerRequests = [];
+const contractModule={exports:{}};
+new Function('exports',ts.transpileModule(fs.readFileSync(path.resolve('../packages/shared/src/protected-media.ts'),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText)(contractModule.exports);
+const mediaContract=contractModule.exports;
 const module = { exports: {} };
 const compiled = ts.transpileModule(source, {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
 }).outputText;
 
 new Function("exports", "require", "module", compiled)(module.exports, (specifier) => {
+  if (specifier === "./storage") return {protectedImageUrl:(value,bucket)=>mediaContract.protectedMediaDisplayUrl(value,"https://project.invalid",bucket)};
   if (specifier === "./supabase") {
     return { supabase: { rpc: (name, args) => {
       assert.equal(name, "backyrd_web_canonical_spot_image_headers_v1");
@@ -33,7 +37,7 @@ new Function("exports", "require", "module", compiled)(module.exports, (specifie
       const result = Promise.resolve({ data: headerRows, error: headerError });
       result.abortSignal = signal => { record.signal = signal; return result; };
       return result;
-    }, storage: { from: () => ({ getPublicUrl: (value) => ({ data: { publicUrl: `https://storage.example/${value}` } }) }) } } };
+    }, storage: { from: () => ({ getPublicUrl: (value) => ({ data: { publicUrl: `https://project.invalid/storage/v1/object/public/spot-photos/${value}` } }) }) } } };
   }
   throw new Error(`Unexpected dependency: ${specifier}`);
 }, module);
@@ -186,11 +190,16 @@ console.log("Canonical Spot image resolver and cross-surface identity tests pass
 
 // Gallery remains secondary and accepts only validated images from our public bucket.
 const galleryModule = { exports: {} };
-new Function("exports", "module", ts.transpileModule(fs.readFileSync(path.resolve("lib/spot-gallery.ts"), "utf8"), {compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText)(galleryModule.exports,galleryModule);
+new Function("exports", "module", "require", ts.transpileModule(fs.readFileSync(path.resolve("lib/spot-gallery.ts"), "utf8"), {compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText)(galleryModule.exports,galleryModule,specifier=>{if(specifier.includes("packages/shared/src/protected-media"))return mediaContract;throw Error("Unexpected gallery dependency");});
 const {normalizeSpotGallery}=galleryModule.exports;
 const bucket="https://project.supabase.co/storage/v1/object/public/spot-photos/";
-assert.deepEqual(normalizeSpotGallery([{id:1,url:"gallery.png"},{id:2,url:bucket+"gallery.png"},{id:3,url:"https://other.example/image.png"},{id:4,url:"../private.png"},{id:5,url:"https://user:pass@project.supabase.co/storage/v1/object/public/spot-photos/x.png"},{id:"6",url:"x.png"},null],bucket),[{id:1,url:bucket+"gallery.png"}]);
+assert.deepEqual(normalizeSpotGallery([{id:1,url:"gallery.png"},{id:2,url:bucket+"gallery.png"},{id:3,url:"https://other.example/image.png"},{id:4,url:"../private.png"},{id:5,url:"https://user:pass@project.supabase.co/storage/v1/object/public/spot-photos/x.png"},{id:"6",url:"x.png"},null],bucket),[{id:1,url:mediaContract.protectedMediaUrl(mediaContract.protectedMediaReference("gallery.png",new URL(bucket).origin,"spot-photos"),new URL(bucket).origin)}]);
 assert.deepEqual(normalizeSpotGallery(null,bucket),[]);
+const aliasedGallery=mediaContract.protectedMediaUrl(mediaContract.protectedMediaReference(bucket+'alias.jpg',new URL(bucket).origin,'spot-photos'),new URL(bucket).origin);
+assert.equal(normalizeSpotGallery([{id:1,url:aliasedGallery},{id:2,url:bucket+'alias.jpg'}],bucket).length,1,'transport aliases do not duplicate a gallery asset');
+assert.equal(mediaContract.protectedMediaReference(normalizeSpotGallery([{id:1,url:aliasedGallery+'&cap=old-viewer'}],bucket)[0].url,new URL(bucket).origin).path,'alias.jpg');
+assert.ok(!normalizeSpotGallery([{id:1,url:aliasedGallery+'&cap=old-viewer'}],bucket)[0].url.includes('cap='),'public gallery never inherits a private capability');
+
 assert.equal(normalizeSpotGallery(Array.from({length:40},(_,i)=>({id:i+1,url:`${i}.png`})),bucket).length,30);
 console.log("Secondary spot gallery validation passed.");
 
@@ -204,7 +213,9 @@ headerRows = [
 ];
 const abort = new AbortController();
 const covers = await loadCanonicalSpotHeaders(["spot-a","spot-a","spot-b"], abort.signal);
-assert.deepEqual([...covers], [["spot-a","https://storage.example/owner/header.jpg"],["spot-b",null]]);
+assert.equal(covers.get('spot-b'),null);
+assert.equal(mediaContract.protectedMediaReference(covers.get('spot-a'),'https://project.invalid').path,'owner/header.jpg');
+assert.equal(new URL(covers.get('spot-a')).pathname,'/functions/v1/content-media');
 assert.deepEqual(headerRequests.at(-1).ids,["spot-a","spot-b"]);
 assert.equal(headerRequests.at(-1).signal,abort.signal);
 const count = headerRequests.length;

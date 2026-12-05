@@ -81,10 +81,10 @@ export function SpotArtwork({ spotId, spotName, imageUrl, style, accessibilityLa
       {activeUrl ? (
         <Image
           accessibilityLabel={accessibilityLabel ?? `Foto von ${spotName}`}
-          cachePolicy="memory-disk"
+          cachePolicy={activeOwnerUrl ? "none" : "memory-disk"}
           contentFit="cover"
-          onError={(event) => {
-            console.warn("Spot image failed", { spotId, ...imageDiagnosticContext(activeUrl), error: event.error });
+          onError={() => {
+            console.warn("Spot image failed", { spotId, ...imageDiagnosticContext(activeUrl), error: "IMAGE_LOAD_FAILED" });
             if (provenance === "OWNER_ADMIN") {
               setOwnerImageFailed(true);
               void resolveGoogle(true, authAccessToken);
