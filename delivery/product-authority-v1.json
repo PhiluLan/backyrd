@@ -98,7 +98,7 @@
     },
     {
       "path": "supabase/migrations/20261205063250_activate_protected_media_delivery_v1.sql",
-      "sha256": "723bf035246dd7b0ca7ef90108d24e884ea84e42a8afb7b4f27b9061b33c79c8",
+      "sha256": "5e120f2aa295b5e50718c90deba77556accb2cbfeebc7e189c58499c77144701",
       "scope": "PROTECTED_MEDIA_TRANSPORT_AND_EXISTING_TWO_PHASE_PHOTO_DELETE_ONLY",
       "source": "Founder instruction to secure the entire moderation chain, 2026-12-05. No object bytes are deleted by migration application; existing service-only two-phase deletion is preserved."
     }
@@ -109,7 +109,7 @@
     "migrations": [
       {
         "path": "supabase/migrations/20261205063250_activate_protected_media_delivery_v1.sql",
-        "sha256": "723bf035246dd7b0ca7ef90108d24e884ea84e42a8afb7b4f27b9061b33c79c8"
+        "sha256": "5e120f2aa295b5e50718c90deba77556accb2cbfeebc7e189c58499c77144701"
       }
     ],
     "executionAuthorized": false,
@@ -2867,7 +2867,7 @@
     "migrations": [
       {
         "path": "supabase/migrations/20261205063250_activate_protected_media_delivery_v1.sql",
-        "sha256": "723bf035246dd7b0ca7ef90108d24e884ea84e42a8afb7b4f27b9061b33c79c8"
+        "sha256": "5e120f2aa295b5e50718c90deba77556accb2cbfeebc7e189c58499c77144701"
       }
     ],
     "functionSourceBindings": [

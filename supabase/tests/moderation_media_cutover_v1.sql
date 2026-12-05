@@ -99,6 +99,10 @@ reset role;
 -- Shared placeholders are compared by immutable object, not URL spelling.
 insert into public.spot_photos(spot_id,url,uploaded_by) values('a5080000-0000-4000-8000-000000000010','header-cutover-shared.jpg','a5080000-0000-4000-8000-000000000001');
 update public.spots set header_photo_path='https://hjgcrrzfjchzqoegcywn.supabase.co/storage/v1/object/public/spot-photos/header-cutover-shared.jpg' where id='a5080000-0000-4000-8000-000000000011';
+select pg_temp.cut_actor(null,'anon');set local role anon;
+select pg_temp.cut_assert(exists(select 1 from public.spot_photos where spot_id='a5080000-0000-4000-8000-000000000010'),'public Gallery permission boundary fails before source visibility evaluation');
+select pg_temp.cut_assert(not has_function_privilege(current_user,'public.safety_stable_entity_uuid_v1(text,text)','execute'),'Gallery fix exposed the private UUID helper');
+reset role;
 select pg_temp.cut_actor('a5080000-0000-4000-8000-000000000001','service_role');set local role service_role;
 do $$begin
  begin perform public.backyrd_admin_prepare_spot_photo_delete_v1((select id from public.spot_photos where spot_id='a5080000-0000-4000-8000-000000000010'),'a5080000-0000-4000-8000-000000000010','a5080000-0000-4000-8000-000000000001','a5080000-0000-4000-8000-000000000030','header-cutover-shared.jpg');raise exception 'shared header asset could be deleted';exception when check_violation then perform pg_temp.cut_assert(sqlerrm='photo_storage_object_has_multiple_references','wrong shared-photo denial');end;
@@ -112,6 +116,11 @@ select set_config('test.cut.delete',(public.backyrd_admin_prepare_spot_photo_del
 reset role;
 do $$begin
  begin update public.spots set header_photo_path='header-cutover-delete.jpg' where id='a5080000-0000-4000-8000-000000000010';raise exception 'new reference attached during pending deletion';exception when check_violation then perform pg_temp.cut_assert(sqlerrm='photo_storage_object_deletion_pending','wrong in-flight deletion guard');end;
+end$$;
+do $$declare v_payload text;v_url text;begin
+ v_payload:=rtrim(translate(replace(encode(convert_to(jsonb_build_array('review-photos','header-cutover-delete.jpg','header-cutover-delete.jpg')::text,'UTF8'),'base64'),E'\n',''),'+/','-_'),'=');
+ v_url:='https://hjgcrrzfjchzqoegcywn.supabase.co/functions/v1/content-media?ref='||v_payload;
+ begin update public.spots set header_photo_path=v_url where id='a5080000-0000-4000-8000-000000000010';raise exception 'forged alias bypassed pending deletion';exception when check_violation then perform pg_temp.cut_assert(sqlerrm='photo_storage_object_deletion_pending','wrong forged-alias deletion guard');end;
 end$$;
 update public.spot_photos set url=public.safety_protected_media_url_v1(url,'spot-photos') where spot_id='a5080000-0000-4000-8000-000000000011';
 select pg_temp.cut_actor('a5080000-0000-4000-8000-000000000001','service_role');set local role service_role;

@@ -46,9 +46,8 @@ export async function POST(request: Request) {
             const bucket = auth.client.storage.from('spot-photos');
             if (!change.path.split('/')[1] || change.path.split('/')[1] !== auth.userId || change.url !== bucket.getPublicUrl(change.path).data.publicUrl)
                 throw Error('Das ausgewählte Bild ist nicht gültig.');
-            const folder = change.path.split('/').slice(0, -1).join('/'), name = change.path.split('/').at(-1)!;
-            const asset = await bucket.list(folder, { search: name, limit: 2 });
-            if (asset.error || !asset.data.some(a => a.name === name))
+            const asset = await bucket.info(change.path);
+            if (asset.error || !asset.data || asset.data.name !== change.path)
                 throw Error('Das Bild wurde noch nicht hochgeladen.');
         }
         if (change && !SPOT_UUID.test(body.operation ?? ''))
