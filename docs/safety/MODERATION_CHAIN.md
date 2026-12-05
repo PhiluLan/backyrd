@@ -312,3 +312,32 @@ legacy flags continue to require true. Bundles, active status, minimum version,
 non-deploy scope and all research-worker receipts remain enforced. Actual jq
 positive/negative fixtures exercise the shell expression. No runtime, SQL or
 policy bytes change; this is not permission to bypass the guard or change modes.
+
+### Transport-only snapshot preservation (preparation, not yet deployed)
+
+The media cutover `20261205063250` remains immutable and unapplied. A read-only
+preflight found historical profile/Review captures whose text differs from the
+current collector. Replacing only their image address must not refresh those
+captures, replay a mirror, enqueue embeddings, or supersede human decisions.
+`20261205085919` therefore adds a private, fail-closed transport comparator to
+the eight existing source hooks. It compares every other source column and the
+parsed bucket, immutable path and original reference. Social attachments retain
+the collector's storage-path precedence; parent/order/source changes remain real
+edits. Inserts, deletes and actual edits keep their existing moderation paths.
+No rows are backfilled by this preparation.
+
+Delivery is two bounded releases: first this one forward migration with the
+unchanged cutover and four Booking migrations physically excluded; after its
+actual applied receipt, the original cutover may be inserted with the sealed
+`--include-all` flag. Its dry-run must still identify that exact single file.
+This is not a failed-migration correction and creates no rollback claim. The
+prior deployment attempt stopped before mutation on a gateway-mode guard.
+The new SQL acceptance uses transactional synthetic historical snapshots and a
+human hold; production user content is never rewritten merely to pass preflight.
+
+Preparation SQL acceptance actually executed in CI 47503124703 at ee6be675:
+receipt b30630d99a8d14ed4586b2b6185ea5e14762988b318a93f003a32e8e22495429,
+ACL 8b483166fb30c05f742a51da6afae44dd92727f15f1c347cf912c3573676bfb0,
+schema 691fec3d5a4808e74b3722be298db760aabeabcf2d12c26979b2ddf2e01a83a6.
+The SQL execution passed; the job initially failed only because its generated
+release evidence had not yet been attached. It is not a production execution.

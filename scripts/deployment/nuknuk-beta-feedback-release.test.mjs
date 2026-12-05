@@ -205,3 +205,46 @@ test('media cutover permits exactly one migration and its two measured safety fu
  assert.throws(()=>moderationMediaCutoverAppliedReceipt({supabase:{moderationMediaCutoverRelease:receipt}},read,()=>false),/receipt_invalid/);
  assert.throws(()=>moderationMediaCutoverAppliedReceipt({supabase:{moderationMediaCutoverRelease:receipt}},()=>Buffer.from('changed'),()=>true),/receipt_invalid/);
 });
+
+
+test('snapshot preparation applies only forward DDL, physically deferring immutable cutover and Booking',async()=>{
+ const {MODERATION_MEDIA_SNAPSHOT_PREPARATION_SCOPE:SCOPE,MODERATION_MEDIA_SNAPSHOT_PREPARATION_MIGRATIONS:SQL,MODERATION_MEDIA_CUTOVER_MIGRATIONS:CUTOVER,moderationMediaSnapshotPreparationAppliedReceipt:applied}=await import('./nuknuk-beta-feedback-release.mjs');
+ const deferred=[...DEFERRED_BOOKING_MIGRATIONS,...CUTOVER];
+ const candidate={...structuredClone(scope),contractVersion:SCOPE,migrations:SQL,functions:[],deferredMigrations:deferred};
+ const input=()=>({scope:structuredClone(candidate),baseSha:scope.baseSha,pending:[...deferred,...SQL],deployFunctions:[],authDeploy:false,retiredFunctions:[]});
+ const selected=scopeBetaFeedbackMigrations(input());
+ assert.deepEqual(selected.pendingMigrations,SQL);assert.deepEqual(selected.deferredMigrations,deferred);
+ const output=mkdtempSync(join(tmpdir(),'media-snapshot-preparation-'));
+ prepareResearchMigrationWorkspace({...selected,baseSha:scope.baseSha,deployFunctions:[],authConfig:{deploy:false}},new URL('../..',import.meta.url).pathname,output);
+ for(const m of deferred)assert.equal(existsSync(join(output,m.path)),false);
+ for(const m of SQL)assert.equal(createHash('sha256').update(readFileSync(join(output,m.path))).digest('hex'),m.sha256);
+ for(const mutate of [v=>v.scope.deferredMigrations.pop(),v=>v.pending.pop(),v=>v.pending[4]={...v.pending[4],sha256:'0'.repeat(64)},v=>v.pending.push(ADMIN_PROFILE_MIGRATIONS[0]),v=>v.scope.migrations[0]={...v.scope.migrations[0],sha256:'0'.repeat(64)},v=>v.deployFunctions.push('safety-evaluate'),v=>v.authDeploy=true,v=>v.retiredFunctions.push('content-media')]){
+  const bad=input();mutate(bad);assert.throws(()=>scopeBetaFeedbackMigrations(bad),/delivery_scope_invalid/);
+ }
+ const receipt={status:'APPLIED_AND_VERIFIED',migrations:SQL,sourceSha:'c'.repeat(40),deploymentRunId:1,manifestHash:'d'.repeat(64)};
+ const read=path=>readFileSync(new URL('../../'+path,import.meta.url));
+ assert.equal(applied({},read,()=>true),null);assert.deepEqual(applied({supabase:{moderationMediaSnapshotPreparationRelease:receipt}},read,()=>true),receipt);
+ assert.throws(()=>applied({supabase:{moderationMediaSnapshotPreparationRelease:receipt}},read,()=>false),/receipt_invalid/);
+ assert.throws(()=>applied({supabase:{moderationMediaSnapshotPreparationRelease:receipt}},()=>Buffer.from('drift'),()=>true),/receipt_invalid/);
+ const active=authority.moderationMediaSnapshotPreparationDeliveryScope;
+ if(active){assert.deepEqual(active.migrations,SQL);assert.deepEqual(authority.additiveProductMigrationScope.migrations,SQL);assert.equal(verifiedBetaFeedbackRecovery({...selected,deployFunctions:[]},authority.additiveProductMigrationScope,SQL),true);}
+});
+
+
+test('preserved intermediate safety build requires the actual applied core identity and exact deferred candidate',async()=>{
+ const {hasPreservedModerationCandidateProof:proof,MODERATION_MEDIA_SNAPSHOT_PREPARATION_SCOPE:SCOPE}=await import('./nuknuk-beta-feedback-release.mjs');
+ const s={contractVersion:SCOPE};const bound={slug:'safety-image-worker',version:142,verifyJwt:false,bundleHash:'a'.repeat(64),sourceSetHash:'b'.repeat(64),deferredCandidateSourceSetHash:'c'.repeat(64)};
+ const receipt={sourceSha:'d'.repeat(40),deploymentRunId:42};const candidate={sourceSetHash:'c'.repeat(64)};const core={...receipt,functions:[{...bound}]};
+ const input=()=>structuredClone([s,receipt,bound,candidate,core]);
+ assert.equal(proof(...input()),true);
+ for(const mutate of [v=>v[0].contractVersion='other',v=>v[1].sourceSha='e'.repeat(40),v=>v[1].deploymentRunId++,v=>v[2].slug='decision-v13',v=>v[2].verifyJwt=true,v=>v[2].version++,v=>v[2].bundleHash='f'.repeat(64),v=>v[2].sourceSetHash='f'.repeat(64),v=>v[2].deferredCandidateSourceSetHash=null,v=>v[3].sourceSetHash='f'.repeat(64),v=>v[4]=null]){const i=input();mutate(i);assert.equal(proof(...i),false);}
+});
+
+test('older media cutover insert is disabled until the exact newer preparation is applied',async()=>{
+ const {mediaCutoverNeedsOlderMigrationInsert:needed,MODERATION_MEDIA_SNAPSHOT_PREPARATION_MIGRATIONS:PREPARATION,MODERATION_MEDIA_CUTOVER_SCOPE:SCOPE,MODERATION_MEDIA_CUTOVER_MIGRATIONS:SQL}=await import('./nuknuk-beta-feedback-release.mjs');
+ const scope={contractVersion:SCOPE};const applied={status:'APPLIED_AND_VERIFIED',migrations:PREPARATION}; // validated applied-receipt output, never a proposed scope
+ assert.equal(needed(scope,SQL,applied),true);
+ assert.equal(needed(scope,SQL,null),false);assert.equal(needed(scope,SQL,{...applied,status:'PENDING'}),false);assert.equal(needed(scope,SQL,{...applied,migrations:SQL}),false);assert.equal(needed({contractVersion:'other'},SQL,applied),false);
+ assert.equal(needed(scope,[...SQL,...DEFERRED_BOOKING_MIGRATIONS],applied),false);
+ assert.equal(needed(scope,[{...SQL[0],sha256:'0'.repeat(64)}],applied),false);
+});
