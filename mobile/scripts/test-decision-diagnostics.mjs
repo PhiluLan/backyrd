@@ -71,3 +71,9 @@ test('technical failures offer manual recovery and never blame a clear wish',()=
  const unsupported=decisionFailureRecovery({code:'decision_unsupported_capability'});assert.equal(unsupported.action,'EDIT');assert.equal(unsupported.label,'Wunsch anpassen');
  assert.equal(decisionFailureRecovery(new Error('untrusted random provider text')),null);
 });
+
+
+test('bounded result recovery failure keeps the wish without claiming a network outage',()=>{
+ const recovery=copyModule.exports.decisionFailureRecovery({code:'decision_request_recovery_unavailable',cause:{name:'FunctionsFetchError'}});
+ assert.match(recovery.message,/Ergebnis/);assert.doesNotMatch(recovery.message,/Prüfe dein Netz|Verbindung.*weg/);assert.equal(recovery.action,'RETRY');
+});

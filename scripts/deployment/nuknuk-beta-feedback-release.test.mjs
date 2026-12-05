@@ -250,3 +250,20 @@ test('older media cutover insert is disabled until the exact newer preparation i
  assert.equal(needed(scope,[...SQL,...DEFERRED_BOOKING_MIGRATIONS],applied),false);
  assert.equal(needed(scope,[{...SQL[0],sha256:'0'.repeat(64)}],applied),false);
 });
+
+
+test('completed-result delivery scope selects one exact read RPC and only Decision2',async()=>{
+ const {DECISION_RESULT_READ_SCOPE,DECISION_RESULT_READ_MIGRATIONS,decisionResultReadAppliedReceipt}=await import('./nuknuk-beta-feedback-release.mjs');
+ const value=input();value.scope.contractVersion=DECISION_RESULT_READ_SCOPE;value.scope.migrations=structuredClone(DECISION_RESULT_READ_MIGRATIONS);value.pending=[...DEFERRED_BOOKING_MIGRATIONS,...DECISION_RESULT_READ_MIGRATIONS];
+ const selected=scopeBetaFeedbackMigrations(value);assert.deepEqual(selected.pendingMigrations,DECISION_RESULT_READ_MIGRATIONS);
+ const output=mkdtempSync(join(tmpdir(),'decision-result-install-'));
+ prepareResearchMigrationWorkspace({...selected,baseSha:value.baseSha,deployFunctions:value.deployFunctions,authConfig:{deploy:false},retiredFunctions:[]},new URL('../..',import.meta.url).pathname,output);
+ const read=path=>readFileSync(new URL('../../'+path,import.meta.url));
+ assert.equal(createHash('sha256').update(readFileSync(join(output,DECISION_RESULT_READ_MIGRATIONS[0].path))).digest('hex'),DECISION_RESULT_READ_MIGRATIONS[0].sha256);
+ for(const m of DEFERRED_BOOKING_MIGRATIONS)assert.equal(existsSync(join(output,m.path)),false);
+ for(const mutate of [v=>v.deployFunctions.push('safety-evaluate'),v=>v.scope.functions.pop(),v=>v.pending.push(ADMIN_PROFILE_MIGRATIONS[0]),v=>v.scope.migrations[0].sha256='0'.repeat(64),v=>v.authDeploy=true,v=>v.scope.backupRunId=0,v=>v.scope.restoreDrill={},v=>v.scope.executionAuthorized=true]){const bad=structuredClone(value);mutate(bad);assert.throws(()=>scopeBetaFeedbackMigrations(bad),/delivery_scope_invalid/);}
+ const receipt={status:'APPLIED_AND_VERIFIED',migrations:DECISION_RESULT_READ_MIGRATIONS,sourceSha:'a'.repeat(40),deploymentRunId:1,manifestHash:'b'.repeat(64)};
+ assert.deepEqual(decisionResultReadAppliedReceipt({supabase:{decisionCompletedResultRelease:receipt}},read,()=>true),receipt);
+ assert.throws(()=>decisionResultReadAppliedReceipt({supabase:{decisionCompletedResultRelease:receipt}},read,()=>false),/applied_receipt_invalid/);
+ assert.throws(()=>decisionResultReadAppliedReceipt({supabase:{decisionCompletedResultRelease:receipt}},()=>Buffer.from('drift'),()=>true),/applied_receipt_invalid/);
+});

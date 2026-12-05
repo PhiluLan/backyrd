@@ -423,19 +423,17 @@ export function validateDecisionProductExecution(input: DecisionProductBuildInpu
   return expected;
 }
 
-/** A durable replay is the original sealed result, not a new evaluation.
- * The production port supplies the independently stored byte hash after its
- * actor/payload/release/TTL checks. Rebuilding against a later clock or decayed
- * taste scores would reject every legitimate retry. Keep new-execution
- * recursive validation above unchanged; verify replay provenance and bindings
- * separately, and retain current eligibility and privacy checks.
+/** Stable sealed-result validation. Only a production port that has separately
+ * checked current control, consent, source freshness and hard visibility may use
+ * this without a new evaluation. The stored byte hash is independent authority.
  */
-export function validateDecisionProductReplay(input: DecisionProductBuildInput, supplied: unknown, responseHash: string): DecisionProductExecution {
+export function validateDecisionProductStoredResult(requestValue: unknown, actor: DecisionProductBuildInput["actor"], supplied: unknown, responseHash: string): DecisionProductExecution {
   const parsed = DecisionProductExecutionSchema.parse(supplied);
   if (contentHash(parsed) !== responseHash) throw new Error("product_idempotency_replay_hash_mismatch");
-  const current = buildDecisionProductExecution(input);
-  const request = DecisionProductRequestSchema.parse(input.request);
+  const request = DecisionProductRequestSchema.parse(requestValue);
   const { response, envelope } = parsed;
+  const requestHash=contentHash(request);
+  const decisionId=`decision-${contentHash({requestId:request.requestId,idempotencyKey:request.idempotencyKey}).slice(0,32)}`;
   const projection = parseRelevantUserProjection(parsed.projection);
   const assertHash = (value: object, field: string) => assertContentHash(value as Record<string, unknown>, field);
   assertHash(response, "resultHash"); assertHash(envelope, "envelopeHash");
@@ -444,27 +442,45 @@ export function validateDecisionProductReplay(input: DecisionProductBuildInput, 
     assertHash(candidate, "candidateHash"); assertHash(candidate.presentation, "presentationHash");
     assertHash(candidate.rankVector, "vectorHash");
   }
-  if (envelope.decisionId !== current.envelope.decisionId || response.decisionId !== envelope.decisionId
-    || envelope.requestHash !== current.envelope.requestHash || response.requestHash !== envelope.requestHash
-    || envelope.idempotencyIdentityHash !== current.envelope.idempotencyIdentityHash
-    || envelope.actor.subjectBindingHash !== input.actor.subjectBindingHash
-    || envelope.actor.sessionBindingHash !== input.actor.sessionBindingHash
-    || envelope.authority.authorizedCity !== input.authority.authorizedCity
+  if (envelope.decisionId !== decisionId || response.decisionId !== envelope.decisionId
+    || envelope.requestHash !== requestHash || response.requestHash !== envelope.requestHash
+    || envelope.idempotencyIdentityHash !== contentHash({subjectBindingHash:actor.subjectBindingHash,idempotencyKey:request.idempotencyKey,requestHash})
+    || envelope.actor.subjectBindingHash !== actor.subjectBindingHash
+    || envelope.actor.sessionBindingHash !== actor.sessionBindingHash
+    || envelope.authority.authorizedCity !== response.interpretation.targetCity
     || response.envelopeHash !== envelope.envelopeHash
     || envelope.bindings.contextHash !== response.interpretation.interpretationHash
     || envelope.bindings.userProjectionHash !== projection.projectionHash
     || projection.decisionId !== envelope.decisionId
-    || (projection.status === "ACTIVE" && projection.subjectBindingHash !== input.actor.subjectBindingHash)
-    || projection.status !== current.projection.status || projection.neutralReason !== current.projection.neutralReason
+    || (projection.status === "ACTIVE" && projection.subjectBindingHash !== actor.subjectBindingHash)
     || response.personalization.projectionHash !== projection.projectionHash
     || response.personalization.state !== projection.status || response.personalization.neutralReason !== projection.neutralReason
     || envelope.bindings.rankingPolicyHash !== DECISION_PRODUCT_RANKING_POLICY.policyHash
     || response.rankingPolicyHash !== DECISION_PRODUCT_RANKING_POLICY.policyHash
-    || envelope.bindings.evaluatorContractVersion !== input.evaluatorContractVersion
+    || (!LIBRARIAN_EVALUATOR_VERSIONS.includes(envelope.bindings.evaluatorContractVersion) && envelope.bindings.evaluatorContractVersion !== "decision-vnext-product-evaluator@1.0")
     || canonicalJson(response.alternative.requested) !== canonicalJson(request.alternativeRequested)
     || canonicalJson(response.reject.candidateIds) !== canonicalJson(request.rejectedCandidateIds)) {
     throw new Error("product_idempotency_replay_binding_invalid");
   }
+  const events = buildDecisionLearningEvents({ request, projection, sessionId: actor.sessionId,
+    decisionId: envelope.decisionId, contextHash: envelope.bindings.contextHash, occurredAt: envelope.authority.serverTime });
+  const learn=canLearnFromProjection(projection);
+  if (canonicalJson(events) !== canonicalJson(parsed.learningEvents) || response.learning.eventCount !== events.length
+    || response.learning.mode !== (learn ? "CONSENT_BOUND_EVENTS" : "DISABLED_NEUTRAL")
+    || response.learning.acknowledgement !== (learn ? "CONSENT_BOUND_IDEMPOTENT" : "NOT_APPLICABLE_NEUTRAL")) {
+    throw new Error("product_idempotency_replay_binding_invalid");
+  }
+  return deepFreeze(parsed);
+}
+
+/** Full-request retries still recheck current eligibility and privacy. */
+export function validateDecisionProductReplay(input: DecisionProductBuildInput, supplied: unknown, responseHash: string): DecisionProductExecution {
+  const parsed=validateDecisionProductStoredResult(input.request, input.actor, supplied, responseHash);
+  const current=buildDecisionProductExecution(input);
+  const {response,projection}=parsed;
+  if(projection.status!==current.projection.status || projection.neutralReason!==current.projection.neutralReason
+    || parsed.envelope.authority.authorizedCity!==input.authority.authorizedCity
+    || parsed.envelope.bindings.evaluatorContractVersion!==input.evaluatorContractVersion) throw new Error("product_idempotency_replay_binding_invalid");
   // A replay cannot revive an option that is no longer eligible or open in the
   // current canonical evaluation (including moderation and availability).
   for (const candidate of response.candidates) {
@@ -477,13 +493,7 @@ export function validateDecisionProductReplay(input: DecisionProductBuildInput, 
       throw new Error("product_idempotency_replay_eligibility_changed");
     }
   }
-  const events = buildDecisionLearningEvents({ request, projection, sessionId: input.actor.sessionId,
-    decisionId: envelope.decisionId, contextHash: envelope.bindings.contextHash, occurredAt: envelope.authority.serverTime });
-  if (canonicalJson(events) !== canonicalJson(parsed.learningEvents) || response.learning.eventCount !== events.length
-    || canonicalJson(response.learning) !== canonicalJson(current.response.learning)) {
-    throw new Error("product_idempotency_replay_binding_invalid");
-  }
-  return deepFreeze(parsed);
+  return parsed;
 }
 
 export type DecisionProductRuntimeBoundary = "REQUEST_START" | "AUTH" | "RATE_LIMIT" | "BODY_PARSE" | "INTERACTION_AUTHORITY" | "INTERPRETATION" | "EVALUATION" | "IDEMPOTENCY" | "LEARNING" | "FINAL_OUTPUT";
@@ -506,7 +516,10 @@ export interface DecisionProductRuntimePorts {
   readonly understand?: (request: DecisionProductRequest, actor: DecisionProductAuthenticatedActor, signal: AbortSignal) => Promise<DecisionProductUnderstanding>;
   readonly interpret?: (request: DecisionProductRequest, actor: DecisionProductAuthenticatedActor, signal: AbortSignal) => Promise<DecisionProductRequest>;
   readonly evaluate: (request: DecisionProductRequest, actor: DecisionProductAuthenticatedActor, signal: AbortSignal, meaning?: LibrarianRequest) => Promise<Omit<DecisionProductBuildInput, "request" | "actor">>;
-  readonly idempotency: { commit(input: { subjectBindingHash: string; idempotencyKey: string; payloadHash: string; execution: DecisionProductExecution; feedbackSnapshot?: { query: string; meaning: unknown; reference: unknown; visibleCandidateIds: readonly string[]; projectionVersion: string } }, signal: AbortSignal): Promise<{ status: "CREATED" } | { status: "REPLAYED"; execution: unknown; responseHash: string } | { status: "CONFLICT" | "EXPIRED" }> };
+  readonly idempotency: {
+    lookup?(input: {subjectBindingHash:string;idempotencyKey:string;payloadHash:string}, signal:AbortSignal): Promise<
+      {status:"PENDING"|"EXPIRED"|"CONFLICT"|"REQUIRES_RECHECK"} | {status:"REPLAYED";execution:unknown;responseHash:string}>;
+    commit(input: { subjectBindingHash: string; idempotencyKey: string; payloadHash: string; execution: DecisionProductExecution; feedbackSnapshot?: { query: string; meaning: unknown; reference: unknown; visibleCandidateIds: readonly string[]; projectionVersion: string } }, signal: AbortSignal): Promise<{ status: "CREATED" } | { status: "REPLAYED"; execution: unknown; responseHash: string } | { status: "CONFLICT" | "EXPIRED" }> };
   readonly interaction: { resolve(input: { request: DecisionProductInteractionRequest; actor: DecisionProductAuthenticatedActor }, signal: AbortSignal): Promise<
     { status: "AUTHORIZED"; sessionId: string; spotId: string; contextBindingHash: string; occurredAt: string }
     | { status: "SUPPRESSED_NO_CONSENT" }
@@ -599,6 +612,17 @@ export function createDecisionProductHttpHandler(ports: DecisionProductRuntimePo
         });
         reportTimings("SUCCESS");
         return new Response(JSON.stringify(response), { status: 200, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" } });
+      }
+      if (request.headers.get("x-backyrd-decision-result") === "1") {
+        const lookup=ports.idempotency.lookup;
+        if(!lookup) throw new Error("product_result_lookup_unavailable");
+        const found=await at("IDEMPOTENCY",signal=>lookup({subjectBindingHash:actor.subjectBindingHash,idempotencyKey:parsedRequest.idempotencyKey,payloadHash:contentHash(parsedRequest)},signal));
+        await at("FINAL_OUTPUT",async()=>undefined);
+        const headers={"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"};
+        if(found.status==="PENDING") return new Response(JSON.stringify({contractVersion:"backyrd.decision-vnext.product-result-status@1.0",status:"PENDING",requestId:parsedRequest.requestId,retryAfterMs:3000}),{status:200,headers});
+        if(found.status!=="REPLAYED") throw new DecisionProductError("DECISION_UNAVAILABLE",503,"Dein Ergebnis muss neu geprüft werden. Bitte versuche die Suche erneut.");
+        const stored=validateDecisionProductStoredResult(parsedRequest,actor,found.execution,found.responseHash);
+        return new Response(JSON.stringify(stored.response),{status:200,headers});
       }
       if (ports.understand && ports.interpret) throw new Error("product_interpretation_composition_ambiguous");
       const understanding = ports.understand

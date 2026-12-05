@@ -45,6 +45,7 @@ function harness(overrides = {}) {
         releaseHash: identity.releaseHash, artifactHash: identity.artifactHash, sourceSetHash: identity.sourceSetHash,
         ...(overrides.control ?? {}),
       }, error: null };
+      if (name === DECISION_PRODUCT_PRODUCTION_RPCS.resultRead && overrides.resultRead) return {data:overrides.resultRead,error:null};
       if (name === DECISION_PRODUCT_PRODUCTION_RPCS.rateLimit) return { data: { allowed: true }, error: null };
       throw new Error(`unexpected_rpc:${name}`);
     },
@@ -163,4 +164,20 @@ test("without a typed city the provider never speculates from request prose", as
   let reads=0;const evaluator=createDecisionProductRpcEvaluationProvider({async rpc(){reads++;throw new Error('not called');}},{meaningRequired:true});
   await evaluator.prefetch({request:{naturalLanguage:'in Basel',explicit:{}},actor:{},identity,signal:new AbortController().signal});
   assert.equal(reads,0);
+});
+
+
+test("result lookup requires the verified actor and server-derived identity, and rejects corrupt bytes",async()=>{
+ const signal=new AbortController().signal;
+ const {ports,calls}=harness({resultRead:{status:"PENDING"}});
+ await assert.rejects(ports.idempotency.lookup({subjectBindingHash:hash("1"),idempotencyKey:"native-request",payloadHash:hash("3")},signal),/actor_unbound/);
+ const actor=await ports.auth.authenticate(token,signal);assert.ok(actor);
+ assert.deepEqual(await ports.idempotency.lookup({subjectBindingHash:actor.subjectBindingHash,idempotencyKey:"native-request",payloadHash:hash("3")},signal),{status:"PENDING"});
+ const call=calls.find(x=>x.name===DECISION_PRODUCT_PRODUCTION_RPCS.resultRead);assert.ok(call);
+ assert.equal(call.parameters.p_auth_user_id,userId);assert.equal(call.parameters.p_subject_digest,actor.subjectBindingHash);
+ assert.equal(call.parameters.p_payload_hash,hash("3"));assert.equal(call.parameters.p_generation,identity.controlGeneration);
+ assert.equal(call.parameters.p_release_hash,identity.releaseHash);assert.match(call.parameters.p_idempotency_key_digest,/^[0-9a-f]{64}$/);assert.notEqual(call.parameters.p_idempotency_key_digest,"native-request");
+ const bad=harness({resultRead:{status:"REPLAYED",responseEnvelopeBytes:"{}",responseHash:hash("0")}});
+ const badActor=await bad.ports.auth.authenticate(token,signal);
+ await assert.rejects(bad.ports.idempotency.lookup({subjectBindingHash:badActor.subjectBindingHash,idempotencyKey:"native-request",payloadHash:hash("3")},signal),/replay_hash_mismatch/);
 });

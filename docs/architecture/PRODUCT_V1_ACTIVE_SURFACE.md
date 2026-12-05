@@ -434,12 +434,27 @@ decayed preference score is not evidence that the stored response was tampered
 with. New-execution recursive reconstruction remains unchanged. Replays still
 perform a current evaluation; this change does not claim fewer model calls.
 
-On native Mobile a short inactive/background transition does not cancel the
-pending Decision. If its transport fails after such a transition, Mobile waits
-for foreground and resumes at most once within two minutes, using the identical
-request/idempotency key and a fresh token for the same account. Server, semantic,
-auth and ordinary foreground errors are not automatically retried. Duplicate
-consumers share only pending work, scoped to client/account/exact request; settled
-results and credentials are not cached or persisted by this mechanism. Killing
-the process or long background execution is not covered. Physical-iPhone
-foreground/background acceptance remains a separate release check.
+The first native resume implementation was insufficient in a real iPhone test:
+a failed suspended transport could be followed by another failed long transport,
+while the server still produced matches. It also started a second expensive
+model/context evaluation. Successful server storage is not an App acceptance.
+
+Native Mobile now keeps one original evaluation. After a failed suspended
+transport, it waits for foreground and reads only that actor/payload/release-bound
+durable result on the same authenticated endpoint (`x-backyrd-decision-result: 1`).
+The service-only read RPC returns the original sealed bytes for at most 120 seconds
+after commit. It rechecks current control, consent, hard visibility and unchanged
+World/event sources. Original canonical learning receipts must already exist;
+reads create no learning or model calls. Missing results are explicitly PENDING,
+never an empty successful recommendation. Changed, expired or unauthorized
+results are not returned.
+
+Result reads share the existing authenticated rate limits. Mobile uses at most
+ten short reads (five-second transports, three-second pauses, a 35-second read
+window inside the 120-second lifecycle window). Further App switches pause reads
+until foreground; ordinary server/semantic/auth errors are not automatically
+re-evaluated. A result still unavailable after that bound offers honest manual
+recovery without blaming the user's network. Account changes cannot join or
+resume another account's pending work. Process death and extended background
+execution are not covered. Physical-iPhone acceptance after the new publication
+is required separately from mock and SQL checks.
