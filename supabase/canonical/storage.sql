@@ -188,3 +188,18 @@ drop policy if exists spot_bulk_images_admin_insert on storage.objects;
 create policy spot_bulk_images_admin_insert on storage.objects for insert to authenticated
 with check (bucket_id='spot-photos' and owner=auth.uid() and public.is_admin_v1(auth.uid())
  and name ~ ('^(bulk-placeholders|bulk-images)/'||auth.uid()::text||'/[0-9a-f-]{36}\.(jpg|png|webp)$'));
+
+-- Human moderators inspect hidden UGC using short-lived signed URLs.
+-- This SELECT policy grants neither uploads, mutations nor anonymous access.
+drop policy if exists safety_admin_media_inspection_v2 on storage.objects;
+create policy safety_admin_media_inspection_v2 on storage.objects for select to authenticated
+using (bucket_id in ('review-photos','profile-photos','social-post-media') and public.safety_is_admin_v1());
+
+-- UGC publication uses new object keys. Existing app upload flows use upsert:false.
+drop policy if exists safety_ugc_media_keys_are_new_v1 on storage.objects;
+create policy safety_ugc_media_keys_are_new_v1 on storage.objects as restrictive for insert to authenticated
+with check(bucket_id not in ('review-photos','profile-photos','social-post-media') or public.safety_media_object_key_is_new_v1(bucket_id,name));
+drop policy if exists safety_ugc_media_bytes_immutable_v1 on storage.objects;
+create policy safety_ugc_media_bytes_immutable_v1 on storage.objects as restrictive for update to authenticated
+using(bucket_id not in ('review-photos','profile-photos','social-post-media'))
+with check(bucket_id not in ('review-photos','profile-photos','social-post-media'));

@@ -3,11 +3,22 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
+import { resolveAdminSafetyMedia } from "@/lib/safetyMedia";
 import { supabase } from "@/lib/supabaseClient";
 
+function moderationDecisionError(message:string):string{
+ if(message.includes("content_changed_review_again"))return "Der Inhalt wurde inzwischen geändert. Lade den Fall neu und prüfe den aktuellen Stand.";
+ if(message.includes("moderation_category_required"))return "Wähle bitte einen Grund für die Maßnahme aus.";
+ if(message.includes("public_reason_required"))return "Bitte begründe die Maßnahme verständlich mit 10 bis 2000 Zeichen.";
+ if(message.includes("existing_decision_use_appeal")||message.includes("appeal_requires_review"))return "Für diesen Inhaltsstand liegt eine menschliche Entscheidung oder ein Einspruch vor. Bitte prüfe den zugehörigen Einspruch.";
+ if(message.includes("case_already_decided"))return "Der Fall wurde bereits menschlich entschieden. Eine erneute Prüfung erfolgt über den Einspruch.";
+ if(message.includes("safety_admin_decide_user_content_v2"))return "Die neue Moderationsfunktion wird gerade bereitgestellt. Bitte versuche es gleich erneut.";
+ return "Die Entscheidung konnte nicht gespeichert werden. Bitte lade den Fall neu und versuche es erneut.";
+}
 type R = Record<string, unknown>;
 type Detail = {
   case: R;
+  source_review_case_id?: string | null;
   content: R;
   actor: R | null;
   signals: R[];
@@ -44,6 +55,7 @@ const ACTION: Record<string,string> = {
 };
 const CATEGORY: Record<string,string> = {
   none: "Kein Regelverstoß",
+  other: "Sonstiger Richtlinienverstoß",
   hate: "Hass oder Diskriminierung",
   harassment: "Belästigung oder Ausgrenzung",
   harassment_and_bullying: "Belästigung oder Ausgrenzung",
@@ -143,6 +155,16 @@ function IntegritySignalCard({signal}:{signal:R}) {
     </div>
     {metrics.length?<div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(170px,1fr))",gap:9,marginTop:14}}>{metrics.map(([key,value])=><div key={key} style={{padding:12,borderRadius:12,background:"rgba(0,0,0,.18)",border:"1px solid rgba(255,255,255,.06)"}}><div className="by-muted by-small">{INTEGRITY_METRIC[key]}</div><strong style={{display:"block",marginTop:4}}>{integrityMetricValue(key,value)}</strong></div>)}</div>:null}
     <div className="by-muted by-small" style={{marginTop:12}}>Quelle: Backyrd deterministic integrity rules · {date(signal.created_at)}</div>
+    <style jsx>{`
+      .moderation-summary { grid-template-columns:repeat(4,minmax(0,1fr)); }
+      .moderation-columns { grid-template-columns:minmax(0,1.45fr) minmax(340px,.72fr); }
+      .moderation-columns > :global(*) { min-width:0; }
+      @media(max-width:900px){
+        .moderation-summary { grid-template-columns:repeat(2,minmax(0,1fr)); }
+        .moderation-columns { grid-template-columns:minmax(0,1fr); }
+        .moderation-columns :global(div[style*="minmax(220px"]) { grid-template-columns:minmax(0,1fr)!important; }
+      }
+    `}</style>
   </div>;
 }
 function severity(v:unknown) {
@@ -171,25 +193,34 @@ export default function Page() {
   const caseId=params?.caseId ?? "";
   const [detail,setDetail]=useState<Detail|null>(null);
   const [loading,setLoading]=useState(true);
+  const [mediaUrls,setMediaUrls]=useState<string[]>([]);
+  const [mediaUnavailable,setMediaUnavailable]=useState(false);
   const [error,setError]=useState("");
   const [priority,setPriority]=useState(0);
   const [priorityNote,setPriorityNote]=useState("");
   const [savingPriority,setSavingPriority]=useState(false);
   const [decision,setDecision]=useState<Action|null>(null);
   const [decisionNote,setDecisionNote]=useState("");
+  const [decisionCategory,setDecisionCategory]=useState("");
   const [savingDecision,setSavingDecision]=useState(false);
+  const [needsReload,setNeedsReload]=useState(false);
   const [distribution,setDistribution]=useState<DistributionDetail|null>(null);
 
   async function load() {
-    setLoading(true); setError("");
+    setLoading(true); setError("");setMediaUrls([]);setMediaUnavailable(false);
     const {data,error}=await supabase.rpc("safety_admin_case_detail_v1",{p_case_id:caseId});
     if(error){setError(error.message);setDetail(null);setDistribution(null);} else {
       const d=data as Detail;setDetail(d);setPriority(n(d.case.priority));
+      try{setMediaUrls(await resolveAdminSafetyMedia(d.content));}catch{setMediaUnavailable(true);}
       const contentItemId=t(d.content.id,"");
       if(contentItemId){
         const distributionResult=await supabase.rpc("distribution_trust_admin_detail_v1",{p_content_item_id:contentItemId});
         setDistribution(distributionResult.error?null:distributionResult.data as DistributionDetail);
       } else setDistribution(null);
+    }
+    if(!error){
+      if(t(detail?.content.content_hash,"")!==t(data?.content?.content_hash,"")){setDecision(null);setDecisionCategory("");setDecisionNote("");}
+      setNeedsReload(false);
     }
     setLoading(false);
   }
@@ -201,12 +232,12 @@ export default function Page() {
     setSavingPriority(false); if(error){setError(error.message);return;} setPriorityNote(""); await load();
   }
   async function saveDecision(){
-    if(!detail||!decision||!decisionNote.trim()) return;
+    if(needsReload||mediaUnavailable||!detail||!decision||decisionNote.trim().length<10||(decision!=="allow"&&!decisionCategory)) return;
     setSavingDecision(true);setError("");
-    const rpc=t(detail.content.entity_type,"")==="spot_owner_change"?"safety_admin_decide_v1":"safety_admin_decide_user_content_v1";
+    const rpc=t(detail.content.entity_type,"")==="spot_owner_change"?"safety_admin_decide_v1":"safety_admin_decide_user_content_v2";
     const integrityCase=detail.signals.some(isIntegritySignal) || t(detail.case.explanation_code,"")==="REVIEW_INTEGRITY_SIGNAL";
-    const {error}=await supabase.rpc(rpc,{p_case_id:caseId,p_action:decision,p_category:detail.case.final_category??null,p_severity:detail.case.final_severity??null,p_confidence:detail.case.final_confidence===null?null:Number(detail.case.final_confidence),p_public_explanation:decisionNote.trim(),p_internal_explanation:integrityCase?"Menschliche Entscheidung in der Backyrd Safety-Konsole. Review-Integrity-Signale wurden geprüft.":"Menschliche Entscheidung in der Backyrd Safety-Konsole.",p_reason_codes:["HUMAN_REVIEW",integrityCase?"REVIEW_INTEGRITY_HUMAN_REVIEW":"CONTENT_SAFETY_HUMAN_REVIEW",`HUMAN_ACTION_${decision.toUpperCase()}`]});
-    setSavingDecision(false); if(error){setError(error.message);return;} setDecision(null);setDecisionNote("");await load();
+    const {data:saved,error}=await supabase.rpc(rpc,{p_case_id:caseId,p_action:decision,...(rpc==="safety_admin_decide_user_content_v2"?{p_expected_content_hash:t(detail.content.content_hash,"")} : {}),p_category:decisionCategory||detail.case.final_category||null,p_severity:detail.case.final_severity??null,p_confidence:detail.case.final_confidence===null?null:Number(detail.case.final_confidence),p_public_explanation:decisionNote.trim(),p_internal_explanation:integrityCase?"Menschliche Entscheidung in der Backyrd Safety-Konsole. Review-Integrity-Signale wurden geprüft.":"Menschliche Entscheidung in der Backyrd Safety-Konsole.",p_reason_codes:["HUMAN_REVIEW",integrityCase?"REVIEW_INTEGRITY_HUMAN_REVIEW":"CONTENT_SAFETY_HUMAN_REVIEW",`HUMAN_ACTION_${decision.toUpperCase()}`]});
+    setSavingDecision(false); if(error||saved?.ok!==true||saved?.case_id!==caseId){if(error?.message?.includes("content_changed_review_again"))setNeedsReload(true);setError(error?moderationDecisionError(error.message):"Die Speicherung wurde nicht bestätigt. Bitte lade den Fall neu und prüfe den Stand.");return;} setDecision(null);setDecisionCategory("");setDecisionNote("");await load();
   }
 
   if(loading) return <div className="by-page"><div className="by-card by-section">Moderationsfall wird geladen …</div></div>;
@@ -229,29 +260,31 @@ export default function Page() {
     <header style={{margin:"24px 0"}}><div style={{color:"#ff4f8b",fontSize:13,fontWeight:850,textTransform:"uppercase",letterSpacing:".08em",marginBottom:10}}>{integrityCase?"Review Integrity Case":"Moderationsfall"}</div><h1 className="by-title" style={{margin:0,fontSize:"clamp(36px,4vw,54px)"}}>{body.split("\n")[0]||"Inhalt prüfen"}</h1><p className="by-muted" style={{margin:"12px 0 0",maxWidth:800}}>{integrityCase?"Prüfe die Bewertung, die erkannten Verhaltensmuster und den Kontext. Integrity-Signale sind Hinweise – die endgültige Entscheidung trifft ein Mensch.":"Prüfe den Inhalt im Zusammenhang und entscheide, ob er sichtbar bleiben darf."}</p></header>
     {error?<div className="by-card" style={{padding:16,marginBottom:18,color:"#ff8585"}}>{error}</div>:null}
 
-    <section className="by-card" style={{padding:22,marginBottom:18,display:"grid",gridTemplateColumns:"repeat(4,minmax(0,1fr))",gap:12,background:"linear-gradient(135deg,rgba(255,79,139,.08),rgba(255,255,255,.02))"}}>
-      {(integrityCase?[["Status",dict(STATUS,c.case_status)],["Falltyp","Review Integrity"],["Integrity-Risiko",highRiskIntegrity?"Hohes Risiko":"Auffällig"],["Automatische Reaktion","Nur menschliche Prüfung"]]:[["Status",dict(STATUS,c.case_status)],["Dringlichkeit",sev.label],["Vermutetes Thema",cat],["System-Empfehlung",dict(ACTION,c.final_action)]]).map(([a,b])=><div key={a} style={{padding:15,borderRadius:15,background:"rgba(0,0,0,.2)",border:"1px solid rgba(255,255,255,.07)"}}><div className="by-muted by-small">{a}</div><strong style={{display:"block",marginTop:7,fontSize:17,lineHeight:1.35}}>{b}</strong></div>)}
+    <section className="by-card moderation-summary" style={{padding:22,marginBottom:18,display:"grid",gap:12,background:"linear-gradient(135deg,rgba(255,79,139,.08),rgba(255,255,255,.02))"}}>
+      {(integrityCase?[["Status",dict(STATUS,c.case_status)],["Falltyp","Review Integrity"],["Integrity-Risiko",highRiskIntegrity?"Hohes Risiko":"Auffällig"],["Automatische Reaktion","Nur menschliche Prüfung"]]:[["Status",dict(STATUS,c.case_status)],["Dringlichkeit",sev.label],["Vermutetes Thema",cat],["Nächster Schritt",c.case_status==="needs_review"?"Menschlich prüfen":dict(ACTION,c.final_action)]]).map(([a,b])=><div key={a} style={{padding:15,borderRadius:15,background:"rgba(0,0,0,.2)",border:"1px solid rgba(255,255,255,.07)"}}><div className="by-muted by-small">{a}</div><strong style={{display:"block",marginTop:7,fontSize:17,lineHeight:1.35}}>{b}</strong></div>)}
     </section>
 
-    <div style={{display:"grid",gridTemplateColumns:"minmax(0,1.45fr) minmax(340px,.72fr)",gap:18,alignItems:"start"}}>
+    <div className="moderation-columns" style={{display:"grid",gap:18,alignItems:"start"}}>
       <main style={{display:"grid",gap:18}}>
         <Card title="Was wurde veröffentlicht?" subtitle="Das ist der Inhalt, den Nutzer in Backyrd sehen.">
           <div style={{padding:20,borderRadius:17,background:"rgba(0,0,0,.24)",border:"1px solid rgba(255,255,255,.07)",fontSize:18,lineHeight:1.65,whiteSpace:"pre-wrap"}}>{body}</div>
-          {images.length?<div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(260px,1fr))",gap:12}}>{images.map((img,i)=>{const ref=t(img);return ref.startsWith("https://")?<a key={ref+i} href={ref} target="_blank" rel="noreferrer"><img src={ref} alt={`Zu prüfendes Bild ${i+1}`} style={{display:"block",width:"100%",height:320,objectFit:"contain",background:"#070708",borderRadius:16}}/></a>:<div key={ref+i} className="by-muted" style={{padding:18,border:"1px dashed rgba(255,255,255,.1)",borderRadius:14}}>Geschütztes Bild – kann hier noch nicht direkt angezeigt werden.</div>})}</div>:<div className="by-muted">Dieser Inhalt enthält keine Bilder.</div>}
+          {mediaUnavailable?<div role="alert" style={{color:"#ffbd63"}}>Die Bildbelege konnten nicht vollständig geladen werden. Lade den Fall erneut; bis dahin ist keine Entscheidung möglich.</div>:null}
+          {images.length?<div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(220px,1fr))",gap:12}}>{mediaUrls.map((url,i)=><a key={url} href={url} target="_blank" rel="noreferrer"><img src={url} alt={`Zu prüfendes Bild ${i+1}`} onError={()=>setMediaUnavailable(true)} style={{display:"block",width:"100%",height:320,objectFit:"contain",background:"#070708",borderRadius:16}}/></a>)}</div>:<div className="by-muted">Dieser Inhalt enthält keine Bilder.</div>}
+          {typeof detail.source_review_case_id==="string"?<div className="by-card" style={{padding:16}}><strong>Dieser Moment stammt aus einem Review.</strong><p>Eine Maßnahme gegen den Moment allein betrifft nicht das ursprüngliche Review. Prüfe bei einer Beschimpfung auch die Quelle.</p><Link href={`/safety-integrity/${detail.source_review_case_id}`}>Ursprüngliches Review prüfen →</Link></div>:null}
         </Card>
 
         <Card title={integrityCase?"Warum wurde die Bewertung markiert?":"Warum wurde der Fall markiert?"} subtitle={integrityCase?"Review Integrity analysiert Verhaltensmuster. Ein Signal allein beweist keine Manipulation.":"Eine verständliche Zusammenfassung der automatischen Prüfung."}>
           {integrityCase?<><div style={{display:"grid",gridTemplateColumns:"minmax(0,1fr) minmax(220px,.4fr)",gap:14}}>
-            <div style={{padding:18,borderRadius:16,border:`1px solid ${highRiskIntegrity?"#ff8585":"#ffbd63"}33`,background:"rgba(255,184,84,.055)"}}><strong style={{display:"block",fontSize:19,color:highRiskIntegrity?"#ff8585":"#ffbd63",marginBottom:8}}>{integritySignals.length===1?(INTEGRITY_SIGNAL[t(integritySignals[0].signal_type,"")]??"Review-Integrität auffällig"):`${integritySignals.length} Review-Integrity-Signale`}</strong><div style={{lineHeight:1.6}}>Backyrd hat ungewöhnliche Bewertungsmuster erkannt und den Review zur menschlichen Prüfung weitergeleitet.</div><div className="by-muted" style={{marginTop:10}}>Es wurde keine automatische Kontosanktion ausgesprochen.</div></div>
+            <div style={{padding:18,borderRadius:16,border:`1px solid ${highRiskIntegrity?"#ff8585":"#ffbd63"}33`,background:"rgba(255,184,84,.055)"}}><strong style={{display:"block",fontSize:19,color:highRiskIntegrity?"#ff8585":"#ffbd63",marginBottom:8}}>{integritySignals.length===1?(INTEGRITY_SIGNAL[t(integritySignals[0].signal_type,"")]??"Review-Integrität auffällig"):`${integritySignals.length} Review-Integrity-Signale`}</strong><div style={{lineHeight:1.6}}>Backyrd hat ungewöhnliche Bewertungsmuster erkannt und den Review zur menschlichen Prüfung weitergeleitet.</div><div className="by-muted" style={{marginTop:10}}>Kontomaßnahmen werden separat geprüft. Ein automatisches Signal allein begründet keine Sanktion.</div></div>
             <div style={{padding:18,borderRadius:16,background:"rgba(255,255,255,.025)",border:"1px solid rgba(255,255,255,.07)"}}><div className="by-muted by-small">Höchster Integrity Score</div><strong style={{display:"block",marginTop:7,fontSize:27}}>{Math.round(highestIntegrityScore*100)}%</strong><div className="by-muted by-small" style={{marginTop:5}}>Risikowert der Regel, keine Schuldzuweisung.</div></div>
           </div>
           {integritySignals.map((s,i)=><IntegritySignalCard key={t(s.id,`integrity-${i}`)} signal={s}/>)}
           {contentSafetySignals.length?<details style={{padding:14,borderRadius:14,border:"1px solid rgba(255,255,255,.07)",background:"rgba(255,255,255,.018)"}}><summary className="by-muted by-small" style={{cursor:"pointer",fontWeight:800}}>Zusätzliche Content-Safety-Signale ({contentSafetySignals.length})</summary><pre style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere",fontSize:11,color:"#aeb4bf"}}>{pretty(contentSafetySignals)}</pre></details>:null}</>:<>
           <div style={{display:"grid",gridTemplateColumns:"minmax(0,1fr) minmax(220px,.4fr)",gap:14}}>
             <div style={{padding:18,borderRadius:16,border:`1px solid ${sev.color}33`,background:`${sev.color}0d`}}><strong style={{display:"block",fontSize:19,color:sev.color,marginBottom:8}}>{sev.label}e Auffälligkeit</strong><div style={{lineHeight:1.6}}>{why}</div><div className="by-muted" style={{marginTop:10}}>{sev.text}</div></div>
-            <div style={{padding:18,borderRadius:16,background:"rgba(255,255,255,.025)",border:"1px solid rgba(255,255,255,.07)"}}><div className="by-muted by-small">Sicherheit der Einschätzung</div><strong style={{display:"block",marginTop:7,fontSize:27}}>{Math.round(n(c.final_confidence)*100)}%</strong><div className="by-muted by-small" style={{marginTop:5}}>Das ist die Sicherheit der automatischen Einordnung, keine Schuldzuweisung.</div></div>
+            <div style={{padding:18,borderRadius:16,background:"rgba(255,255,255,.025)",border:"1px solid rgba(255,255,255,.07)"}}><div className="by-muted by-small">Einordnung im Zusammenhang</div><strong style={{display:"block",marginTop:7,fontSize:27}}>Menschlich prüfen</strong><div className="by-muted by-small" style={{marginTop:5}}>Automatische Hinweise ersetzen keine menschliche Beurteilung.</div></div>
           </div>
-          {detail.signals.map((s,i)=><div key={t(s.id,`signal-${i}`)} style={{padding:15,borderRadius:14,border:"1px solid rgba(255,255,255,.07)",background:"rgba(255,255,255,.018)"}}><strong>{s.flagged===true?`Die Prüfung hat mögliche Hinweise auf ${dict(CATEGORY,s.category??s.policy_category,"einen Regelverstoß")} erkannt.`:"Die automatische Prüfung hat kein eindeutiges Verbot erkannt."}</strong><div className="by-muted by-small" style={{marginTop:6}}>Quelle: {dict(SOURCE,s.provider??s.signal_type,"Automatische Prüfung")}</div></div>)}</>}
+          {detail.signals.map((s,i)=><div key={t(s.id,`signal-${i}`)} style={{padding:15,borderRadius:14,border:"1px solid rgba(255,255,255,.07)",background:"rgba(255,255,255,.018)"}}><div className="by-muted by-small" style={{marginBottom:6}}>{s.source_content_hash===content.content_hash ? "Prüfung dieses Inhaltsstands" : s.source_content_hash ? "Prüfung eines früheren Inhaltsstands" : "Historische Prüfung · Inhaltsstand nicht nachweisbar"}</div><strong>{s.flagged===true?`Die Prüfung hat mögliche Hinweise auf ${dict(CATEGORY,s.category??s.policy_category,"einen Regelverstoß")} erkannt.`:"Die automatische Prüfung hat kein eindeutiges Verbot erkannt."}</strong><div className="by-muted by-small" style={{marginTop:6}}>Quelle: {dict(SOURCE,s.provider??s.signal_type,"Automatische Prüfung")}</div></div>)}</>}
         </Card>
 
         <Card title="Was wurde bisher entschieden?" subtitle="Frühere automatische und menschliche Entscheidungen.">
@@ -280,8 +313,10 @@ export default function Page() {
         </Card>
         <Card title="Deine Entscheidung" subtitle={integrityCase?"Entscheide anhand des Reviews, der Muster und des Kontexts. Ein Integrity-Signal ist keine automatische Verurteilung.":"Die automatische Empfehlung ist nur eine Hilfe. Entscheidend ist der sichtbare Zusammenhang."}>
           {(integrityCase?[["allow","Freigeben","Die Integritätshinweise reichen nach Prüfung nicht für eine Maßnahme."],["limit","Begrenzen","Die Bewertung bleibt sichtbar, wird aber wegen bestätigter Integritätsrisiken weniger stark verbreitet."],["temporary_hide","Vorübergehend ausblenden","Die Bewertung wird versteckt, bis der Integritätsfall geklärt ist."],["remove","Entfernen","Die Bewertung wird nach menschlicher Prüfung als manipulativ oder nicht authentisch entfernt."]]:[["allow","Freigeben","Der Inhalt ist im Kontext zulässig."],["limit","Begrenzen","Der Inhalt bleibt sichtbar, wird aber weniger stark verbreitet."],["temporary_hide","Vorübergehend ausblenden","Der Inhalt wird versteckt, bis der Fall geklärt ist."],["remove","Entfernen","Der Inhalt verstößt gegen die Richtlinien."]]).map(([value,title,desc])=><button key={value} type="button" onClick={()=>setDecision(value as Action)} style={{textAlign:"left",padding:15,borderRadius:14,border:decision===value?"1px solid rgba(255,79,139,.45)":"1px solid rgba(255,255,255,.08)",background:decision===value?"rgba(255,79,139,.1)":"rgba(255,255,255,.02)",color:"inherit",cursor:"pointer"}}><strong>{title}</strong><div className="by-muted by-small" style={{marginTop:5,lineHeight:1.45}}>{desc}</div></button>)}
-          <textarea rows={5} value={decisionNote} onChange={e=>setDecisionNote(e.target.value)} placeholder="Begründe deine Entscheidung in einem verständlichen Satz …" style={{width:"100%",borderRadius:13,border:"1px solid rgba(255,255,255,.1)",background:"rgba(255,255,255,.035)",color:"inherit",padding:13,font:"inherit"}}/>
-          <button className="by-btn by-btn-blue" disabled={savingDecision||!decision||!decisionNote.trim()} onClick={()=>void saveDecision()}>{savingDecision?"Wird gespeichert …":"Entscheidung speichern"}</button>
+          {decision&&decision!=="allow"?<label>Grund der Maßnahme<select aria-label="Grund der Maßnahme" value={decisionCategory} onChange={e=>setDecisionCategory(e.target.value)} style={{width:"100%",padding:12,marginTop:8,background:"#1d1d22",color:"inherit",borderRadius:12}}><option value="">Bitte auswählen …</option>{Object.entries(CATEGORY).filter(([key])=>key!=="none"&&key!=="harassment_and_bullying").map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>:null}
+          {needsReload?<button type="button" className="by-btn by-btn-soft" onClick={()=>void load()}>Aktuellen Stand laden</button>:null}
+          <textarea rows={5} value={decisionNote} onChange={e=>setDecisionNote(e.target.value)} maxLength={2000} placeholder="Begründe die Entscheidung für die betroffene Person (mindestens 10 Zeichen) …" style={{width:"100%",borderRadius:13,border:"1px solid rgba(255,255,255,.1)",background:"rgba(255,255,255,.035)",color:"inherit",padding:13,font:"inherit"}}/>
+          <button className="by-btn by-btn-blue" disabled={needsReload||mediaUnavailable||savingDecision||!decision||decisionNote.trim().length<10||(decision!=="allow"&&!decisionCategory)} onClick={()=>void saveDecision()}>{savingDecision?"Wird gespeichert …":"Entscheidung speichern"}</button>
         </Card>
 
         <Card title="Priorität" subtitle="Steuert, wie weit oben der Fall in der Warteschlange erscheint.">
@@ -296,5 +331,15 @@ export default function Page() {
         <details className="by-card" style={{padding:18}}><summary style={{cursor:"pointer",fontWeight:800}}>Vollständige technische Falldaten</summary><pre style={{marginTop:14,whiteSpace:"pre-wrap",overflowWrap:"anywhere",fontSize:11,color:"#aeb4bf"}}>{pretty(detail)}</pre></details>
       </aside>
     </div>
+    <style jsx>{`
+      .moderation-summary { grid-template-columns:repeat(4,minmax(0,1fr)); }
+      .moderation-columns { grid-template-columns:minmax(0,1.45fr) minmax(340px,.72fr); }
+      .moderation-columns > :global(*) { min-width:0; }
+      @media(max-width:900px){
+        .moderation-summary { grid-template-columns:repeat(2,minmax(0,1fr)); }
+        .moderation-columns { grid-template-columns:minmax(0,1fr); }
+        .moderation-columns :global(div[style*="minmax(220px"]) { grid-template-columns:minmax(0,1fr)!important; }
+      }
+    `}</style>
   </div>;
 }

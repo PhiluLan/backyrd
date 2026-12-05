@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
+import { resolveAdminSafetyMedia } from "@/lib/safetyMedia";
 import { supabase } from "@/lib/supabaseClient";
 
 type ConsoleView = "cases" | "reports" | "appeals";
@@ -117,17 +118,15 @@ type CaseSort =
   | "priority_highest"
   | "severity_highest";
 
-type DecisionDraft = {
-  row: SafetyRow;
-  action: ModerationAction;
-  explanation: string;
-} | null;
-
 type AppealDraft = {
   row: AppealRow;
   outcome: "upheld" | "overturned" | "modified";
   replacementAction: ModerationAction | "";
   reviewerNote: string;
+  contentHash: string;
+  evidenceText: string;
+  mediaUrls: string[];
+  mediaUnavailable: boolean;
 } | null;
 
 const CASE_STATUS_OPTIONS: Array<{
@@ -351,12 +350,9 @@ export default function SafetyIntegrityPage() {
     useState("all");
 
   const [error, setError] = useState("");
-  const [decisionErrorText, setDecisionErrorText] = useState("");
   const [loading, setLoading] = useState(true);
   const [workingId, setWorkingId] = useState<string | null>(null);
 
-  const [decisionDraft, setDecisionDraft] =
-    useState<DecisionDraft>(null);
   const [appealDraft, setAppealDraft] =
     useState<AppealDraft>(null);
 
@@ -621,81 +617,27 @@ export default function SafetyIntegrityPage() {
     filteredAppeals,
   ]);
 
-  function openDecisionModal(
-    row: SafetyRow,
-    action: ModerationAction,
-  ) {
-    const defaults: Record<ModerationAction, string> = {
-      allow:
-        "Der Inhalt verstößt nicht gegen die Backyrd-Richtlinien.",
-      limit:
-        "Der Inhalt wurde nach menschlicher Prüfung begrenzt.",
-      temporary_hide:
-        "Der Inhalt wurde vorübergehend ausgeblendet und wird weiter geprüft.",
-      remove:
-        "Der Inhalt wurde nach menschlicher Prüfung entfernt.",
-    };
-
-    setDecisionErrorText("");
-    setDecisionDraft({
-      row,
-      action,
-      explanation: defaults[action],
-    });
-  }
-
-  async function submitDecision() {
-    if (!decisionDraft) return;
-
-    const { row, action, explanation } = decisionDraft;
-    setWorkingId(row.case_id);
-    setError("");
-
-    const decisionRpc =
-      row.entity_type === "spot_owner_change"
-        ? "safety_admin_decide_v1"
-        : "safety_admin_decide_user_content_v1";
-
-    const { error: decisionError } = await supabase.rpc(
-      decisionRpc,
-      {
-        p_case_id: row.case_id,
-        p_action: action,
-        p_category: row.final_category,
-        p_severity: row.final_severity,
-        p_confidence:
-          row.final_confidence === null
-            ? null
-            : Number(row.final_confidence),
-        p_public_explanation: explanation.trim() || null,
-        p_internal_explanation:
-          "Human review via Safety V3 Admin Console.",
-        p_reason_codes: [
-          "HUMAN_REVIEW",
-          `HUMAN_ACTION_${action.toUpperCase()}`,
-        ],
-      },
-    );
-
-    if (decisionError) {
-      setDecisionErrorText(decisionError.message);
-      setWorkingId(null);
-      return;
-    }
-
-    setDecisionErrorText("");
-    setDecisionDraft(null);
-    setWorkingId(null);
-    await load();
-  }
-
-  function openAppealModal(
+  async function openAppealModal(
     row: AppealRow,
     outcome: "upheld" | "overturned" | "modified",
   ) {
+    setWorkingId(row.appeal_id);
+    setError("");
+    const { data: detail, error: detailError } = await supabase.rpc("safety_admin_case_detail_v1", { p_case_id: row.case_id });
+    setWorkingId(null);
+    const content = detail?.content;
+    if (detailError || typeof content?.content_hash !== "string" || !content.content_hash) {
+      setError("Die aktuellen Belege konnten nicht geladen werden. Bitte öffne den Einspruch erneut.");
+      return;
+    }
+    let mediaUrls:string[]=[];let mediaUnavailable=false;
+    try{mediaUrls=await resolveAdminSafetyMedia(content);}catch{mediaUnavailable=true;}
     setAppealDraft({
+      mediaUrls,mediaUnavailable,
       row,
       outcome,
+      contentHash: content.content_hash,
+      evidenceText: typeof content.text_content === "string" ? content.text_content : "Kein Text vorhanden. Öffne die Fallakte für Bildbelege.",
       replacementAction: outcome === "modified" ? "limit" : "",
       reviewerNote:
         outcome === "upheld"
@@ -707,7 +649,7 @@ export default function SafetyIntegrityPage() {
   }
 
   async function submitAppealDecision() {
-    if (!appealDraft) return;
+    if (!appealDraft || appealDraft.mediaUnavailable) return;
 
     const {
       row,
@@ -719,10 +661,11 @@ export default function SafetyIntegrityPage() {
     setWorkingId(row.appeal_id);
     setError("");
 
-    const { error: appealError } = await supabase.rpc(
-      "safety_admin_decide_appeal_v1",
+    const { data: appealResult, error: appealError } = await supabase.rpc(
+      "safety_admin_decide_appeal_v2",
       {
         p_appeal_id: row.appeal_id,
+        p_expected_content_hash: appealDraft.contentHash,
         p_outcome: outcome,
         p_reviewer_note: reviewerNote.trim(),
         p_replacement_action:
@@ -730,8 +673,10 @@ export default function SafetyIntegrityPage() {
       },
     );
 
-    if (appealError) {
-      setError(appealError.message);
+    if (appealError || appealResult?.ok !== true || appealResult?.appeal_id !== row.appeal_id) {
+      setError(appealError?.message.includes("content_changed_review_again")
+        ? "Der Inhalt wurde inzwischen geändert. Schließe den Dialog und öffne den Einspruch erneut."
+        : "Der Einspruch konnte nicht gespeichert werden. Bitte prüfe die Fallakte und versuche es erneut.");
       setWorkingId(null);
       return;
     }
@@ -1589,7 +1534,7 @@ export default function SafetyIntegrityPage() {
                       <div className="by-muted by-small">
                         {integrityCase
                           ? "Prüfe die Integrity-Signale im Falldetail, bevor du entscheidest."
-                          : "Wähle eine Maßnahme für diese Änderung."}
+                          : "Öffne den Fall und prüfe den aktuellen Inhalt, bevor du entscheidest."}
                       </div>
 
                       <div
@@ -1604,51 +1549,8 @@ export default function SafetyIntegrityPage() {
                           className="by-btn by-btn-soft"
                           style={{ textDecoration: "none" }}
                         >
-                          Fall öffnen
+                          Fall prüfen
                         </Link>
-                        <button
-                          className="by-btn by-btn-blue"
-                          onClick={() =>
-                            openDecisionModal(row, "allow")
-                          }
-                        >
-                          Erlauben
-                        </button>
-                        <button
-                          className="by-btn by-btn-soft"
-                          onClick={() =>
-                            openDecisionModal(row, "limit")
-                          }
-                        >
-                          Begrenzen
-                        </button>
-                        <button
-                          className="by-btn"
-                          style={{
-                            background: "#7f1d1d",
-                            color: "white",
-                          }}
-                          onClick={() =>
-                            openDecisionModal(
-                              row,
-                              "temporary_hide",
-                            )
-                          }
-                        >
-                          Ausblenden
-                        </button>
-                        <button
-                          className="by-btn"
-                          style={{
-                            background: "#450a0a",
-                            color: "white",
-                          }}
-                          onClick={() =>
-                            openDecisionModal(row, "remove")
-                          }
-                        >
-                          Entfernen
-                        </button>
                       </div>
                     </div>
                   ) : null}
@@ -2199,161 +2101,6 @@ export default function SafetyIntegrityPage() {
         </div>
       ) : null}
 
-      {decisionDraft ? (
-        <div
-          style={{
-            position: "fixed",
-            inset: 0,
-            zIndex: 1000,
-            display: "grid",
-            placeItems: "center",
-            padding: 28,
-            background: "rgba(0,0,0,0.82)",
-            backdropFilter: "blur(18px)",
-          }}
-        >
-          <section
-            style={{
-              width: "min(680px, 100%)",
-              borderRadius: 24,
-              border: "1px solid rgba(255,255,255,0.10)",
-              background:
-                "linear-gradient(180deg, #151519, #0d0d10)",
-              boxShadow: "0 36px 120px rgba(0,0,0,0.72)",
-              overflow: "hidden",
-            }}
-          >
-            <div
-              style={{
-                padding: "24px 26px 20px",
-                display: "flex",
-                justifyContent: "space-between",
-                gap: 20,
-                borderBottom:
-                  "1px solid rgba(255,255,255,0.06)",
-              }}
-            >
-              <div>
-                <div
-                  className="by-muted by-small"
-                  style={{
-                    textTransform: "uppercase",
-                    letterSpacing: "0.1em",
-                    fontWeight: 800,
-                    marginBottom: 8,
-                  }}
-                >
-                  Entscheidung bestätigen
-                </div>
-                <h2 style={{ margin: 0 }}>
-                  {decisionDraft.action === "allow"
-                    ? "Inhalt erlauben"
-                    : decisionDraft.action === "limit"
-                      ? "Inhalt begrenzen"
-                      : decisionDraft.action === "temporary_hide"
-                        ? "Inhalt ausblenden"
-                        : "Inhalt entfernen"}
-                </h2>
-              </div>
-
-              <button
-                className="by-btn by-btn-soft"
-                onClick={() => setDecisionDraft(null)}
-                disabled={Boolean(workingId)}
-              >
-                ×
-              </button>
-            </div>
-
-            <div style={{ padding: "22px 26px" }}>
-              {decisionErrorText ? (
-                <div
-                  style={{
-                    marginBottom: 16,
-                    padding: "12px 14px",
-                    borderRadius: 12,
-                    border: "1px solid rgba(255,90,90,0.22)",
-                    background: "rgba(255,70,70,0.08)",
-                    color: "#ff8f8f",
-                    fontSize: 13,
-                    lineHeight: 1.5,
-                  }}
-                >
-                  Entscheidung konnte nicht gespeichert werden:{" "}
-                  {decisionErrorText}
-                </div>
-              ) : null}
-
-              <label
-                htmlFor="decision-note"
-                style={{ fontWeight: 800 }}
-              >
-                Begründung
-              </label>
-
-              <textarea
-                id="decision-note"
-                value={decisionDraft.explanation}
-                onChange={(event) =>
-                  setDecisionDraft((current) =>
-                    current
-                      ? {
-                          ...current,
-                          explanation: event.target.value,
-                        }
-                      : current,
-                  )
-                }
-                rows={5}
-                style={{
-                  width: "100%",
-                  marginTop: 10,
-                  minHeight: 132,
-                  borderRadius: 16,
-                  border:
-                    "1px solid rgba(255,255,255,0.10)",
-                  background: "rgba(255,255,255,0.035)",
-                  color: "inherit",
-                  padding: 15,
-                  font: "inherit",
-                }}
-              />
-            </div>
-
-            <div
-              style={{
-                padding: "18px 26px 22px",
-                display: "flex",
-                justifyContent: "flex-end",
-                gap: 10,
-                borderTop:
-                  "1px solid rgba(255,255,255,0.06)",
-              }}
-            >
-              <button
-                className="by-btn by-btn-soft"
-                onClick={() => setDecisionDraft(null)}
-                disabled={Boolean(workingId)}
-              >
-                Abbrechen
-              </button>
-              <button
-                className="by-btn by-btn-blue"
-                onClick={() => void submitDecision()}
-                disabled={
-                  Boolean(workingId) ||
-                  !decisionDraft.explanation.trim()
-                }
-              >
-                {workingId
-                  ? "Wird gespeichert…"
-                  : "Entscheidung bestätigen"}
-              </button>
-            </div>
-          </section>
-        </div>
-      ) : null}
-
       {appealDraft ? (
         <div
           style={{
@@ -2437,6 +2184,11 @@ export default function SafetyIntegrityPage() {
                 }}
               >
                 {appealDraft.row.statement}
+                <p style={{ fontWeight: 700, marginTop: 16 }}>Aktueller Inhalt</p>
+                <p style={{ whiteSpace: "pre-wrap" }}>{appealDraft.evidenceText}</p>
+                {appealDraft.mediaUnavailable?<p role="alert">Die Bildbelege konnten nicht geladen werden. Öffne den Einspruch erneut; bis dahin ist keine Entscheidung möglich.</p>:null}
+                {appealDraft.mediaUrls.map((url,index)=><img key={url} src={url} alt={`Bildbeleg ${index+1}`} style={{width:"100%",maxHeight:320,objectFit:"contain"}} onError={()=>setAppealDraft(d=>d?{...d,mediaUnavailable:true}:d)}/>)}
+                <a href={`/safety-integrity/${appealDraft.row.case_id}`}>Fallakte mit allen Belegen öffnen →</a>
               </div>
             </div>
 
@@ -2541,7 +2293,7 @@ export default function SafetyIntegrityPage() {
                 onClick={() => void submitAppealDecision()}
                 disabled={
                   Boolean(workingId) ||
-                  !appealDraft.reviewerNote.trim() ||
+                  appealDraft.mediaUnavailable || appealDraft.reviewerNote.trim().length < 10 || appealDraft.reviewerNote.trim().length > 2000 ||
                   (appealDraft.outcome === "modified" &&
                     !appealDraft.replacementAction)
                 }

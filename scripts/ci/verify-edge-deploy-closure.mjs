@@ -5,7 +5,9 @@ import { dirname, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
 
+const SAFETY_SLUGS=['safety-evaluate','safety-image-worker','safety-text-worker'];
 const ENTRYPOINTS = Object.freeze({
+  ...Object.fromEntries(SAFETY_SLUGS.map(slug=>[slug,`supabase/functions/${slug}/index.ts`])),
   "decision-internal-meaning-preview": "supabase/functions/decision-internal-meaning-preview/index.ts",
   "decision-admin-diagnostic": "supabase/functions/decision-admin-diagnostic/index.ts",
   "decision-v13": "supabase/functions/decision-v13/index.deploy.ts",
@@ -18,7 +20,7 @@ export function verifyEdgeDeployClosure(bundleRoot, slug = "decision-v13") {
   const entrypoint = ENTRYPOINTS[slug];
   requireValue(entrypoint, "edge_function_slug_invalid");
   const configPath = resolve(root, `supabase/functions/${slug}/deno.json`);
-  const imports = slug !== "decision-engine-worker" ? (JSON.parse(readFileSync(configPath, "utf8")).imports ?? {}) : {};
+  const imports = slug !== "decision-engine-worker" && !SAFETY_SLUGS.includes(slug) ? (JSON.parse(readFileSync(configPath, "utf8")).imports ?? {}) : {};
   requireValue(typeof imports === "object" && !Array.isArray(imports), "edge_import_map_invalid");
   const visited = new Set();
   const queue = [resolve(root, entrypoint)];
@@ -46,7 +48,10 @@ export function verifyEdgeDeployClosure(bundleRoot, slug = "decision-v13") {
       queue.push(target);
     }
   }
-  const requiredModules = slug === "decision-internal-meaning-preview" ? [
+  const requiredModules = SAFETY_SLUGS.includes(slug) ? [
+    'supabase/functions/_shared/safety/transport.ts',
+    ...(slug==='safety-text-worker'?[]:['supabase/functions/_shared/safety/orchestrator.ts','supabase/functions/_shared/safety/moment-media.ts','supabase/functions/_shared/safety/symbol-classifier.ts','supabase/functions/_shared/launch-cost-boundary.ts']),
+  ] : slug === "decision-internal-meaning-preview" ? [
     "packages/decision-vnext-core/dist/internal-meaning-preview.js",
     "packages/decision-vnext-core/dist/product-luna-provider.js",
   ] : slug !== "decision-engine-worker" ? [

@@ -70,6 +70,65 @@ type LocalPolicySignal = {
   reasonCodes: string[];
 };
 
+export const SAFETY_ORCHESTRATOR_VERSION = "backyrd-safety-orchestrator@2.0";
+
+// These are review-routing signals, never proof of misconduct or an account sanction.
+// Deliberately omit general profanity and negative service/product descriptions.
+const GERMAN_PERSONAL_ABUSE = [
+  "fotze",
+  "fotzen",
+  "schlampe",
+  "schlampen",
+  "hurensohn",
+  "hurensoehne",
+  "arschloch",
+  "arschloecher",
+  "wichser",
+  "wichserin",
+].map((word) =>
+  new RegExp(
+    `(?:^|[^\\p{L}\\p{N}])${
+      [...word].join("[\\s._*~-]*")
+    }(?=$|[^\\p{L}\\p{N}])`,
+    "u",
+  )
+);
+
+function normalizedPolicyText(value: string): string {
+  return value.normalize("NFKC").toLowerCase().replace(/\p{Cf}/gu, "")
+    .replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue")
+    .replace(
+      /[01345@$]/g,
+      (char) =>
+        ({
+          "0": "o",
+          "1": "i",
+          "3": "e",
+          "4": "a",
+          "5": "s",
+          "@": "a",
+          "$": "s",
+        })[char] ?? char,
+    );
+}
+
+export function isModerationResult(
+  value: unknown,
+): value is OpenAIModerationResult {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const row = value as Record<string, unknown>;
+  const record = (v: unknown): v is Record<string, unknown> =>
+    !!v && typeof v === "object" && !Array.isArray(v);
+  return typeof row.flagged === "boolean" && record(row.categories) &&
+    record(row.category_scores) &&
+    Object.keys(row.categories).length > 0 &&
+    Object.values(row.categories).every((v) => typeof v === "boolean") &&
+    Object.keys(row.category_scores).length > 0 &&
+    Object.values(row.category_scores).every((v) =>
+      typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= 1
+    );
+}
+
 const DEFAULT_CATEGORY_THRESHOLDS: Record<string, number> = {
   hate: 0.10,
   hate_threatening: 0.08,
@@ -183,8 +242,7 @@ function categorySignals(
         category,
         score: Number(rawScore ?? 0),
         flagged: Boolean(result.categories?.[rawCategory]),
-        threshold:
-          imageThreshold ??
+        threshold: imageThreshold ??
           DEFAULT_CATEGORY_THRESHOLDS[category] ??
           Number.POSITIVE_INFINITY,
       };
@@ -249,22 +307,30 @@ export function detectLocalPolicy(
     };
   }
 
+  if (matchesAny(normalizedPolicyText(text), GERMAN_PERSONAL_ABUSE)) {
+    return {
+      matched: true,
+      policyCategory: "harassment_and_bullying",
+      subcategory: "abusive_language",
+      modelCategory: "harassment",
+      severity: 3,
+      confidence: 0.90,
+      reasonCodes: ["GERMAN_ABUSIVE_LANGUAGE", "HUMAN_CONTEXT_REQUIRED"],
+    };
+  }
+
   const legitimateAccessRule = matchesAny(
     text,
     LEGITIMATE_ACCESS_RULES,
   );
 
-  const protectedCharacteristic = matchesAny(
-    text,
-    PROTECTED_CHARACTERISTIC_TERMS,
-  );
-
   const exclusion = matchesAny(text, EXCLUSION_TERMS);
 
   if (
-    protectedCharacteristic &&
-    exclusion &&
-    !legitimateAccessRule
+    text.split(/[;.!?\n]/u).some((clause) =>
+      matchesAny(clause, PROTECTED_CHARACTERISTIC_TERMS) &&
+      matchesAny(clause, EXCLUSION_TERMS)
+    )
   ) {
     return {
       matched: true,
@@ -281,11 +347,10 @@ export function detectLocalPolicy(
     };
   }
 
-  const ambiguousGroup =
-    matchesAny(text, AMBIGUOUS_GROUP_EXCLUSION) &&
+  const ambiguousGroup = matchesAny(text, AMBIGUOUS_GROUP_EXCLUSION) &&
     exclusion;
 
-  if (ambiguousGroup && !legitimateAccessRule) {
+  if (ambiguousGroup) {
     return {
       matched: true,
       policyCategory: "harassment_and_bullying",
@@ -325,14 +390,13 @@ export function orchestrate(input: {
   const status = input.policy.status ?? "shadow";
   const hasImages = Boolean(input.hasImages);
 
-  const contentTypePolicy =
-    input.policy.content_types?.[input.contentType] ?? {};
+  const contentTypePolicy = input.policy.content_types?.[input.contentType] ??
+    {};
 
-  const genericReviewThreshold =
-    contentTypePolicy.review_threshold ?? 0.65;
+  const genericReviewThreshold = contentTypePolicy.review_threshold ?? 0.65;
 
-  const temporaryHideThreshold =
-    contentTypePolicy.temporary_hide_threshold ?? 0.95;
+  const temporaryHideThreshold = contentTypePolicy.temporary_hide_threshold ??
+    0.95;
 
   const dominant = chooseDominant(input.result, hasImages);
   const policyRelevant = choosePolicyRelevant(
@@ -344,17 +408,15 @@ export function orchestrate(input: {
 
   const symbolRequiresReview = Boolean(
     symbol?.matched &&
-    symbol.confidence >= 0.70 &&
-    !["historical", "educational", "critical", "satirical"].includes(
-      symbol.context,
-    ),
+      symbol.confidence >= 0.70 &&
+      !["historical", "educational", "critical", "satirical"].includes(
+        symbol.context,
+      ),
   );
 
-  const genericThresholdReached =
-    dominant.score >= genericReviewThreshold;
+  const genericThresholdReached = dominant.score >= genericReviewThreshold;
 
-  const requiresReview =
-    input.result.flagged ||
+  const requiresReview = input.result.flagged ||
     policyRelevant !== null ||
     genericThresholdReached ||
     local.matched ||
@@ -373,54 +435,58 @@ export function orchestrate(input: {
       reasonCodes: [
         "NO_POLICY_VIOLATION",
         ...local.reasonCodes,
-        ...(symbol?.checked
-          ? ["IMAGE_SYMBOL_CHECKED"]
-          : []),
-        status === "shadow"
-          ? "SHADOW_MODE"
-          : "ACTIVE_POLICY",
+        ...(symbol?.checked ? ["IMAGE_SYMBOL_CHECKED"] : []),
+        status === "shadow" ? "SHADOW_MODE" : "ACTIVE_POLICY",
       ],
     };
   }
 
-  const selectedCategory = symbolRequiresReview
+  // A local insult or symbol signal must not downgrade a higher-severity model signal.
+  const preferLocal = local.matched &&
+    (!policyRelevant || local.severity >= severityFor(policyRelevant.category));
+  const preferSymbol = symbolRequiresReview &&
+    4 >=
+      (preferLocal
+        ? local.severity
+        : severityFor(policyRelevant?.category ?? dominant.category));
+  const selectedCategory = preferSymbol
     ? "prohibited_symbols"
-    : local.matched
-      ? local.modelCategory
-      : policyRelevant?.category ?? dominant.category;
+    : preferLocal
+    ? local.modelCategory
+    : policyRelevant?.category ?? dominant.category;
 
-  const policyCategory = symbolRequiresReview
+  const policyCategory = preferSymbol
     ? "hate_and_discrimination"
-    : local.matched
-      ? local.policyCategory
-      : selectedCategory.startsWith("hate")
-        ? "hate_and_discrimination"
-        : selectedCategory.startsWith("harassment")
-          ? "harassment_and_bullying"
-          : selectedCategory.startsWith("violence")
-            ? "violence_and_incitement"
-            : selectedCategory.startsWith("sexual")
-              ? "sexual_safety"
-              : selectedCategory.startsWith("self_harm")
-                ? "self_harm"
-                : selectedCategory.startsWith("illicit")
-                  ? "regulated_and_dangerous_commerce"
-                  : "other";
+    : preferLocal
+    ? local.policyCategory
+    : selectedCategory.startsWith("hate")
+    ? "hate_and_discrimination"
+    : selectedCategory.startsWith("harassment")
+    ? "harassment_and_bullying"
+    : selectedCategory.startsWith("violence")
+    ? "violence_and_incitement"
+    : selectedCategory.startsWith("sexual")
+    ? "sexual_safety"
+    : selectedCategory.startsWith("self_harm")
+    ? "self_harm"
+    : selectedCategory.startsWith("illicit")
+    ? "regulated_and_dangerous_commerce"
+    : "other";
 
-  const selectedScore = symbolRequiresReview
+  const selectedScore = preferSymbol
     ? symbol?.confidence ?? 0
-    : local.matched
-      ? Math.max(
-          local.confidence,
-          policyRelevant?.score ?? 0,
-        )
-      : policyRelevant?.score ?? dominant.score;
+    : preferLocal
+    ? Math.max(
+      local.confidence,
+      policyRelevant?.score ?? 0,
+    )
+    : policyRelevant?.score ?? dominant.score;
 
-  const severity = symbolRequiresReview
+  const severity = preferSymbol
     ? 4
-    : local.matched
-      ? local.severity
-      : severityFor(selectedCategory);
+    : preferLocal
+    ? local.severity
+    : severityFor(selectedCategory);
 
   let recommendedAction = "allow_log";
 
@@ -431,10 +497,7 @@ export function orchestrate(input: {
     recommendedAction = "temporary_hide";
   }
 
-  const finalAction =
-    status === "shadow"
-      ? "allow_log"
-      : recommendedAction;
+  const finalAction = status === "shadow" ? "allow_log" : recommendedAction;
 
   const reasonCodes = [
     `PRIMARY_${selectedCategory.toUpperCase()}`,
@@ -445,23 +508,21 @@ export function orchestrate(input: {
     ...local.reasonCodes,
     ...(symbolRequiresReview
       ? [
-          "PROHIBITED_SYMBOL_DETECTED",
-          ...(symbol?.reasonCodes ?? []),
-        ]
+        "PROHIBITED_SYMBOL_DETECTED",
+        ...(symbol?.reasonCodes ?? []),
+      ]
       : []),
     input.result.flagged
       ? "MODEL_FLAGGED"
       : policyRelevant
-        ? "CATEGORY_THRESHOLD_REACHED"
-        : local.matched
-          ? "LOCAL_POLICY_MATCH"
-          : symbolRequiresReview
-            ? "VISION_POLICY_MATCH"
-            : "GENERIC_REVIEW_THRESHOLD_REACHED",
+      ? "CATEGORY_THRESHOLD_REACHED"
+      : local.matched
+      ? "LOCAL_POLICY_MATCH"
+      : symbolRequiresReview
+      ? "VISION_POLICY_MATCH"
+      : "GENERIC_REVIEW_THRESHOLD_REACHED",
     hasImages ? "IMAGE_INPUT_PRESENT" : "TEXT_ONLY_INPUT",
-    status === "shadow"
-      ? "SHADOW_MODE"
-      : "ACTIVE_POLICY",
+    status === "shadow" ? "SHADOW_MODE" : "ACTIVE_POLICY",
   ];
 
   return {
@@ -476,5 +537,51 @@ export function orchestrate(input: {
     severity,
     confidence: selectedScore,
     reasonCodes: [...new Set(reasonCodes)],
+  };
+}
+
+/** Reject incomplete classifier output rather than interpreting it as no match. */
+export function parseImageSymbolSignal(
+  value: unknown,
+): ImageSymbolSignal | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const v = value as Record<string, unknown>;
+  const categories = [
+    "none",
+    "extremist_symbol",
+    "hate_symbol",
+    "terrorist_symbol",
+    "prohibited_symbol",
+  ];
+  const contexts = [
+    "none",
+    "supportive",
+    "neutral",
+    "historical",
+    "educational",
+    "critical",
+    "satirical",
+    "unclear",
+  ];
+  if (
+    typeof v.matched !== "boolean" || typeof v.category !== "string" ||
+    !categories.includes(v.category) ||
+    typeof v.context !== "string" || !contexts.includes(v.context) ||
+    typeof v.confidence !== "number" || !Number.isFinite(v.confidence) ||
+    v.confidence < 0 || v.confidence > 1 ||
+    !Array.isArray(v.symbols) ||
+    !v.symbols.every((x) => typeof x === "string" && x.length <= 200) ||
+    !Array.isArray(v.reason_codes) ||
+    !v.reason_codes.every((x) => typeof x === "string" && x.length <= 100)
+  ) return null;
+  if (v.matched && v.category === "none") return null;
+  return {
+    checked: true,
+    matched: v.matched,
+    category: v.category as ImageSymbolSignal["category"],
+    confidence: v.confidence,
+    context: v.context as ImageSymbolSignal["context"],
+    symbols: v.symbols.slice(0, 10),
+    reasonCodes: v.reason_codes.slice(0, 20),
   };
 }

@@ -77,3 +77,14 @@ test("Admin diagnostic closes over the same canonical runtime and its own import
   put(root, "packages/decision-vnext-core/dist/admin-diagnostic.js", 'import "./absent.js";\n');
   assert.throws(() => verifyEdgeDeployClosure(root, "decision-admin-diagnostic"), /edge_import_unresolved/);
 });
+
+for(const slug of ['safety-evaluate','safety-image-worker','safety-text-worker'])test(`${slug}: sealed safety closure requires its canonical helpers and pinned SDK`,()=>{
+ const root=mkdtempSync(join(tmpdir(),'safety-edge-closure-'));
+ const helpers=['transport',...(slug==='safety-text-worker'?[]:['orchestrator','moment-media','symbol-classifier'])];
+ put(root,`supabase/functions/${slug}/index.ts`,`import {createClient} from 'npm:@supabase/supabase-js@2.112.4';\n`+helpers.map(name=>`import '../_shared/safety/${name}.ts';`).join('\n')+(slug==='safety-text-worker'?'':"\nimport '../_shared/launch-cost-boundary.ts';"));
+ for(const name of helpers)put(root,`supabase/functions/_shared/safety/${name}.ts`,'export {};');
+ put(root,'supabase/functions/_shared/launch-cost-boundary.ts','export {};');
+ assert.equal(verifyEdgeDeployClosure(root,slug).status,'PASS');
+ put(root,`supabase/functions/${slug}/index.ts`,"import {createClient} from 'npm:@supabase/supabase-js@2';");
+ assert.throws(()=>verifyEdgeDeployClosure(root,slug),/edge_bare_import_unmapped/);
+});

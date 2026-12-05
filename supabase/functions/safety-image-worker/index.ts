@@ -1,7 +1,17 @@
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { evaluateProhibitedSymbols } from "../_shared/safety/symbol-classifier.ts";
+import { safetyBackendFetch } from "../_shared/safety/transport.ts";
+import { consumeLaunchCostBoundary } from "../_shared/launch-cost-boundary.ts";
 import {
-  orchestrate,
+  boundedSafetyImage,
+  safetyStorageReference,
+} from "../_shared/safety/moment-media.ts";
+import { createClient } from "npm:@supabase/supabase-js@2.112.4";
+import {
+  detectLocalPolicy,
+  isModerationResult,
   type OpenAIModerationResult,
+  orchestrate,
+  SAFETY_ORCHESTRATOR_VERSION,
   type SafetyPolicy,
 } from "../_shared/safety/orchestrator.ts";
 
@@ -12,6 +22,7 @@ type Job = {
   image_index: number;
   image_reference: string;
   attempt_count: number;
+  content_hash: string;
 };
 
 const headers = {
@@ -33,81 +44,9 @@ type PreparedImage = {
   byteLength: number;
 };
 
-function storageBucketFor(
-  entityType: string,
-): string | null {
-  switch (entityType) {
-    case "social_post":
-      return "social-post-media";
-    case "review":
-      return "review-photos";
-    case "profile":
-      return "profile-photos";
-    case "spot_photo":
-      return "spot-photos";
-    default:
-      return null;
-  }
-}
-
-function parseSupabaseStorageUrl(
-  value: string,
-): { bucket: string; path: string } | null {
-  try {
-    const url = new URL(value);
-    const markers = [
-      "/storage/v1/object/public/",
-      "/storage/v1/object/sign/",
-      "/storage/v1/object/authenticated/",
-    ];
-
-    const marker = markers.find((candidate) =>
-      url.pathname.includes(candidate)
-    );
-
-    if (!marker) {
-      return null;
-    }
-
-    const remainder =
-      url.pathname.split(marker)[1] ?? "";
-    const separator = remainder.indexOf("/");
-
-    if (separator <= 0) {
-      return null;
-    }
-
-    return {
-      bucket: decodeURIComponent(
-        remainder.slice(0, separator),
-      ),
-      path: remainder
-        .slice(separator + 1)
-        .split("/")
-        .map(decodeURIComponent)
-        .join("/"),
-    };
-  } catch {
-    return null;
-  }
-}
-
 function sniffMime(
   bytes: Uint8Array,
-  declared: string | null,
 ): string | null {
-  const normalized =
-    declared?.split(";")[0].trim().toLowerCase() ?? "";
-
-  if ([
-    "image/jpeg",
-    "image/png",
-    "image/webp",
-    "image/gif",
-  ].includes(normalized)) {
-    return normalized;
-  }
-
   if (
     bytes.length >= 3 &&
     bytes[0] === 0xff &&
@@ -157,57 +96,43 @@ function bytesToBase64(bytes: Uint8Array): string {
 }
 
 async function prepareImage(input: {
-  admin: ReturnType<typeof createClient>;
+  admin: {
+    storage: {
+      from(
+        bucket: string,
+      ): {
+        createSignedUrl(
+          path: string,
+          expires: number,
+        ): Promise<{ data: { signedUrl: string } | null; error: unknown }>;
+      };
+    };
+  };
   entityType: string;
+  entityId: string;
+  actorId: string;
+  reviewId: string | null;
+  storageOrigin: string;
   reference: string;
 }): Promise<PreparedImage> {
-  const parsed = parseSupabaseStorageUrl(input.reference);
-  const bucket = parsed?.bucket ?? storageBucketFor(input.entityType);
-  const storagePath = parsed?.path ?? (bucket ? input.reference : null);
-
-  let blob: Blob;
-
-  if (bucket && storagePath) {
-    const { data, error } = await input.admin.storage
-      .from(bucket)
-      .download(storagePath);
-
-    if (error || !data) {
-      const message = error?.message ?? "unknown_storage_error";
-      if (/not found|does not exist|404/i.test(message)) {
-        throw new Error(`storage_object_missing:${bucket}:${message}`);
-      }
-      throw new Error(`storage_download_failed:${bucket}:${message}`);
-    }
-
-    blob = data;
-  } else {
-    const response = await fetch(input.reference, {
-      headers: {
-        Accept: "image/jpeg,image/png,image/webp,image/gif",
-      },
-    });
-
-    if (!response.ok) {
-      throw new Error(`external_image_download_failed:${response.status}`);
-    }
-
-    blob = await response.blob();
+  const { bucket, path } = safetyStorageReference(input.reference, input);
+  const { data, error } = await input.admin.storage.from(bucket)
+    .createSignedUrl(path, 60);
+  if (error || !data?.signedUrl) throw new Error("storage_signing_failed");
+  if (new URL(data.signedUrl).origin !== new URL(input.storageOrigin).origin) {
+    throw new Error("untrusted_signed_media_origin");
   }
-
-  const bytes = new Uint8Array(await blob.arrayBuffer());
-  const mime = sniffMime(bytes, blob.type || null);
-
-  if (!mime) {
-    throw new Error(
-      `unsupported_prepared_format:${blob.type || "unknown"}`,
-    );
-  }
-
+  const response = await fetch(data.signedUrl, {
+    signal: AbortSignal.timeout(12_000),
+    redirect: "error",
+  });
+  const bytes = await boundedSafetyImage(response);
+  const mime = sniffMime(bytes);
+  if (!mime) throw new Error("unsupported_prepared_format");
   return {
     dataUrl: `data:${mime};base64,${bytesToBase64(bytes)}`,
-    bucket: bucket ?? null,
-    storagePath,
+    bucket,
+    storagePath: path,
     mime,
     byteLength: bytes.length,
   };
@@ -221,24 +146,20 @@ Deno.serve(async (request) => {
     );
   }
 
-  const supabaseUrl =
-    Deno.env.get("SUPABASE_URL");
+  const supabaseUrl = Deno.env.get("SUPABASE_URL");
 
-  const serviceKey =
-    Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ??
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ??
     Deno.env.get("SUPABASE_SECRET_KEY");
 
-  const openaiKey =
-    Deno.env.get("OPENAI_API_KEY");
+  const openaiKey = Deno.env.get("OPENAI_API_KEY");
 
-  const workerSecret =
-    Deno.env.get("SAFETY_IMAGE_WORKER_SECRET");
+  const workerSecret = Deno.env.get("SAFETY_IMAGE_WORKER_SECRET");
 
   if (
     !supabaseUrl ||
     !serviceKey ||
     !openaiKey ||
-    !workerSecret
+    !workerSecret || workerSecret.length < 32
   ) {
     return json(
       { error: "worker_environment_missing" },
@@ -246,10 +167,9 @@ Deno.serve(async (request) => {
     );
   }
 
-  const suppliedSecret =
-    request.headers.get(
-      "x-backyrd-worker-secret",
-    ) ?? "";
+  const suppliedSecret = request.headers.get(
+    "x-backyrd-worker-secret",
+  ) ?? "";
 
   if (suppliedSecret !== workerSecret) {
     return json(
@@ -262,6 +182,7 @@ Deno.serve(async (request) => {
     supabaseUrl,
     serviceKey,
     {
+      global: { fetch: safetyBackendFetch },
       auth: {
         persistSession: false,
         autoRefreshToken: false,
@@ -272,8 +193,9 @@ Deno.serve(async (request) => {
   const workerId = crypto.randomUUID();
 
   const { data, error } = await admin.rpc(
-    "safety_claim_image_jobs_v1",
+    "safety_claim_evaluation_jobs_v2",
     {
+      p_queue: "image",
       p_worker_id: workerId,
       p_limit: 3,
     },
@@ -295,17 +217,22 @@ Deno.serve(async (request) => {
 
   for (const job of jobs) {
     try {
-      const { data: caseRow, error: caseError } =
-        await admin
-          .from("safety_cases")
-          .select(`
+      const { data: caseRow, error: caseError } = await admin
+        .from("safety_cases")
+        .select(`
             id,
             policy_version_id,
+            case_status,
+            decision_source,
+            decided_by,
             content:safety_content_items(
               id,
               content_type,
               entity_type,
+              entity_id,
+              lifecycle_status,
               text_content,
+              content_hash,
               actor_user_id
             ),
             policy:safety_policy_versions(
@@ -315,32 +242,136 @@ Deno.serve(async (request) => {
               policy
             )
           `)
-          .eq("id", job.case_id)
-          .single();
+        .eq("id", job.case_id)
+        .single();
 
       if (caseError || !caseRow) {
         throw new Error(
-          `case_not_found:${
-            caseError?.message ?? "unknown"
-          }`,
+          `case_not_found:${caseError?.message ?? "unknown"}`,
         );
       }
 
-      const content =
-        Array.isArray(caseRow.content)
-          ? caseRow.content[0]
-          : caseRow.content;
+      const content = Array.isArray(caseRow.content)
+        ? caseRow.content[0]
+        : caseRow.content;
 
       if (!content) {
         throw new Error("content_not_found");
       }
 
-      const prepared =
-        await prepareImage({
-          admin,
-          entityType: content.entity_type,
-          reference: job.image_reference,
+      const expectedHash = job.content_hash;
+      const lease = { queue: "image", jobId: job.job_id, workerId };
+      const humanFinal = ["human", "human_admin", "appeal_human"].includes(
+        caseRow.decision_source ?? "",
+      ) && !!caseRow.decided_by;
+      if (
+        content.content_hash !== expectedHash || humanFinal ||
+        ["appealed", "closed"].includes(caseRow.case_status) ||
+        ["removed", "deleted"].includes(content.lifecycle_status)
+      ) {
+        const skipped = await admin.rpc("safety_finish_evaluation_job_v2", {
+          p_queue: "image",
+          p_job_id: job.job_id,
+          p_worker_id: workerId,
+          p_success: true,
+          p_result: {
+            skipped: true,
+            reason: "source_changed_or_human_resolution",
+          },
         });
+        if (skipped.error) throw new Error("skip_record_failed");
+        results.push({
+          job_id: job.job_id,
+          case_id: job.case_id,
+          ok: true,
+          skipped: true,
+        });
+        continue;
+      }
+      const localSignal = detectLocalPolicy(content.text_content);
+      if (localSignal.matched) {
+        const recorded = await admin.rpc(
+          "safety_record_automated_evaluation_v2",
+          {
+            p_case_id: job.case_id,
+            p_expected_content_hash: expectedHash,
+            p_lease: lease,
+            p_signals: [{
+              signal_type: "local_policy",
+              provider: "backyrd_local_policy",
+              model: "deterministic-policy",
+              model_version: SAFETY_ORCHESTRATOR_VERSION,
+              categories: {
+                model_category: localSignal.modelCategory,
+                severity: localSignal.severity,
+                policy_category: localSignal.policyCategory,
+                subcategory: localSignal.subcategory,
+                reason_codes: localSignal.reasonCodes,
+              },
+              scores: { review_routing_signal: localSignal.confidence },
+              flagged: true,
+            }],
+          },
+        );
+        if (recorded.error) {
+          throw new Error("local_policy_evidence_unavailable");
+        }
+        if (recorded.data?.accepted !== true) {
+          await admin.rpc("safety_finish_evaluation_job_v2", {
+            p_queue: "image",
+            p_job_id: job.job_id,
+            p_worker_id: workerId,
+            p_success: true,
+            p_result: {
+              skipped: true,
+              reason: recorded.data?.reason ?? "source_changed",
+            },
+          });
+          results.push({
+            job_id: job.job_id,
+            case_id: job.case_id,
+            ok: true,
+            skipped: true,
+          });
+          continue;
+        }
+      }
+
+      let reviewId: string | null = null;
+      if (content.entity_type === "social_post") {
+        const source = await admin.from("social_posts").select(
+          "review_id,user_id",
+        ).eq("id", content.entity_id).single();
+        if (
+          source.error || !source.data ||
+          source.data.user_id !== content.actor_user_id
+        ) throw new Error("source_identity_unavailable");
+        reviewId = source.data.review_id;
+      }
+      const budget = await consumeLaunchCostBoundary(admin, {
+        operation: "safety_evaluate",
+        subjectKey: content.actor_user_id ?? "internal-worker",
+        subjectMinute: 30,
+        subjectDay: 100,
+        globalMinute: 120,
+        globalDay: 1000,
+      });
+      if (!budget.allowed) {
+        throw new Error(
+          budget.reason === "LIMITED"
+            ? "safety_evaluation_rate_limited"
+            : "safety_cost_boundary_unavailable",
+        );
+      }
+      const prepared = await prepareImage({
+        admin,
+        entityType: content.entity_type,
+        entityId: content.entity_id,
+        actorId: content.actor_user_id,
+        reviewId,
+        storageOrigin: supabaseUrl,
+        reference: job.image_reference,
+      });
 
       const moderationInput: unknown[] = [];
 
@@ -363,62 +394,68 @@ Deno.serve(async (request) => {
 
       const started = Date.now();
 
-      const response = await fetch(
-        "https://api.openai.com/v1/moderations",
-        {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${openaiKey}`,
-            "Content-Type": "application/json",
+      const [response, symbolEvaluation] = await Promise.all([
+        fetch(
+          "https://api.openai.com/v1/moderations",
+          {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${openaiKey}`,
+              "Content-Type": "application/json",
+            },
+            signal: AbortSignal.timeout(10_000),
+            body: JSON.stringify({
+              model: "omni-moderation-latest",
+              input: moderationInput,
+            }),
           },
-          body: JSON.stringify({
-            model: "omni-moderation-latest",
-            input: moderationInput,
-          }),
-        },
-      );
+        ),
 
-      const raw =
-        await response.json().catch(() => null);
+        evaluateProhibitedSymbols({ openaiKey, imageUrls: [prepared.dataUrl] })
+          .catch(() => ({
+            signal: {
+              checked: false,
+              matched: false,
+              category: "none",
+              confidence: 0,
+              symbols: [],
+              context: "none",
+              reasonCodes: [],
+            } as import("../_shared/safety/orchestrator.ts").ImageSymbolSignal,
+            raw: null,
+            latency: 0,
+            error: "symbol_classifier_unavailable",
+          })),
+      ]);
+
+      const raw = await response.json().catch(() => null);
 
       const latency = Date.now() - started;
 
-      if (!response.ok || !raw?.results?.[0]) {
-        const code =
-          raw?.error?.code ??
+      if (!response.ok || !isModerationResult(raw?.results?.[0])) {
+        const code = raw?.error?.code ??
           "moderation_provider_error";
 
-        throw new Error(
-          `${code}:${
-            raw?.error?.message ??
-            "provider_error"
-          }`,
-        );
+        throw new Error(`moderation_provider_error:${response.status}`);
       }
 
-      const moderation =
-        raw.results[0] as OpenAIModerationResult;
+      const moderation = raw.results[0] as OpenAIModerationResult;
 
-      const policyRelation =
-        Array.isArray(caseRow.policy)
-          ? caseRow.policy[0]
-          : caseRow.policy;
+      const policyRelation = Array.isArray(caseRow.policy)
+        ? caseRow.policy[0]
+        : caseRow.policy;
 
-      const policyPayload =
-        policyRelation?.policy ?? {};
+      const policyPayload = policyRelation?.policy ?? {};
 
       const policy = {
         ...policyPayload,
-        policy_id:
-          policyPayload.policy_id ??
+        policy_id: policyPayload.policy_id ??
           policyRelation?.id ??
           "fallback",
-        version:
-          policyPayload.version ??
+        version: policyPayload.version ??
           policyRelation?.version ??
           "fallback",
-        status:
-          policyPayload.status ??
+        status: policyPayload.status ??
           policyRelation?.status ??
           "shadow",
       } as SafetyPolicy;
@@ -429,151 +466,112 @@ Deno.serve(async (request) => {
         contentType: content.content_type,
         textContent: content.text_content,
         hasImages: true,
+        imageSymbolSignal: symbolEvaluation.signal,
       });
+      if (symbolEvaluation.error) {
+        decision.caseStatus = "needs_review";
+        decision.finalAction = "allow_log";
+        decision.reasonCodes.push("SYMBOL_CLASSIFIER_UNAVAILABLE");
+      }
 
-      await admin.from("safety_signals").insert({
-        case_id: job.case_id,
-        signal_type:
-          "image_multimodal_moderation",
-        provider: "openai",
-        model:
-          raw.model ??
-          "omni-moderation-latest",
-        model_version: raw.model ?? null,
-        categories: moderation.categories,
-        scores: moderation.category_scores,
-        flagged: moderation.flagged,
-        raw_response: raw,
-        latency_ms: latency,
-      });
-
-      await admin
-        .from("safety_cases")
-        .update({
-          case_status: decision.caseStatus,
-          final_action: decision.finalAction,
-          final_category: decision.category,
-          final_severity: decision.severity,
-          final_confidence:
-            decision.confidence,
-          decision_source:
-            policy.status === "shadow"
-              ? "automated_shadow"
-              : "automated_policy",
-          explanation_code:
-            decision.reasonCodes[0],
-          explanation_public:
-            decision.caseStatus ===
-              "needs_review"
-              ? "Das Bild wird vorsorglich geprüft."
-              : null,
-          explanation_internal: [
-            `image_index=${job.image_index}`,
-            `bucket=${prepared.bucket ?? "external"}`,
-            `storage_path=${
-              prepared.storagePath ?? "external"
-            }`,
-            `recommended=${
-              decision.recommendedAction
-            }`,
-            `policy=${policy.version}`,
-          ].join("; "),
-          updated_at:
-            new Date().toISOString(),
-        })
-        .eq("id", job.case_id);
-
-      await admin
-        .from("safety_decision_events")
-        .insert({
-          case_id: job.case_id,
-          action: decision.finalAction,
-          category: decision.category,
-          severity: decision.severity,
-          confidence: decision.confidence,
-          source:
-            policy.status === "shadow"
-              ? "automated_shadow"
-              : "automated_policy",
-          policy_snapshot: policy,
-          reason_codes:
-            decision.reasonCodes,
-          metadata: {
-            evaluation_type:
-              "image_multimodal",
-            image_index: job.image_index,
-            bucket: prepared.bucket,
-            storage_path:
-              prepared.storagePath,
-            recommended_action:
-              decision.recommendedAction,
-          },
-        });
-
-      const { error: completeError } =
-        await admin.rpc(
-          "safety_complete_image_job_v1",
-          {
-            p_job_id: job.job_id,
-            p_result: {
-              flagged: moderation.flagged,
-              category: decision.category,
-              severity: decision.severity,
-              confidence:
-                decision.confidence,
-              case_status:
-                decision.caseStatus,
-              bucket: prepared.bucket,
+      const recorded = await admin.rpc(
+        "safety_record_automated_evaluation_v2",
+        {
+          p_case_id: job.case_id,
+          p_expected_content_hash: expectedHash,
+          p_lease: lease,
+          p_decision: decision,
+          p_signals: [{
+            signal_type: "image_multimodal_moderation",
+            provider: "openai",
+            model: raw.model ?? "omni-moderation-latest",
+            model_version: raw.model ?? null,
+            categories: moderation.categories,
+            scores: moderation.category_scores,
+            flagged: moderation.flagged,
+            raw_response: raw,
+            latency_ms: latency,
+          }, {
+            signal_type: "image_symbol_classifier",
+            provider: "openai",
+            model: "gpt-5-mini",
+            categories: {
+              prohibited_symbol: symbolEvaluation.signal.matched,
+              category: symbolEvaluation.signal.category,
+              context: symbolEvaluation.signal.context,
+              checked: symbolEvaluation.signal.checked,
             },
+            scores: { prohibited_symbol: symbolEvaluation.signal.confidence },
+            flagged: symbolEvaluation.signal.matched ||
+              !!symbolEvaluation.error,
+            error_code: symbolEvaluation.error,
+            latency_ms: symbolEvaluation.latency,
+            raw_response: symbolEvaluation.raw,
+          }],
+          p_metadata: {
+            evaluation_type: "image_multimodal",
+            orchestrator_version: SAFETY_ORCHESTRATOR_VERSION,
+            image_index: job.image_index,
+            recommended_action: decision.recommendedAction,
           },
-        );
+        },
+      );
+      if (recorded.error) throw new Error("evaluation_commit_failed");
+      const committed = recorded.data?.accepted === true;
+      const { data: completed, error: completeError } = await admin.rpc(
+        "safety_finish_evaluation_job_v2",
+        {
+          p_queue: "image",
+          p_worker_id: workerId,
+          p_success: true,
+          p_job_id: job.job_id,
+          p_result: {
+            skipped: !committed,
+            reason: committed ? null : recorded.data?.reason,
+            flagged: moderation.flagged,
+            category: decision.category,
+            severity: decision.severity,
+            confidence: decision.confidence,
+            case_status: recorded.data?.caseStatus ?? null,
+            bucket: prepared.bucket,
+          },
+        },
+      );
 
       if (completeError) {
         throw new Error(
-          `complete_failed:${
-            completeError.message
-          }`,
+          `complete_failed:${completeError.message}`,
         );
       }
 
       results.push({
         job_id: job.job_id,
-        ok: true,
+        ok: completed === true,
+        leaseLost: completed !== true,
+        skipped: !committed,
         flagged: moderation.flagged,
-        case_status:
-          decision.caseStatus,
+        case_status: recorded.data?.caseStatus ?? null,
       });
     } catch (error) {
-      const message =
-        error instanceof Error
-          ? error.message
-          : String(error);
+      const message = error instanceof Error ? error.message : String(error);
 
-      const permanent =
-        message.startsWith(
-          "storage_object_missing:",
-        ) ||
-        message.startsWith(
-          "unsupported_prepared_format:",
-        ) ||
-        message.startsWith(
-          "invalid_image_format:",
-        );
-
-      await admin.rpc(
-        "safety_fail_image_job_v1",
-        {
-          p_job_id: job.job_id,
-          p_error: message,
-          p_permanent: permanent,
-        },
-      );
-
+      const code =
+        /^moderation_provider_error:\d{3}$|^evaluation_commit_failed$|^local_policy_evidence_unavailable$/
+            .test(message)
+          ? message
+          : "IMAGE_EVALUATION_UNAVAILABLE";
+      const failed = await admin.rpc("safety_finish_evaluation_job_v2", {
+        p_queue: "image",
+        p_job_id: job.job_id,
+        p_worker_id: workerId,
+        p_success: false,
+        p_error: code,
+      });
       results.push({
         job_id: job.job_id,
         ok: false,
-        permanent,
-        error: message,
+        error: code,
+        failureRecorded: !failed.error && failed.data === true,
       });
     }
   }

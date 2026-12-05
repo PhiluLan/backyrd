@@ -68,13 +68,27 @@ test("Production workflow is manual-only and retains the source-aware plan", asy
 
 test('every registered archive-backed SQL scope receives the actual archive integrity check in Production', async()=>{
  const scopes=await import('./isolated-research-migration.mjs');
+ const {MODERATION_CHAIN_SCOPE}=await import('./nuknuk-beta-feedback-release.mjs');
  const workflow=await readFile(new URL('../../.github/workflows/supabase-production.yml',import.meta.url),'utf8');
  const line=workflow.split('\n').find(line=>line.includes('.isolatedResearchScope.contractVersion | IN('));
  assert.ok(line,'archive-backed scope condition missing');
+ assert.ok(line.includes(JSON.stringify(MODERATION_CHAIN_SCOPE)), 'moderation must verify the actual restore archive');
  for(const [name,scope] of Object.entries(scopes).filter(([name])=>name.endsWith('_SCOPE')))
   assert.ok(line.includes(JSON.stringify(scope)),`${name} must not skip archive verification`);
  const block=workflow.slice(workflow.indexOf(line),workflow.indexOf('supabase functions list',workflow.indexOf(line)));
  assert.match(block,/verifyNuknukActivityRestore/);
  assert.match(block,/artifact_digest/);
  assert.match(workflow,/age>24\*60\*60\*1000/);
+});
+
+
+test('all three moderation handlers deploy the exact sealed artifact',async()=>{
+ const {MODERATION_CHAIN_FUNCTIONS}=await import('./nuknuk-beta-feedback-release.mjs');
+ const script=await readFile(new URL('./deploy-supabase-production.sh',import.meta.url),'utf8');
+ const condition=script.split('\n').find(line=>line.includes('if test "$slug" = "decision-v13" ||'));
+ assert.ok(condition);
+ for(const slug of MODERATION_CHAIN_FUNCTIONS) assert.ok(condition.includes(`test "$slug" = "${slug}"`),`${slug} must use the certified artifact`);
+ const block=script.slice(script.indexOf(condition),script.indexOf('supabase "${args[@]}"',script.indexOf(condition)));
+ assert.match(block,/exact Function artifact missing/);
+ assert.ok(block.includes('args=(--workdir "$BACKYRD_PRODUCT_RELEASE_ARTIFACT_DIR/bundle" "${args[@]}")'));
 });

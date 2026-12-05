@@ -141,7 +141,9 @@ begin
 end; $$;
 reset role;
 do $$ begin
- if not exists(select 1 from public.safety_content_items where entity_type='social_post' and entity_id=current_setting('test.p3_photo_post')::uuid and image_urls=array['73000000-0000-0000-0000-000000000001/p3-photo.jpg'] and position('Ruhig' in text_content)>0 and position('forged' in text_content)=0) then raise exception 'canonical photo/Mood evidence missing'; end if;
+ if not exists(select 1 from public.safety_content_items where entity_type='social_post' and entity_id=current_setting('test.p3_photo_post')::uuid and image_urls=array['73000000-0000-0000-0000-000000000001/p3-photo.jpg'] and position('Ruhig' in text_content)>0 and position('forged' in text_content)=0) then raise exception 'canonical photo/Mood evidence missing: %',jsonb_build_object(
+ 'registry',(select jsonb_build_object('text',text_content,'images',image_urls,'lifecycle',lifecycle_status) from public.safety_content_items where entity_type='social_post' and entity_id=current_setting('test.p3_photo_post')::uuid),
+ 'source',(select jsonb_build_object('caption',caption,'moods',mood_tags) from public.social_posts where id=current_setting('test.p3_photo_post')::uuid)); end if;
 end; $$;
 set local role authenticated;
 select set_config('request.jwt.claim.sub','73000000-0000-0000-0000-000000000004',true);

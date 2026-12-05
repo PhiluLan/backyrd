@@ -1,0 +1,103 @@
+# Moderation chain hardening
+
+Status: implementation candidate; not a production or beta-safety acceptance.
+Class: DATABASE_PR plus affected Admin, Mobile, Web and privileged Edge checks.
+Work branch: `codex/moderation-chain-hardening`, review PR #873.
+
+## Canonical chain
+
+Source writes register actual content and attachments. The registry stamps an
+immutable hash of the current author, entity, text, images and locale. Queued
+workers claim bounded leases and record evidence only against that snapshot.
+Human decisions and appeals require the same snapshot displayed in Admin.
+A delayed worker cannot replace a human resolution. Source changes require new
+evaluation; they do not restore a hidden source by themselves.
+
+Provider decisions are signals. German personal abuse routes to human review,
+including when an external provider fails. Technical exhaustion also routes to
+human review, without asserting a violation. Content decisions retain the
+violation history but never automatically create account sanctions. Legitimate
+criticism remains allowed. Ambiguous quotations need context, not punishment.
+
+Public Review rows, attachments, mirror Moments, public Web definer functions
+and derived counters must obey the same visibility rule. Authors receive a
+public explanation and access to the existing Safety Center appeal path.
+Reporters cannot supply replacement source evidence or use a report to read
+later private/deleted edits. Admin-only evidence remains behind authorization.
+
+## Evidence and rollout
+
+- `web/tests/moderation-orchestrator.test.mjs`: false-negative reproduction,
+  normal criticism, obfuscation and precedence checks.
+- `web/tests/moderation-workers.test.mjs`: injected transport/format/commit and
+  lease failures; these tests make no real provider calls.
+- `web/tests/moment-media-safety.test.mjs`: canonical references and bounded
+  image reading.
+- `supabase/tests/moderation_chain_hardening_v1.sql`: isolated transactional
+  source visibility, RPC grants, actor ownership, snapshot, lease, human
+  override, notice and appeal acceptance. Must pass in canonical database CI.
+
+No historical batch is sent to providers by this migration. Hash backfill is
+bounded and does not fire new evaluation jobs. Current terminal failures are
+queued for a human without resubmitting paid evaluations. Historical signals
+without snapshot hashes remain explicitly historical, not fresh proof.
+
+Publish compatible SQL before Edge workers and Admin V2 consumers. Recheck all
+related RPC grants and exact changed Function bundles after application. Preserve
+existing release receipts, deferred Booking migrations and live Decision model.
+Coordinate the exact Main/production boundary with the separate Context-v8 fix.
+Do not merge or release while any selected gate is failing.
+
+## Still required before claiming the whole chain beta-ready
+
+- Final exact artifact certification and actual production acceptance; retain the
+  already-passed SQL receipt and synthetic Admin browser evidence.
+- Source-aware media publication: public Review/profile buckets currently let
+  old raw URLs outlive a DB hide. Hiding metadata is not byte revocation.
+- The candidate now prevents authenticated UGC byte overwrites and key reuse
+  after deletion, including a unique-key race guard. Its SQL behavior is still
+  pending acceptance; privileged recovery and account erasure remain possible.
+- Public media byte revocation still needs a compatible rollout across every
+  active upload/read surface before claiming complete moderation safety.
+- Comment/parent visibility and protected evidence inspection now have SQL
+  acceptance cases, now passed in canonical SQL execution. Owner-change
+  and remaining identity consumer coverage still need explicit acceptance.
+- Policy remains in its observed shadow mode; automatic enforcement must not be
+  activated merely to conceal false negatives. Human-review routing and public
+  availability must be evaluated separately.
+- Live critical-path/foreground cache acceptance and operation/queue monitoring.
+
+Production data is not a fixture. Do not generate live Decisions, Reviews,
+Moments, notices or reports for acceptance without explicit fixture approval.
+
+## Actual work evidence (2026-12-05, not a production receipt)
+
+53 local behavioral tests pass; three Edge Deno checks pass. Admin and Mobile
+TypeScript checks pass. The built Admin passed ten browser journeys at 390px
+and Desktop. The added protected-image failure case passed as a focused retry
+(the initial test matched Next's route announcer as a second alert; the product
+correctly blocked submission). All browser traffic was synthetic; no live
+content, notices, reports or provider calls were created.
+
+Canonical database CI exposed an appeal-notice uniqueness conflict and an old
+media refresh trigger that discarded Mood text. The candidate now reuses the
+existing notice triggers and corrects the existing media trigger; it does not
+add a parallel attachment path. The unchanged caption/Mood acceptance criterion
+is retained and now reports only synthetic observed values on failure. Full SQL execution passed in run 47469469179 / job 145514456477 on cfca6a7f.
+The input-bound receipt is 4144b64468d85632a6944f80878852f8722f0ed366e9f691f8cd26800dcc853b.
+Observed ACL e4991ef0f9ae237aa63123dd767f673c6f2e822061e9283952458e81c9ee953d
+and schema 80aa7872731065fd83e0df69300837b84622329426d34627905055df070b1815
+are recorded in the generated database release. Resume its evidence validation;
+do not run the unchanged SQL again. Fresh backup 47469831184 succeeded. Exact
+release certification and actual production publication are still pending.
+The old fixed Storage policy count was updated together with explicit role/
+operation checks and real metadata-only allow/deny acceptance.
+
+The final artifact seal initially rejected the two workers' existing JWT-off
+modes. The seal now permits only those two exact source-bound moderation workers,
+not arbitrary anonymous Functions. The three handlers use the canonical pinned
+Supabase SDK 2.112.4. The existing Edge closure/runtime gate now includes all
+three selected safety handlers and requires their missing-configuration failure
+states in an isolated runtime; it makes no provider call. This change modifies
+protected artifact-control inputs, so the affected artifact certification runs
+again. The database inputs remain byte-identical and its execution is reused.

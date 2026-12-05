@@ -453,3 +453,20 @@ test('Mood learning archive recovery requires its exact SQL and authenticated fu
  assert.equal(verifiedArchiveRecovery(plan,additive,[migration,migration]),false);
  assert.equal(verifiedArchiveRecovery(plan,{...additive,restoreDrillReceipt:{...proof,artifactId:4}},[migration]),false);
 });
+
+test('sealing preserves secret worker gateway modes only for the exact bound moderation batch',async()=>{
+ const {validateAdditionalFunctionConfig}=await import('./product-release-manifest.mjs');
+ const {MODERATION_CHAIN_SCOPE,MODERATION_CHAIN_FUNCTIONS}=await import('../deployment/nuknuk-beta-feedback-release.mjs');
+ const functions=MODERATION_CHAIN_FUNCTIONS.map(slug=>({slug,deploy:true,verifyJwt:slug==='safety-evaluate',sourceSetHash:'f'.repeat(64)}));
+ const plan={functions,isolatedResearchScope:{contractVersion:MODERATION_CHAIN_SCOPE,functionSourceBindings:functions.map(({slug,verifyJwt,sourceSetHash})=>({slug,verifyJwt,sourceSetHash}))}};
+ const config=item=>({enabled:true,verifyJwt:item.verifyJwt,entrypoint:`./functions/${item.slug}/index.ts`});
+ for(const item of functions)validateAdditionalFunctionConfig(plan,item,config(item));
+ const item=functions[1];
+ assert.throws(()=>validateAdditionalFunctionConfig({...plan,isolatedResearchScope:null},item,config(item)),/additional_function_config_invalid/);
+ assert.throws(()=>validateAdditionalFunctionConfig(plan,item,{...config(item),entrypoint:'./functions/other/index.ts'}),/additional_function_config_invalid/);
+ assert.throws(()=>validateAdditionalFunctionConfig(plan,item,{...config(item),verifyJwt:true}),/additional_function_config_invalid/);
+ const wrong=structuredClone(plan);wrong.functions[1].sourceSetHash='e'.repeat(64);
+ assert.throws(()=>validateAdditionalFunctionConfig(wrong,wrong.functions[1],config(item)),/moderation_function_binding_invalid/);
+ const extra=structuredClone(plan);extra.functions.push({slug:'unexpected',deploy:true,verifyJwt:false});
+ assert.throws(()=>validateAdditionalFunctionConfig(extra,item,config(item)),/moderation_function_binding_invalid/);
+});
