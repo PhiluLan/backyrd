@@ -4,7 +4,7 @@ import {
   canAutomaticallyEvaluateCase,
   resolveSafetyImages,
 } from "../_shared/safety/moment-media.ts";
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { createClient } from "npm:@supabase/supabase-js@2.112.4";
 import { consumeLaunchCostBoundary } from "../_shared/launch-cost-boundary.ts";
 import {
   detectLocalPolicy,

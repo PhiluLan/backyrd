@@ -5,7 +5,7 @@ import {
   boundedSafetyImage,
   safetyStorageReference,
 } from "../_shared/safety/moment-media.ts";
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { createClient } from "npm:@supabase/supabase-js@2.112.4";
 import {
   detectLocalPolicy,
   isModerationResult,
