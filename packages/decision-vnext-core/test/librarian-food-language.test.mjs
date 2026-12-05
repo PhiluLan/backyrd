@@ -16,6 +16,57 @@ const familyVenue = (food='meal') => profile([
   ...(food ? [offer('cafe','CAFE',['cafe'],[prop('food.meal_extent',food==='meal'?'Essen':food==='snacks'?'Snacks':food)])] : []),
 ],[area('playroom'),area('cafe')]);
 
+// Same authoring shape as the bakery omission: verified CAFE + bakery food
+// offers and venue beverage groups, without a duplicate named coffee offer.
+const bakeryBeverage = (extra=[]) => {
+ const p=profile([offer('bread','GASTRONOMY',['inside'],[prop('food.meal_extent','Snacks')],[]),offer('lunch','LUNCH',['inside'],[],[])],[area('inside')],'COFFEE_DAYTIME');
+ const b=binding(801,p);
+ const replacements=[worldFact('classification.place_types',['BAKERY','CAFE']),worldFact('offering.groups',['COFFEE','TEA','BAKED_GOODS']),...extra];
+ for(const row of replacements) {
+  b.decisionProjection.facts=b.decisionProjection.facts.filter(f=>f.key!==row.key);
+  b.decisionProjection.facts.push(row);
+ }
+ return b;
+};
+const coffeeVisit = (extra=[]) => request([fact('coffee','food.drink','coffee'),fact('cafe','offer.kind','CAFE'),date(),fact('clock','time.clock_start',{time:'12:00',operator:'EQ',timezone:'Europe/Zurich'},'REQUIRED',[]),...extra]);
+test('verified venue beverage selection qualifies an independent cafe without a duplicate coffee offer',()=>{
+ const b=bakeryBeverage(), before=structuredClone(b);
+ const result=search(coffeeVisit(),[b]);
+ assert.equal(result.ranked.length,1,JSON.stringify(result.unresolved));
+ assert.deepEqual(result.ranked[0].offerIds,[],'venue evidence does not invent an offer');
+ assert.deepEqual(b,before,'source profile remains unchanged');
+ const subtype=bakeryBeverage([worldFact('classification.place_types',['COFFEE_HOUSE'])]);
+ assert.equal(search(coffeeVisit(),[subtype]).ranked.length,1,'canonical cafe subtypes use the shared taxonomy');
+ for(const text of ['Kaffee','coffee','Tee']) {
+  const q=request([fact('drink','food.drink',text),date()]);
+  assert.equal(search(q,[b]).ranked.length,1,text);
+ }
+ assert.equal(search(request([fact('drink','food.drink','Bier'),date()]),[b]).ranked.length,0,'other beverages are not implied');
+});
+test('venue coffee never overrides scoped unknowns, conditions or restricted audiences',()=>{
+ for(const property of [prop('food.drink',null,{state:'UNKNOWN'}),prop('food.drink','Kaffee',{conditions:{...prop('x',true).conditions,weekdays:[3]}}),prop('participation.audience','Nur für Hotelgäste')]) {
+  const b=bakeryBeverage();
+  b.decisionProjection.facts.find(f=>f.key==='experience.profile').value.offers[0].properties.push(property);
+  assert.equal(search(coffeeVisit(),[b]).ranked.length,0,JSON.stringify(property));
+ }
+});
+test('venue beverage groups do not prove closed visits, meals, rooms, prices or embedded public access',()=>{
+ const b=bakeryBeverage();
+ const closed=structuredClone(coffeeVisit().raw);closed.facts.find(f=>f.id==='clock').value.time='23:30';
+ const closedRequest=request(closed.facts,closed);
+ assert.equal(search(closedRequest,[b]).ranked.length,0);
+ for(const extra of [[fact('room','offer.area','indoor')],[fact('meal','food.meal','meal')],budget(5)])
+  assert.equal(search(coffeeVisit(extra),[b]).ranked.length,0,JSON.stringify(extra));
+ const embedded=bakeryBeverage([worldFact('classification.place_types',['HOTEL','CAFE'])]);
+ assert.equal(search(coffeeVisit(),[embedded]).ranked.length,0,'hotel cafe access is not established by overview groups');
+ for(const extra of [{freshness:'STALE'},{trust:'UNVERIFIED'},{resolution:'UNKNOWN'}]) {
+  const incomplete=bakeryBeverage([worldFact('offering.groups',['COFFEE'],extra)]);
+  assert.throws(()=>search(coffeeVisit(),[incomplete]),/product_world_fact_not_current_verified|product_world_nonknowledge_invalid/,JSON.stringify(extra));
+ }
+ const excluded=request([fact('drink','food.drink','coffee','EXCLUDED'),date()]);
+ assert.equal(search(excluded,[b]).ranked.length,0,'positive presence does not establish an exclusion');
+});
+
 test('brunch in a food family reaches the same evidenced offer as the activity family without accepting ordinary breakfast',async()=>{
  const catalog=[binding(1,profile([offer('brunch','BRUNCH')])),binding(2,profile([offer('breakfast','BREAKFAST')])),binding(3,profile([offer('dinner','DINNER')]))];
  const ranked=[];

@@ -4,12 +4,26 @@ import { librarianFacilityConcept } from "./product-librarian-language.js";
 import type { LibrarianFact } from "./product-luna-librarian.js";
 import type { ProductWorldView } from "./product-world-resolver-binding.js";
 import { librarianConditions, type MatchTruth, type VisitWindow } from "./product-librarian-time.js";
-export const LIBRARIAN_WORLD_LANGUAGE_VERSION = "backyrd.decision-vnext.world-language@9" as const;
+export const LIBRARIAN_WORLD_LANGUAGE_VERSION = "backyrd.decision-vnext.world-language@10" as const;
 export type LegacyLanguageAssessment = {
     readonly state: MatchTruth;
     readonly reason: string;
     readonly hashes: readonly string[];
 };
+const beverageTokens = ["BEER", "CRAFT_BEER", "WINE", "NATURAL_WINE", "COCKTAILS", "NON_ALCOHOLIC_DRINKS", "COFFEE", "TEA", "SPIRITS"];
+/** Positive beverage discovery at the whole venue. Callers must establish an
+ * independent beverage visit; this does not identify an offer, area or price. */
+export function assessLibrarianVenueBeverage(fact: LibrarianFact, world: ProductWorldView): LegacyLanguageAssessment | null {
+    if (fact.key !== "food.drink" || fact.value.kind !== "TEXT" || !["REQUIRED", "PREFERRED"].includes(fact.modality)) return null;
+    const value = fact.value.text;
+    const rows = world.facts.filter(row => row.key === "offering.groups" && row.freshness === "CURRENT"
+        && row.trust === "VERIFIED" && row.resolution === "KNOWN_VALUE" && row.authorizedUseCases?.includes("DISCOVERY")
+        && Array.isArray(row.value) && row.value.some(token => typeof token === "string" && beverageTokens.includes(token)
+            && sameLibrarianText(WORLD_VALUE_LABELS[token] ?? token, value)));
+    if (!rows.length) return null;
+    return {state: "MET", reason: "VERIFIED_VENUE_BEVERAGE_PRESENCE", hashes: [...rows.map(row => row.entryHash),
+        contentHash({version: LIBRARIAN_WORLD_LANGUAGE_VERSION, source: "offering.groups", scope: "SPOT_BEVERAGE", value})].sort()};
+}
 /** Exact labels and tokens from the same taxonomy used by Admin and Owner.
  * This reads structured Luna values, never source prose or venue names. */
 const placeTypesByTerm = new Map(PLACE_TYPE_AUTHORING_OPTIONS.filter(option => option.state === "CANONICAL").flatMap(option =>
@@ -83,7 +97,7 @@ export function assessLegacyLibrarianFact(fact: LibrarianFact, world: ProductWor
                     continue;
                 if (["experience.activity", "offer.kind"].includes(fact.key) && concept && (WORLD_OFFER_CONCEPTS[token] ?? []).includes(concept))
                     add(row, { key: row.key, token, concept, scope: "SPOT" });
-                if (fact.key === "food.drink" && ["BEER", "CRAFT_BEER", "WINE", "NATURAL_WINE", "COCKTAILS", "NON_ALCOHOLIC_DRINKS", "COFFEE", "TEA", "SPIRITS"].includes(token) && sameLibrarianText(WORLD_VALUE_LABELS[token] ?? token, value))
+                if (fact.key === "food.drink" && beverageTokens.includes(token) && sameLibrarianText(WORLD_VALUE_LABELS[token] ?? token, value))
                     add(row, { key: row.key, token, scope: "SPOT" });
             }
         if (row.key === "offering.onsite" && Array.isArray(row.value))

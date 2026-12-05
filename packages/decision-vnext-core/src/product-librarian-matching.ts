@@ -3,7 +3,7 @@ import { eventVisitAvailability, eventFactMatch } from "./product-event-candidat
 import { compileLibrarianPlan, librarianDecisionProof, combineLibrarianDecisionProof, librarianFacilityIsVisit, librarianFacilityVisitAreaKinds, librarianDiagnosis, type LibrarianDiagnosis } from "./product-librarian-plan.js";
 import { bookingEvidence, takeawayEvidence, externalConsumptionEvidence, qualitativePriceEvidence, LIBRARIAN_KNOWLEDGE_POLICY, type DomainEvidence } from "./product-librarian-knowledge.js";
 import { librarianAllAgesSuitability, librarianRankingPreference, librarianMandatoryEvidenceSatisfied, librarianFactPropertySourceKeys, librarianFacilityConcept, librarianMealExtentConcept, librarianFactStrategy, librarianCelebrationConcept, librarianVisitPurpose } from "./product-librarian-language.js";
-import { assessLibrarianAccessibility, assessLegacyLibrarianFact, assessLibrarianPlaceType, requestedLibrarianPlaceType, LIBRARIAN_PLACE_TYPE_LANGUAGE, LIBRARIAN_WORLD_LANGUAGE_VERSION } from "./product-librarian-world-language.js";
+import { assessLibrarianAccessibility, assessLegacyLibrarianFact, assessLibrarianVenueBeverage, assessLibrarianPlaceType, requestedLibrarianPlaceType, LIBRARIAN_PLACE_TYPE_LANGUAGE, LIBRARIAN_WORLD_LANGUAGE_VERSION } from "./product-librarian-world-language.js";
 import { LibrarianSemanticIndex, parseAcceptedLibrarianMeaningRegistry } from "./product-librarian-semantics.js";
 import { librarianGlobalEligibility, librarianCompanionContext, librarianOfferOccasions } from "./product-librarian-eligibility.js";
 import { ACCEPTED_SOURCE_POLICY, experienceBookingMode, spotTypeSupports, experienceActivitySupports, declaredExperienceConcepts, parseExperienceProfile, hasOfferModule, SPOT_TYPE_CATALOG, OFFER_CATALOG, type ExperienceProfile, type ExperienceProperty, type ExperienceOffer, type ExperiencePrice } from "@backyrd/world-knowledge-core";
@@ -888,6 +888,32 @@ function atom(request: LibrarianRequest, fact: LibrarianFact, world: ProductWorl
                     add("MET", null, area.id, {typedWorldInheritance: fact.key}, false, legacy.hashes);
             }
         }
+    }
+    // Admin/Owner beverage groups describe the whole venue. Do not demand a
+    // duplicate named cafe offer for a standalone drink there. Scoped drink
+    // declarations (even unknown/conditional), activities, rooms and restricted
+    // audiences retain precedence; this never fabricates an offer or its price.
+    if (fact.key === "food.drink" && observedKeys.size === 0) {
+        const properties = [...profile.properties, ...profile.offers.flatMap(o => o.properties), ...profile.areas.flatMap(a => a.properties)];
+        const independentFoodVenue = world.facts.some(row => row.key === "classification.place_types"
+            && row.freshness === "CURRENT" && row.trust === "VERIFIED" && row.resolution === "KNOWN_VALUE"
+            && row.authorizedUseCases?.includes("DISCOVERY") && Array.isArray(row.value)
+            && row.value.length > 0 && row.value.every(token => SPOT_TYPE_CATALOG.some(type => type.kind === token
+                && ["COFFEE_DAYTIME", "EAT", "DRINKS"].includes(type.group))));
+        const standalone = !fact.subjectIds.some(id => request.entities.some(e => e.id === id && ["OFFER", "AREA"].includes(e.kind)))
+            && !request.facts.some(f => f.modality === "REQUIRED" && (
+            f.key.startsWith("food.") && f.key !== "food.drink"
+            || ["experience.activity", "condition.children", "offer.facility", "offer.feature", "offer.area", "location.setting", "condition.weather_protection"].includes(f.key)
+            || librarianCelebrationConcept(f)
+            || f.key === "offer.kind" && (f.value.kind !== "TEXT" || !["coffee", "drinks", "bar"].includes(librarianConcept(f.value.text) ?? ""))))
+            && request.bindings.every(b => b.kind === "SAME_PLACE");
+        const scopedBeverage = properties.some(p => keys.includes(p.key)
+            || p.key === "participation.audience" && (p.state !== "KNOWN" || p.value !== "Öffentlich zugänglich"));
+        const beverageSchedule = profile.offers.some(o => ["CAFE", "DRINKS", "APERITIF"].includes(o.kind)
+            && (o.schedule.length > 0 || o.validFrom !== null || o.validUntil !== null));
+        const presence = independentFoodVenue && standalone && !scopedBeverage && !beverageSchedule
+            ? assessLibrarianVenueBeverage(fact, world) : null;
+        if (presence) add("MET", null, null, {typedWorldInheritance: fact.key, scope: "SPOT_BEVERAGE"}, false, presence.hashes);
     }
     // Parking and WiFi are venue amenities, not a guarantee for every room.
     // An authored scoped value (including explicit unknown) remains authoritative.

@@ -1,5 +1,47 @@
 # Lossless Luna and Spot matching boundary
 
+## Venue beverage selection and selection audit (2026-12-05)
+
+Matching revision 76 consumes the existing verified `offering.groups` beverage
+selection for an independent beverage visit at a food/drink venue. A bakery with
+CAFE classification and COFFEE selected must not require a second named cafe
+offer or duplicated `food.drink` property. Positive discovery of a beverage is
+distinct from HARD_CONSTRAINTS authority over access, price or permissions.
+The source remains venue-wide and is included in the evaluation plan and proof
+hashes; no offer, area, price or schedule is synthesized.
+
+Scoped drink declarations, including unknowns and conditional values, take
+precedence. Specific activities, meals, physical areas, offer/area subjects,
+non-SAME_PLACE bindings, documented beverage schedules and restricted audiences
+do not acquire this venue fallback. Embedded hospitality at a hotel or museum
+requires its own scope. Ordinary venue opening hours, exact location, explicit
+budget and global eligibility remain independently binding. This revision is
+a code candidate; deployment and physical App acceptance need separate evidence.
+
+The 5 December selection audit traces four independent boundaries:
+
+| Boundary | Current rule | Review concern |
+| --- | --- | --- |
+| Retrieval | Context v8 selects regional v7 for Basel regional searches, v6 for events, otherwise v5. Regional v7 loads up to 1,000 verified venues across the authorized Basel localities; explicit request location remains binding in matching. Moderation visibility is enforced before matching. | Retrieval must be evaluated separately from rejection. The legacy v3 path caps at 48 before full matching; v5 replaces that cohort with its full verified city cohort. Verify every active branch before blaming a cap. |
+| Semantic evidence | Each active request fact is checked against verified, current, authorized facts and scoped offer/area properties. Explicit unknown is distinct from false. | Overview and detail authoring currently have uneven inheritance rules: beverages were omitted; cuisine/dish/diet use a sole-meal rule. Check each family with positive and counterexample fixtures. |
+| Eligibility | Required and excluded facts need evidence. Optional preferences cannot exclude. Same-place/scope, time, price and access are checked before ranking. | Inspect whether interpretation marks a contextual preference as REQUIRED. Missing evidence must be reported separately from an actual contradiction and from an unsupported evaluator. |
+| Selection | A lexicographic comparator uses eligibility, intent, purpose, availability and context, then community moods, consent-bound personal evidence and world evidence. A neutral identity hash breaks final ties. Standalone coffee selection keeps proven cafe experiences when available. | This is an ordered comparison, not a weighted blend. Personal taste cannot rescue an excluded venue; more evidence can affect final ties. Cafe-window filtering affects diversity and needs independent coverage tests. |
+
+Review order: (1) evidence inheritance and authoring consistency; (2) REQUIRED
+versus PREFERRED and exclusion/unknown distinctions; (3) opening/kitchen/visit
+duration and price scope; (4) selection/diversity and explanations; (5) mood and
+personalization influence. Each change needs before/after candidate coverage and
+counterexamples. Preserve hard safety/access rules. Do not rewrite all policies
+or claim a complete live-city acceptance from a three-profile local replay.
+
+A read-only production catalogue count on 5 December found 449 approved spots
+with current projection pointers, 106 with verified/current COFFEE selection,
+and 43 of those without any `food.drink` property in their experience profile.
+Five of the latter also have CAFE place type. These are authoring-coverage
+counts, not 43 proven wrong rejections: other evidence, requested time, location,
+scope and eligibility still need individual evaluation. No catalogue rows were
+modified for this observation.
+
 ## Family activities with additional catering (2026-10-31)
 
 Prompt revision 10 represents an activity and its additional catering as separate
