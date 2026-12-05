@@ -21,6 +21,18 @@ export function verifyReleaseReceipt({ receipt, audit, manifest, deployment, rep
   check(equal(receipt.migrations ?? [], audit.appliedMigrations ?? []) && equal((receipt.functions ?? []).map(x => typeof x === 'string' ? x : x.slug).sort(), [...(audit.deployFunctions ?? [])].sort()), 'receipt_applied_scope_mismatch');
   return { status: 'PASS', sourceSha: receipt.sourceSha, auditHash };
 }
+export function newBoundedReceipts(before, after, authority) {
+  const result = [];
+  for (const [key, value] of Object.entries(before?.supabase ?? {})) {
+    if (value?.schemaVersion === 'backyrd.bounded-sql-release@1' && !equal(value, after?.supabase?.[key])) throw Error('bounded_receipt_history_changed');
+  }
+  for (const [key, value] of Object.entries(after?.supabase ?? {})) {
+    if (value?.schemaVersion !== 'backyrd.bounded-sql-release@1' || before?.supabase?.[key] !== undefined) continue;
+    if (!equal(value, authority?.[key])) throw Error('bounded_receipt_pair_mismatch');
+    result.push({key,...value});
+  }
+  return result;
+}
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   let temp;
   try {
@@ -29,11 +41,16 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     const git = args => execFileSync('git', args, { encoding: 'utf8' }).trim();
     const changedFiles = git(['diff', '--name-only', `${baseSha}..${headSha}`]).split('\n').filter(Boolean);
     const change = classifyReleaseReceiptChange({ root: process.cwd(), baseSha, headSha, changedFiles });
-    if (!change) { console.log('No receipt-only fast path; ordinary gates apply.'); process.exit(0); }
+    const readAt = (ref, path) => { try { return JSON.parse(git(['show', `${ref}:${path}`])); } catch { return null; } };
+    // An applied SQL claim must be independently checked even in a mixed PR;
+    // otherwise adding runtime files could evade receipt-only verification.
+    const bounded = newBoundedReceipts(readAt(baseSha, 'delivery/production-state.json'), readAt(headSha, 'delivery/production-state.json'), readAt(headSha, 'delivery/product-authority-v1.json'));
+    const receipts = [...new Map([...(change?.receipts ?? []), ...bounded].map(row => [row.key, row])).values()];
+    if (!receipts.length) { console.log('No new applied receipt; ordinary gates apply.'); process.exit(0); }
     temp = mkdtempSync(join(tmpdir(), 'backyrd-receipt-proof-'));
     const gh = args => execFileSync('gh', args, { encoding: 'utf8', maxBuffer: 12 * 1024 * 1024 });
     const api = path => JSON.parse(gh(['api', `repos/${repository}/${path}`]));
-    for (const [index, receipt] of change.receipts.entries()) {
+    for (const [index, receipt] of receipts.entries()) {
       const folder = join(temp, String(index));
       const cert = api(`actions/runs/${receipt.certificationRunId}`);
       verifyCertificationRun({ run: cert, canonicalManualSource: true, jobs: api(`actions/runs/${receipt.certificationRunId}/jobs?per_page=100`).jobs, repository, sourceSha: receipt.sourceSha });

@@ -35,3 +35,4 @@ test('promotion step belongs only to Product certification and all new guards ru
  assert.doesNotMatch(before,/prior-product/);assert.match(product,/id: prior-product/);
  for(const path of ['promote-tested-artifact.test.mjs','release-train.test.mjs','prepare-sql-release.test.mjs','bounded-sql-release.test.mjs'])assert.ok(before.includes(path),path);
 });
+test('SQL receipt is generated only after the actual release succeeds; failure creates no applied state',async()=>{const events=[],ops=operations(events);ops.receipt=async()=>{events.push('receipt');return {status:'REVIEW_REQUIRED'};};await runReleaseTrain({sourceSha,execute:true,operations:ops});assert.deepEqual(events,['backend','admin','web','ios','receipt']);const failed=operations([], 'web');let receipts=0;failed.receipt=async()=>{receipts++;};await assert.rejects(runReleaseTrain({sourceSha,execute:true,operations:failed}));assert.equal(receipts,0);});

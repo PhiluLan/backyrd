@@ -24,3 +24,11 @@ for (const [name, mutate] of [
   ['expanded migration claims', x => x.receipt.migrations = []],
   ['expanded functions claims', x => x.receipt.functions = ['safety-evaluate']],
 ]) test('receipt rejects ' + name, () => { const x = fixture(); mutate(x); assert.throws(() => verifyReleaseReceipt(x)); });
+
+import { newBoundedReceipts } from './verify-release-receipt.mjs';
+test('new generic SQL claims need provider proof even when mixed with runtime changes',()=>{
+ const receipt={schemaVersion:'backyrd.bounded-sql-release@1',status:'APPLIED_AND_VERIFIED'};
+ assert.equal(newBoundedReceipts({supabase:{}},{supabase:{fixtureRelease:receipt}},{fixtureRelease:receipt}).length,1);
+ assert.throws(()=>newBoundedReceipts({supabase:{}},{supabase:{fixtureRelease:receipt}},{fixtureRelease:{...receipt,sourceSha:'fake'}}),/pair_mismatch/);
+ assert.throws(()=>newBoundedReceipts({supabase:{fixtureRelease:receipt}},{supabase:{fixtureRelease:{...receipt,status:'changed'}}},{}),/history_changed/);
+});

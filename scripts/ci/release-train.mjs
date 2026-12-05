@@ -19,6 +19,7 @@ export async function runReleaseTrain({ sourceSha, execute = false, operations, 
     const result = await operations[surface]({ sourceSha, execute, backend });
     save({ surface, ...result });
   }
+  if (execute && operations.receipt) save({ surface: 'receipt', ...await operations.receipt({ sourceSha, backend }) });
   return { status: execute ? 'RELEASE_VERIFIED' : 'VERIFIED_NOT_DEPLOYED', sourceSha, steps: results };
 }
 export async function waitForWorkflow(runId, { read = api, pause = ms => new Promise(resolve => setTimeout(resolve, ms)), onProgress = () => {} } = {}) {
@@ -88,6 +89,11 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
         writeFileSync(resolve(dir, '../ios-publish.log'), result);
         return { status: execute ? 'PUBLISHED_DEVICE_ACCEPTANCE_PENDING' : 'VERIFIED_NOT_PUBLISHED', sourceSha, certificationRunId: run, manifestHash: manifest.manifestHash, runtime };
       },
+    };
+    const authority = JSON.parse(readFileSync('delivery/product-authority-v1.json'));
+    if (authority.boundedDeliveryScope) operations.receipt = async () => {
+      const result = command('scripts/ci/record-release.mjs', ['--backend-run', String(backendProof.runId), '--write', 'YES']);
+      return JSON.parse(result);
     };
     for (const surface of ['admin', 'web']) operations[surface] = async () => {
       const remote = await client(`/v6/deployments?projectId=${config.projects[surface].id}&target=production&state=READY&limit=10`);
