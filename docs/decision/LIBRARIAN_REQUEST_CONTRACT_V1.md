@@ -39,6 +39,10 @@ next-day check-out does not truncate check-in. Scoped schedules retain their
 documented previous-weekday tail after midnight, never an extra whole day.
 Known closures, kitchen restrictions, budgets, children/age rules and the
 45-minute quick / 30-minute lead plus 90-minute planned meal policy still apply.
+A verified scoped service calendar may prove that selected service without a
+duplicate venue calendar. This applies only to absent general calendars, never
+to a known closure, explicit unknown, unauthorized source or conflicting record.
+The proof cites the selected timetable and does not claim all-day venue opening.
 
 Evidence diagnostics distinguish missing data, unauthorized source use,
 unresolved conditions and actual contradictions. Historical explanation-only

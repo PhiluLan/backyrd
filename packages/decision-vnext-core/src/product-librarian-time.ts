@@ -301,9 +301,27 @@ export function librarianOfferAvailability(offer: ExperienceOffer, world: Produc
     if (visit.complete && day && scopedIntervals.length && !scopedIntervals.some(([start, end]) => {
         return visit.exact ? start <= visit.start && visit.end <= end : Math.max(start, visit.start) < Math.min(end, visit.end);
     })) return {state: "FAILED", hashes: [contentHash({offerId: offer.id, schedule: [...today,...carry]})], reason: "OFFER_NOT_AVAILABLE_AT_REQUESTED_TIME"};
-    const kitchen = (OFFER_CONCEPTS[offer.kind] ?? []).includes("meal") ? librarianKitchenAvailability(world, visit) : null;
+    let kitchen = (OFFER_CONCEPTS[offer.kind] ?? []).includes("meal") ? librarianKitchenAvailability(world, visit) : null;
     if (kitchen?.state === "FAILED") return kitchen;
-    const venue = librarianVenueAvailability(world, visit);
+    let venue = librarianVenueAvailability(world, visit);
+    const absentVenueCalendar = !world.operationalRules.some(row=>["hours.regular","hours.special"].includes(row.key))
+        && !world.explicitUnknowns.some(row=>["hours.regular","hours.special","state.current"].includes(row.key))
+        && !world.conflicts.some(row=>row.attributeKeys.some(key=>key.startsWith('hours.')||key==='state.current'));
+    const profileSource = world.facts.find(row=>row.key==='experience.profile'&&row.trust==='VERIFIED'&&row.freshness==='CURRENT'
+        &&row.authorizedUseCases?.includes('HARD_CONSTRAINTS'));
+    // A current, scoped service timetable is itself availability evidence.
+    // It needs no duplicate venue calendar, but never overrides a known
+    // closure, an explicit unknown, restricted authority or a conflict.
+    if(!inherited&&scopedIntervals.length&&profileSource&&absentVenueCalendar
+        &&venue.state==='UNKNOWN'&&venue.reason==='VENUE_HOURS_UNKNOWN'){
+        venue={state:'MET',intervals:scopedIntervals,hashes:[profileSource.entryHash,
+            contentHash({policy:'backyrd.scoped-service-calendar@1',offerId:offer.id,schedule:offer.schedule})],
+            reason:'SCOPED_SERVICE_CALENDAR_CONFIRMED'};
+        if(kitchen?.state==='UNKNOWN'&&kitchen.reason==='VENUE_HOURS_UNKNOWN'
+            &&!world.operationalRules.some(row=>row.key.startsWith('hours.kitchen'))
+            &&!world.explicitUnknowns.some(row=>row.key.startsWith('hours.kitchen')))
+            kitchen=venue;
+    }
     if (venue.state !== "MET") return venue;
     if (!day) return { state: "UNKNOWN", hashes: venue.hashes, reason: "VISIT_DATE_UNKNOWN" };
     // Only an absent calendar inherits. An existing offer calendar must not be
@@ -372,7 +390,7 @@ export function librarianOfferAvailability(offer: ExperienceOffer, world: Produc
     })))) return {state:"UNKNOWN", hashes:[...venue.hashes,...kitchenHashes,
         contentHash({policy:"backyrd.flexible-meal-confirmation@1",minimumContinuousMinutes:minimum,offerId:offer.id,
             intervals,serviceIntervals,venueIntervals})],reason:"MEAL_VISIT_WINDOW_TOO_SHORT_TO_CONFIRM"};
-    return { state: compatible ? "MET" : "FAILED", hashes: [...new Set([...venue.hashes, ...kitchenHashes, ...(servicePolicyHash ? [servicePolicyHash] : []), ...(inherited ? [contentHash({policy: "backyrd.librarian-hours-inheritance@1", offerId: offer.id, source: "SPOT_HOURS", basis: venue.hashes})] : [])])], reason: compatible ? inherited ? "OFFER_HOURS_INHERITED_FROM_VENUE" : "OFFER_AND_VENUE_OPEN" : "OFFER_NOT_AVAILABLE_AT_REQUESTED_TIME" };
+    return { state: compatible ? "MET" : "FAILED", hashes: [...new Set([...venue.hashes, ...kitchenHashes, ...(servicePolicyHash ? [servicePolicyHash] : []), ...(inherited ? [contentHash({policy: "backyrd.librarian-hours-inheritance@1", offerId: offer.id, source: "SPOT_HOURS", basis: venue.hashes})] : [])])], reason: compatible ? inherited ? "OFFER_HOURS_INHERITED_FROM_VENUE" : venue.reason==='SCOPED_SERVICE_CALENDAR_CONFIRMED' ? venue.reason : "OFFER_AND_VENUE_OPEN" : "OFFER_NOT_AVAILABLE_AT_REQUESTED_TIME" };
 }
 
 /** The venue, kitchen and offer schedule must overlap. Existing venue hours

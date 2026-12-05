@@ -240,3 +240,26 @@ test('beta newly exposed R14 omissions retain art, arrival, Swiss weekday, child
  const p=validateNuknukR12Search(art.raw,art).search.plan;
  assert.ok(p.facts.some(f=>f.key==='experience.theme'&&f.value.text==='Kunst'));
 });
+test('beta scoped service calendars do not require duplicate venue hours across authored kinds',()=>{
+ for(const [i,entry]of OFFER_CATALOG.entries()){
+  const b=venue(9600+i,entry),q=request([fact('goal','experience.activity',OFFER_CONCEPTS[entry.kind][0]),date()]);
+  b.decisionProjection.facts=b.decisionProjection.facts.filter(f=>f.key!=='hours.regular');
+  assert.equal(search(q,[b]).ranked.length,1,entry.kind+' has its own verified timetable');
+  b.decisionProjection.facts.push(worldFact('hours.regular',[{day:'THURSDAY',intervals:[]}]));
+  assert.equal(search(q,[b]).ranked.length,0,entry.kind+' cannot override an actual venue closure');
+ }
+});
+test('beta broad art evidence stays on the declared exhibition, not a pharmacy museum or venue name',()=>{
+ const b=venue(9700,OFFER_CATALOG.find(o=>o.kind==='SPECIAL_EXHIBITION'));
+ const o=b.decisionProjection.facts.find(f=>f.key==='experience.profile').value.offers[0];
+ const q=request([fact('goal','experience.activity','exhibition'),fact('theme','experience.theme','Kunst'),date()]);
+ o.name='Wechselnde Ausstellungen zeitgenössischer Kunst';assert.equal(search(q,[b]).ranked.length,1);
+ o.name='Historische Heilmittel und Pharmazie';assert.equal(search(q,[b]).ranked.length,0);
+});
+test('beta scoped calendars never erase explicitly unknown venue opening',()=>{
+ const b=venue(9800,OFFER_CATALOG.find(o=>o.kind==='SHOPPING'));
+ b.decisionProjection.facts=b.decisionProjection.facts.filter(f=>f.key!=='hours.regular');
+ b.decisionProjection.facts.push(worldFact('hours.regular',null,{resolution:'UNKNOWN'}));
+ b.decisionProjection.explicitUnknowns=[{key:'hours.regular',scope:'SPOT'}];
+ assert.equal(search(request([fact('goal','experience.activity','shopping'),date()]),[b]).ranked.length,0);
+});

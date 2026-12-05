@@ -264,6 +264,11 @@ export function documentedExhibitionTheme(title: string, theme: string): boolean
     const caption = normalize(title);
     if (/\b(?:kein|keine|keinen|keiner|nicht|ohne|abgesagt|ehemalig(?:e|en|er|es)?)\b/u.test(caption)) return false;
     const target = normalize(theme);
+    // A scoped exhibition explicitly about art supports the broad art topic.
+    // It does not make another museum or a venue name an art exhibition.
+    if (["kunst", "art"].includes(target))
+        return /\bkunst\b|\b(?:kunstsammlung(?:en)?|gegenwartskunst)\b/u.test(caption)
+            && !/\bkunst des heilens\b/u.test(caption);
     // A documented civilisation is evidence for the broad historical topic.
     // The inverse would incorrectly make every ancient-cultures exhibit Egyptian.
     if (["alte kulturen", "antike kulturen", "antike zivilisationen"].includes(target)) {

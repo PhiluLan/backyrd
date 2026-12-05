@@ -20,7 +20,10 @@ for(const [name,make,visit] of cases) test(`${name}: contextual age does not inv
  assert.equal(aged.ranked[0].decisionProof.entries.find(e=>e.reason==='CHILD_ENTRY_RULE_NOT_DOCUMENTED').blocking,false);
  const q=request([visit(),child(),date()]);
  const dated=search(q,[b]);assert.equal(dated.ranked.length,1);
- const missing=withoutHours(b),unresolved=search(q,[missing]);assert.equal(unresolved.ranked.length,0);
+ const missing=structuredClone(withoutHours(b));
+ // Neither a venue calendar nor a scoped service timetable is available.
+ missing.decisionProjection.facts.find(f=>f.key==='experience.profile').value.offers.forEach(o=>{o.schedule=[];});
+ const unresolved=search(q,[missing]);assert.equal(unresolved.ranked.length,0);
  const c=all(unresolved)[0];assert.equal(c.decisionProof.semanticFit,'SUPPORTED');assert.equal(c.decisionProof.availability,'UNRESOLVED');
  assert.ok(!c.unknownFactIds.some(id=>id.includes('CHILD_ENTRY')));
  const http=await exercise({text:`${name} morgen mit vierjährigem Kind`,meaning:q,catalog:[missing]});
