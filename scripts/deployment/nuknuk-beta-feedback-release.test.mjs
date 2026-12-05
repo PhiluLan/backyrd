@@ -144,3 +144,24 @@ test('Context v8 timeout scope ships only exact function configuration SQL and p
   assert.equal(verifiedBetaFeedbackRecovery({isolatedResearchScope:active,deployFunctions:[],authConfig:{deploy:false}},stale,stale.migrations),false);
  }
 });
+
+test('moderation release is bounded to one SQL and exactly the three safety functions',async()=>{
+ const {MODERATION_CHAIN_SCOPE,MODERATION_CHAIN_MIGRATIONS,MODERATION_CHAIN_FUNCTIONS,validateModerationFunctionBinding,moderationChainAppliedReceipt}=await import('./nuknuk-beta-feedback-release.mjs');
+ const candidate={...structuredClone(scope),contractVersion:MODERATION_CHAIN_SCOPE,migrations:MODERATION_CHAIN_MIGRATIONS,functions:MODERATION_CHAIN_FUNCTIONS,
+  functionSourceBindings:MODERATION_CHAIN_FUNCTIONS.map(slug=>({slug,sourceSetHash:'a'.repeat(64),verifyJwt:slug==='safety-evaluate'}))};
+ const input=()=>({scope:structuredClone(candidate),baseSha:scope.baseSha,pending:[...DEFERRED_BOOKING_MIGRATIONS,...MODERATION_CHAIN_MIGRATIONS],deployFunctions:[...MODERATION_CHAIN_FUNCTIONS],authDeploy:false,retiredFunctions:[]});
+ assert.deepEqual(scopeBetaFeedbackMigrations(input()).pendingMigrations,MODERATION_CHAIN_MIGRATIONS);
+ const functions=()=>candidate.functionSourceBindings.map(f=>({...f,deploy:true}));
+ validateModerationFunctionBinding(candidate,functions());
+ for(const mutate of [v=>v.pending.push(BETA_FEEDBACK_MIGRATIONS[0]),v=>v.deployFunctions.push('decision-v13'),v=>v.authDeploy=true,v=>v.scope.restoreDrill={},v=>v.scope.migrations[0]={...v.scope.migrations[0],sha256:'0'.repeat(64)},v=>v.scope.executionAuthorized=true]){
+  const value=input();mutate(value);assert.throws(()=>scopeBetaFeedbackMigrations(value),/delivery_scope_invalid/);
+ }
+ for(const mutate of [v=>v.functions[0].sourceSetHash='b'.repeat(64),v=>v.functions[0].verifyJwt=false,v=>v.functions[1].verifyJwt=true,v=>v.functions.pop(),v=>v.functions.push({slug:'decision-v13',deploy:true}),v=>v.scope.functionSourceBindings.pop()]){
+  const value={scope:structuredClone(candidate),functions:functions()};mutate(value);assert.throws(()=>validateModerationFunctionBinding(value.scope,value.functions),/moderation_function_binding_invalid/);
+ }
+ const read=path=>readFileSync(new URL('../../'+path,import.meta.url));
+ const receipt={status:'APPLIED_AND_VERIFIED',migrations:MODERATION_CHAIN_MIGRATIONS,sourceSha:'c'.repeat(40),deploymentRunId:1,manifestHash:'d'.repeat(64)};
+ assert.equal(moderationChainAppliedReceipt({},read,()=>true),null);
+ assert.deepEqual(moderationChainAppliedReceipt({supabase:{moderationChainRelease:receipt}},read,()=>true),receipt);
+ assert.throws(()=>moderationChainAppliedReceipt({supabase:{moderationChainRelease:receipt}},read,()=>false),/applied_receipt_invalid/);
+});

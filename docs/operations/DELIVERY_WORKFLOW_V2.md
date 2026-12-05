@@ -319,3 +319,23 @@ mirrored Moments become deleted. Moment removal retains its source Review.
 Media files are retained, not permanently purged. Removed identities cannot be
 reused through ordinary client writes. Recovery is an accountable support action
 using the restricted audit evidence, not a client-side undo or bypass of the guards.
+
+### Bounded moderation-chain release (2026-12-05)
+
+`moderationChainDeliveryScope` binds exactly the moderation forward migration
+and its hash, `safety-evaluate`, `safety-image-worker`, and `safety-text-worker`.
+Each Function source set is pinned. Consumer evaluation keeps JWT; the two cron
+workers retain their existing secret-authenticated gateway mode and reject weak,
+missing or incorrect secrets. This is not a new anonymous execution allowance.
+The existing batch planner, exact-Main Product artifact, verified SQL execution,
+fresh successful encrypted backup, restore identity and manual Production
+workflow remain required. Extra SQL/Functions, changed gateway modes, Auth
+changes and the four deferred Booking migrations fail closed.
+
+After actual deployment, independently verify SQL/grants, all three bundles,
+unauthorized rejection and unchanged Decision/Owner-mail identities. Record only
+that observed release under `supabase.moderationChainRelease`, archive the scope,
+and restore the prior code-only scope without advancing the global baseline
+across Booking. Public-media revocation and physical-device acceptance remain
+separate observations; this release alone does not certify the entire platform
+as beta safe. No new gate is introduced.

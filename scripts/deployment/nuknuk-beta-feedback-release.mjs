@@ -19,7 +19,24 @@ export const CONTEXT_V8_TIMEOUT_SCOPE='backyrd.decision-context-v8-timeout-deliv
 export const CONTEXT_V8_TIMEOUT_MIGRATIONS=Object.freeze([
  Object.freeze({path:'supabase/migrations/20261205010631_decision_context_v8_timeout_budget_v1.sql',sha256:'32f51fa1752ab567b4b7f5c2f988c6947cbe01df129466c6298258ceb5c5ce83'}),
 ]);
-const batchDefinition=scope=>scope?.contractVersion===CONTEXT_V8_TIMEOUT_SCOPE
+export const MODERATION_CHAIN_SCOPE='backyrd.moderation-chain-delivery-scope@1.0';
+export const MODERATION_CHAIN_MIGRATIONS=Object.freeze([Object.freeze({path:'supabase/migrations/20261205011234_harden_moderation_chain_v1.sql',sha256:'7d9969607467b59c161460eff6fdceb0474328fce1e034bc08155204a1a817fe'})]);
+export const MODERATION_CHAIN_FUNCTIONS=Object.freeze(['safety-evaluate','safety-image-worker','safety-text-worker']);
+
+/** Preserve the two existing secret-authenticated workers' observed gateway mode.
+ * Every source identity is bound to the manually certified candidate. */
+export function validateModerationFunctionBinding(scope,functions){
+ if(scope?.contractVersion!==MODERATION_CHAIN_SCOPE)return;
+ const bindings=scope.functionSourceBindings;
+ const selected=functions.filter(f=>f.deploy).sort((a,b)=>a.slug.localeCompare(b.slug));
+ if(!Array.isArray(bindings)||JSON.stringify(bindings.map(b=>b.slug).sort())!==JSON.stringify(MODERATION_CHAIN_FUNCTIONS)
+   ||JSON.stringify(selected.map(f=>f.slug))!==JSON.stringify(MODERATION_CHAIN_FUNCTIONS)
+   ||selected.some(f=>{const b=bindings.find(b=>b.slug===f.slug);return !/^[a-f0-9]{64}$/.test(b?.sourceSetHash??'')||b.sourceSetHash!==f.sourceSetHash||f.verifyJwt!==(f.slug==='safety-evaluate')||b.verifyJwt!==f.verifyJwt;}))throw Error('moderation_function_binding_invalid');
+}
+
+const batchDefinition=scope=>scope?.contractVersion===MODERATION_CHAIN_SCOPE
+ ? {migrations:MODERATION_CHAIN_MIGRATIONS,functions:MODERATION_CHAIN_FUNCTIONS}
+ : scope?.contractVersion===CONTEXT_V8_TIMEOUT_SCOPE
  ? {migrations:CONTEXT_V8_TIMEOUT_MIGRATIONS,functions:[]}
  : scope?.contractVersion===COMMUNITY_CONTENT_SCOPE
  ? {migrations:COMMUNITY_CONTENT_MIGRATIONS,functions:[]}
@@ -103,4 +120,8 @@ function boundedBatchAppliedReceipt(state,read,isAncestor,key,migrations,error){
   ||!/^[a-f0-9]{64}$/.test(receipt.manifestHash??'')
   ||receipt.migrations.some(m=>createHash('sha256').update(read(m.path)).digest('hex')!==m.sha256))throw Error(error);
  return receipt;
+}
+
+export function moderationChainAppliedReceipt(state,read,isAncestor){
+ return boundedBatchAppliedReceipt(state,read,isAncestor,'moderationChainRelease',MODERATION_CHAIN_MIGRATIONS,'moderation_chain_applied_receipt_invalid');
 }

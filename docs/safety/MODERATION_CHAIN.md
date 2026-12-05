@@ -50,7 +50,8 @@ Do not merge or release while any selected gate is failing.
 
 ## Still required before claiming the whole chain beta-ready
 
-- Actual canonical SQL execution and Admin browser acceptance, not static checks.
+- Final exact artifact certification and actual production acceptance; retain the
+  already-passed SQL receipt and synthetic Admin browser evidence.
 - Source-aware media publication: public Review/profile buckets currently let
   old raw URLs outlive a DB hide. Hiding metadata is not byte revocation.
 - The candidate now prevents authenticated UGC byte overwrites and key reuse
@@ -59,7 +60,7 @@ Do not merge or release while any selected gate is failing.
 - Public media byte revocation still needs a compatible rollout across every
   active upload/read surface before claiming complete moderation safety.
 - Comment/parent visibility and protected evidence inspection now have SQL
-  acceptance cases. Their actual database results remain pending. Owner-change
+  acceptance cases, now passed in canonical SQL execution. Owner-change
   and remaining identity consumer coverage still need explicit acceptance.
 - Policy remains in its observed shadow mode; automatic enforcement must not be
   activated merely to conceal false negatives. Human-review routing and public
@@ -82,7 +83,12 @@ Canonical database CI exposed an appeal-notice uniqueness conflict and an old
 media refresh trigger that discarded Mood text. The candidate now reuses the
 existing notice triggers and corrects the existing media trigger; it does not
 add a parallel attachment path. The unchanged caption/Mood acceptance criterion
-is retained and now reports only synthetic observed values on failure. Full SQL
-acceptance, actual schema/ACL fingerprints and release authority remain pending.
+is retained and now reports only synthetic observed values on failure. Full SQL execution passed in run 47469469179 / job 145514456477 on cfca6a7f.
+The input-bound receipt is 4144b64468d85632a6944f80878852f8722f0ed366e9f691f8cd26800dcc853b.
+Observed ACL e4991ef0f9ae237aa63123dd767f673c6f2e822061e9283952458e81c9ee953d
+and schema 80aa7872731065fd83e0df69300837b84622329426d34627905055df070b1815
+are recorded in the generated database release. Resume its evidence validation;
+do not run the unchanged SQL again. Fresh backup 47469831184 succeeded. Exact
+release certification and actual production publication are still pending.
 The old fixed Storage policy count was updated together with explicit role/
 operation checks and real metadata-only allow/deny acceptance.

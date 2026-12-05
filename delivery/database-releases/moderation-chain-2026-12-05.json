@@ -1,0 +1,34 @@
+{
+  "schemaVersion": "backyrd-database-evidence-v1",
+  "kind": "release",
+  "id": "moderation-chain-2026-12-05",
+  "previousEvidence": "decision-context-v8-timeout-budget-v1",
+  "previousFingerprints": {
+    "publicAclSha256": "1cfdcd7f5fa186c4ee22eeda2ace45273b95d9e838fa92cd5540ea05165f99b5",
+    "applicationSchemaSha256": "d562b6405e291d72c15c639dac8ed5e3472d522c5c8e290a2695f7856d87ca1d"
+  },
+  "migrations": [
+    {
+      "path": "supabase/migrations/20261205011234_harden_moderation_chain_v1.sql",
+      "sha256": "7d9969607467b59c161460eff6fdceb0474328fce1e034bc08155204a1a817fe"
+    }
+  ],
+  "tests": [
+    {
+      "path": "supabase/tests/beta_social_contact_and_mentions_v1.sql",
+      "sha256": "846da19ca1758838a48ad373a07491d2c986e687bef32cdbb37244b2a6d4dbfa"
+    },
+    {
+      "path": "supabase/tests/moderation_chain_hardening_v1.sql",
+      "sha256": "d22cddf78d254f4f177521f9bcd5a1d5ffc90ed21b9403857d05a0e5f3203d80"
+    },
+    {
+      "path": "supabase/tests/sprint12_adversarial_platform_validation.sql",
+      "sha256": "056785b0c773b33cc07962a6426b82c0823af979a61c58608c7cd49fcba8017f"
+    }
+  ],
+  "fingerprints": {
+    "publicAclSha256": "e4991ef0f9ae237aa63123dd767f673c6f2e822061e9283952458e81c9ee953d",
+    "applicationSchemaSha256": "80aa7872731065fd83e0df69300837b84622329426d34627905055df070b1815"
+  }
+}
