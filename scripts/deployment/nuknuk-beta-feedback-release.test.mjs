@@ -167,7 +167,7 @@ test('moderation release is bounded to one SQL and exactly the three safety func
 });
 
 
-test('media preparation is limited to its exact two migrations and source-bound public gateway',async()=>{
+test('media preparation is limited to its exact preparation migrations and source-bound public gateway',async()=>{
  const {MODERATION_MEDIA_SCOPE,MODERATION_MEDIA_MIGRATIONS,validateModerationFunctionBinding}=await import('./nuknuk-beta-feedback-release.mjs');
  const candidate={...structuredClone(scope),contractVersion:MODERATION_MEDIA_SCOPE,migrations:MODERATION_MEDIA_MIGRATIONS,functions:['content-media'],functionSourceBindings:[{slug:'content-media',sourceSetHash:'a'.repeat(64),verifyJwt:false}]};
  const input=()=>({scope:structuredClone(candidate),baseSha:scope.baseSha,pending:[...DEFERRED_BOOKING_MIGRATIONS,...MODERATION_MEDIA_MIGRATIONS],deployFunctions:['content-media'],authDeploy:false,retiredFunctions:[]});

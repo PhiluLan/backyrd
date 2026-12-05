@@ -157,3 +157,10 @@ Compatibility note: the atomic V1 Review-media RPC retains its existing client
 ACL while V2 remains the active capture path. The preparation tightens own-project
 object proof in the shared V1 finalizer; it does not revoke legacy RPC permissions
 as an unrelated migration side effect.
+
+The real four-branch context fixture reproduced an existing compatibility defect:
+V3 still accepted only registry 2.1 while current authoring publishes 2.5. A third
+forward migration aligns only its registry/policy allowlist to the already active
+V5/V7 pairs. No World validation, ordering, cohort bound, consent, RLS, model or
+ranking rule is relaxed. The same full v8 test checks the ordinary and held source
+through both event switches and regional switches.

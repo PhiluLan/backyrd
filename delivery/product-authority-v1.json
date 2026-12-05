@@ -108,6 +108,10 @@
       {
         "path": "supabase/migrations/20261205041354_enforce_public_moderation_eligibility_v1.sql",
         "sha256": "16a44c067f80c4d5ec8fca48823ff5ad37e2de50a5098e983a1991f8e76de32f"
+      },
+      {
+        "path": "supabase/migrations/20261205052401_align_product_context_registry_versions_v1.sql",
+        "sha256": "e8a6ae541e2f0bb54e9f6e15dd3bf16686e7df508e925bf9763b4b4f3d1984a7"
       }
     ],
     "executionAuthorized": false,
@@ -2496,7 +2500,7 @@
         }
       ]
     },
-    "source": "Backend preparation only: source-authorized media gateway and hard moderation eligibility. Preserve actual Safety 153/142/142, Decision 310/106 and Mail 144 from verified core production audit 47474623345. No client, bucket-privacy, signing-key, Auth, model or training cutover.",
+    "source": "Backend preparation only: source-authorized media gateway and hard moderation eligibility. Preserve actual Safety 153/142/142, Decision 310/106 and Mail 144 from verified core production audit 47474623345. No client, bucket-privacy, signing-key, Auth, model or training cutover. A reproduced V3 format-compatibility defect is repaired using only the registry/policy pairs already accepted by V5/V7; ranking and model behavior are unchanged.",
     "preservedProductFunctionReceipt": {
       "sourceSha": "febeb837a22fb5d127e547e7a153e0b57baf1bef",
       "deploymentRunId": 47474623345,
@@ -2558,6 +2562,10 @@
       {
         "path": "supabase/migrations/20261205041354_enforce_public_moderation_eligibility_v1.sql",
         "sha256": "16a44c067f80c4d5ec8fca48823ff5ad37e2de50a5098e983a1991f8e76de32f"
+      },
+      {
+        "path": "supabase/migrations/20261205052401_align_product_context_registry_versions_v1.sql",
+        "sha256": "e8a6ae541e2f0bb54e9f6e15dd3bf16686e7df508e925bf9763b4b4f3d1984a7"
       }
     ]
   },
