@@ -233,7 +233,7 @@ export default function Page() {
     }
     setLoading(false);
   }
-  useEffect(()=>{if(caseId) void load();},[caseId]);
+  useEffect(()=>{const start=window.setTimeout(()=>{if(caseId)void load();},0);return()=>window.clearTimeout(start);},[caseId]);
 
   async function savePriority(){
     setSavingPriority(true);setError("");
@@ -270,7 +270,7 @@ export default function Page() {
 
   return <div className={`by-page ${inboxStyles.detail}`} style={{padding:"32px 34px 60px",maxWidth:1500,margin:"0 auto"}}>
     <Link href="/safety-integrity" style={{color:"#aeb4bf",textDecoration:"none",fontWeight:750}}>← Zurück zur Arbeitsliste</Link>
-    <header style={{margin:"24px 0"}}><div style={{color:"#ff4f8b",fontSize:13,fontWeight:850,textTransform:"uppercase",letterSpacing:".08em",marginBottom:10}}>{integrityCase?"Review Integrity Case":"Moderationsfall"}</div><h1 className="by-title" style={{margin:0,fontSize:"clamp(36px,4vw,54px)"}}>{openAppeal?"Einspruch prüfen":resolved?"Entscheidung ansehen":integrityCase?"Bewertungsaktivität prüfen":"Inhalt prüfen"}</h1><p className="by-muted" style={{margin:"12px 0 0",maxWidth:800}}>{openAppeal?"Der Nutzer hat die Entscheidung angefochten. Prüfe Inhalt, Einspruch und die bisherige Entscheidung erneut.":resolved?"Dieser Fall ist abgeschlossen. Entscheidung und Begründung bleiben hier nachvollziehbar.":integrityCase?"Prüfe die Bewertung, die erkannten Verhaltensmuster und den Kontext. Integrity-Signale sind Hinweise – die endgültige Entscheidung trifft ein Mensch.":"Prüfe den Inhalt im Zusammenhang und entscheide, ob er sichtbar bleiben darf."}</p></header>
+    <header style={{margin:"24px 0"}}><div style={{color:"#ff4f8b",fontSize:13,fontWeight:850,textTransform:"uppercase",letterSpacing:".08em",marginBottom:10}}>{integrityCase?"Bewertungsaktivität":"Moderationsfall"}</div><h1 className="by-title" style={{margin:0,fontSize:"clamp(36px,4vw,54px)"}}>{openAppeal?"Einspruch prüfen":resolved?"Entscheidung ansehen":integrityCase?"Bewertungsaktivität prüfen":"Inhalt prüfen"}</h1><p className="by-muted" style={{margin:"12px 0 0",maxWidth:800}}>{openAppeal?"Der Nutzer hat die Entscheidung angefochten. Prüfe Inhalt, Einspruch und die bisherige Entscheidung erneut.":resolved?"Dieser Fall ist abgeschlossen. Entscheidung und Begründung bleiben hier nachvollziehbar.":integrityCase?"Prüfe die Bewertung, die erkannten Verhaltensmuster und den Kontext. Integrity-Signale sind Hinweise – die endgültige Entscheidung trifft ein Mensch.":"Prüfe den Inhalt im Zusammenhang und entscheide, ob er sichtbar bleiben darf."}</p></header>
     {error?<div className="by-card" style={{padding:16,marginBottom:18,color:"#ff8585"}}>{error}</div>:null}
 
     {prepublicationHold ? <section className="by-card" role="status" style={{padding:22,marginBottom:18,borderColor:"#ff4f8b"}}><h2>Automatisch zurückgehalten</h2><p>Die Vorprüfung hat eine mögliche direkte persönliche Beleidigung erkannt. Der Beitrag und sein verknüpfter Moment sind noch nicht öffentlich. Prüfe den Zusammenhang und gib den Inhalt frei oder entferne ihn. Es wurde keine Kontosanktion verhängt.</p></section> : null}
@@ -288,7 +288,7 @@ export default function Page() {
         </Card>
 
         {detail.reports.length>0?<Card title="Nutzermeldungen" subtitle="Diese Hinweise gehören zum selben Fall und werden gemeinsam beurteilt.">{detail.reports.map((r,i)=><div key={t(r.id,String(i))} style={{padding:14,border:"1px solid #39393f",borderRadius:12}}><strong>Hinweis eines Nutzers</strong><p style={{whiteSpace:"pre-wrap",lineHeight:1.6}}>{t(r.report_details,"Es wurde keine zusätzliche Begründung hinterlegt.")}</p></div>)}</Card>:null}
-        {openAppeal?<AppealReviewPanel key={`${t(openAppeal.id,'')}:${t(content.content_hash,'')}:${t(openAppeal.status,'')}`} appeal={openAppeal} contentHash={t(content.content_hash,'')} imagesReady={imagesReady&&!mediaUnavailable&&!needsReload} onReload={()=>void load()}/>:null}
+        {openAppeal?<AppealReviewPanel key={`${t(openAppeal.id,'')}:${t(content.content_hash,'')}:${t(openAppeal.status,'')}`} appeal={openAppeal} contentHash={t(content.content_hash,'')} originalReason={t(c.explanation_public,'')} imagesReady={imagesReady&&!mediaUnavailable&&!needsReload} onReload={()=>void load()}/>:null}
 
         <Card title={integrityCase?"Warum wurde die Bewertung markiert?":"Warum wurde der Fall markiert?"} subtitle={integrityCase?"Review Integrity analysiert Verhaltensmuster. Ein Signal allein beweist keine Manipulation.":"Eine verständliche Zusammenfassung der automatischen Prüfung."}>
           {integrityCase?<><div className="moderation-comparison" style={{display:"grid",gridTemplateColumns:"minmax(0,1fr) minmax(220px,.4fr)",gap:14}}>
@@ -334,7 +334,7 @@ export default function Page() {
           {needsReload?<button type="button" className="by-btn by-btn-soft" onClick={()=>void load()}>Aktuellen Stand laden</button>:null}
           <textarea rows={5} value={decisionNote} onChange={e=>setDecisionNote(e.target.value)} maxLength={2000} placeholder="Begründe die Entscheidung für die betroffene Person (mindestens 10 Zeichen) …" style={{width:"100%",borderRadius:13,border:"1px solid rgba(255,255,255,.1)",background:"rgba(255,255,255,.035)",color:"inherit",padding:13,font:"inherit"}}/>
           <button className="by-btn by-btn-blue" disabled={needsReload||mediaUnavailable||!imagesReady||savingDecision||!decision||decisionNote.trim().length<10||(decision!=="allow"&&!decisionCategory)} onClick={()=>void saveDecision()}>{savingDecision?"Wird gespeichert …":"Entscheidung speichern"}</button>
-        </Card>:<Card title={openAppeal?"Einspruch offen":"Fall abgeschlossen"}><p>{openAppeal?"Die ursprüngliche Entscheidung wird über den Einspruch erneut geprüft. Nutze dafür das Einspruchsformular oben.":"Die Entscheidung ist gespeichert. Weitere offene Aufgaben findest du in der Arbeitsliste."}</p><Link href="/safety-integrity">Zur Arbeitsliste →</Link></Card>}
+        </Card>:<Card title={openAppeal?"Einspruch offen":"Fall abgeschlossen"}><p>{openAppeal?"Die ursprüngliche Entscheidung wird über den Einspruch erneut geprüft. Nutze dafür das Einspruchsformular oben.":"Die Entscheidung ist gespeichert. Weitere offene Aufgaben findest du in der Arbeitsliste."}</p>{!openAppeal?<><strong>Aktuelle Entscheidung: {({allow:"Freigegeben",allow_log:"Sichtbar gelassen",limit:"Reichweite begrenzt",temporary_hide:"Vorläufig ausgeblendet",remove:"Entfernt"} as Record<string,string>)[t(c.final_action,"")]??"Siehe Verlauf"}</strong>{t(c.explanation_public,"")?<blockquote style={{margin:"14px 0",whiteSpace:"pre-wrap",lineHeight:1.6}}>{t(c.explanation_public)}</blockquote>:null}</>:null}<Link href="/safety-integrity">Zur Arbeitsliste →</Link></Card>}
 
         <Card title="Priorität" subtitle="Steuert, wie weit oben der Fall in der Warteschlange erscheint.">
           <input type="range" min={0} max={100} value={priority} onChange={e=>setPriority(Number(e.target.value))}/>

@@ -1,0 +1,26 @@
+{
+  "schemaVersion": "backyrd-database-evidence-v1",
+  "kind": "release",
+  "id": "admin-moderation-task-inbox-2026-12-05",
+  "previousEvidence": "decision-completed-result-resume-2026-12-05",
+  "previousFingerprints": {
+    "publicAclSha256": "b918d6273d858a07ab9b5d3bd7127c601411478607de61310faef4b4fa42569e",
+    "applicationSchemaSha256": "f89758384231b3559bf74bd275c148843527f7a2a42f7852691b09f6eac37d69"
+  },
+  "migrations": [
+    {
+      "path": "supabase/migrations/20261205154012_admin_moderation_task_inbox_v1.sql",
+      "sha256": "a68138f5848a6874ebdc1cca63a303aac34a6698d93dfb1536930a17a1a664a1"
+    }
+  ],
+  "tests": [
+    {
+      "path": "supabase/tests/admin_moderation_task_inbox_v1.sql",
+      "sha256": "1dcf15d49c30e31921b90a7a177e2e97b13e1a81829fadb5f5ee6bc7ce2cbbd7"
+    }
+  ],
+  "fingerprints": {
+    "publicAclSha256": "1e300402adc26d4306b5fedb34bbe4677dc8ef8f6e6352209c01c5a570cd7d46",
+    "applicationSchemaSha256": "3ac78c195921e7b33aabf18a6396324dc967cbc1f558ba859a197277aed823da"
+  }
+}
