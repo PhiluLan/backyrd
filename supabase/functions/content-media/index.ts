@@ -1,9 +1,9 @@
 import { createClient } from "npm:@supabase/supabase-js@2.112.4";
 import { protectedMediaHandler } from "../_shared/protected-media-handler.ts";
 import { safetyBackendFetch } from "../_shared/safety/transport.ts";
-import { boundedSafetyImage } from "../_shared/safety/moment-media.ts";
+import { readProtectedMedia } from "../_shared/protected-media-storage.ts";
 import { createMediaCapabilityCodec } from "../_shared/media-capability.ts";
-import { protectedMediaUrl, PROTECTED_MEDIA_MAX_BYTES } from "../../../packages/shared/src/protected-media.ts";
+import { protectedMediaUrl } from "../../../packages/shared/src/protected-media.ts";
 
 Deno.serve(async request => {
   const url = Deno.env.get("SUPABASE_URL"), key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"), publicKey = Deno.env.get("SUPABASE_ANON_KEY");
@@ -34,11 +34,13 @@ Deno.serve(async request => {
     },
     download: async reference => {
       const encoded = reference.path.split("/").map(encodeURIComponent).join("/");
-      const response = await fetch(`${url}/storage/v1/object/authenticated/${reference.bucket}/${encoded}`, { headers: { Authorization: `Bearer ${key}`, apikey: key }, redirect: "error", signal: AbortSignal.timeout(12000) });
-      const bytes = await boundedSafetyImage(response, PROTECTED_MEDIA_MAX_BYTES);
-      // Ceil to MiB bounds served bytes to at most 2 GiB per rolling day.
-      if(!await consume("media-mib-day","all",86400,2048,Math.max(1,Math.ceil(bytes.byteLength/(1024*1024)))))throw Error("media_rate_limited");
-      return { bytes, contentType: response.headers.get("content-type")?.toLowerCase().split(";")[0].trim() ?? "" };
+      const abort = new AbortController();
+      const timer = setTimeout(() => abort.abort(),12000);
+      try {
+        const response = await fetch(`${url}/storage/v1/object/authenticated/${reference.bucket}/${encoded}`, { headers: { Authorization: `Bearer ${key}`, apikey: key }, redirect: "error", signal: abort.signal });
+        return await readProtectedMedia(response,weight=>consume("media-mib-day","all",86400,2048,weight));
+      } finally { clearTimeout(timer); abort.abort(); }
+
     },
     mint: async (reference, token, expires) => `${protectedMediaUrl(reference,url)}&cap=${await capabilities.seal(reference,token,expires)}`,
     openCapability: capabilities.open,

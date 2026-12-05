@@ -88,3 +88,25 @@ test('encrypted capabilities are bound to project, object, secret and expiry',as
 test('minting rejects a caller-selected lifetime and uses independent nonces',async()=>{const codec=createMediaCapabilityCodec('synthetic-server-secret-for-isolated-tests',origin);await assert.rejects(codec.seal(ref,'private-test-session-token',999999),/invalid/);assert.notEqual(await codec.seal(ref,'private-test-session-token',1800),await codec.seal(ref,'private-test-session-token',1800));});
 
 test('rate exhaustion stops image work without a false successful response',async()=>{const {handle,calls}=setup({rateLimit:async()=>false});assert.equal((await handle(new Request(gateway))).status,429);assert.equal(calls.downloads.length,0);assert.equal((await handle(post({references:[{value:original}]}))).status,429);assert.equal(calls.signs.length,0);});
+
+const boundedSource=readFileSync(new URL('../../supabase/functions/_shared/safety/moment-media.ts',import.meta.url),'utf8');
+// Execute the production download reader; its dependency is the already shared bounded reader.
+const boundedFunction=boundedSource.slice(boundedSource.indexOf('export async function boundedSafetyImage('),boundedSource.indexOf('export async function resolveSafetyImages('));
+const boundedData='data:text/javascript;base64,'+Buffer.from(ts.transpileModule(boundedFunction,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText).toString('base64');
+const storageSource=readFileSync(new URL('../../supabase/functions/_shared/protected-media-storage.ts',import.meta.url),'utf8').replace('./safety/moment-media.ts',boundedData).replace('../../../packages/shared/src/protected-media.ts',contractData);
+const {readProtectedMedia}=await import('data:text/javascript;base64,'+Buffer.from(ts.transpileModule(storageSource,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText).toString('base64'));
+test('exhausted byte quota cancels Storage before consuming image bytes',async()=>{
+ let reads=0,cancelled=false;
+ const stream=new ReadableStream({pull(controller){reads++;controller.enqueue(new Uint8Array([1]));},cancel(){cancelled=true;}},{highWaterMark:0});
+ const response=new Response(stream,{headers:{'content-type':'image/png','content-length':'1048577'}});
+ await assert.rejects(readProtectedMedia(response,async weight=>{assert.equal(weight,2);assert.equal(reads,0);return false;}),/media_rate_limited/);
+ assert.equal(reads,0);assert.equal(cancelled,true);
+});
+test('download reservation bounds a lying size and invalid media never consumes quota',async()=>{
+ let quotas=0;
+ const reserve=async()=>{quotas++;return true;};
+ await assert.rejects(readProtectedMedia(new Response(new Uint8Array([1,2]),{headers:{'content-type':'image/png','content-length':'1'}}),reserve),/image_too_large/);
+ for(const headers of [{'content-type':'text/html','content-length':'2'},{'content-type':'image/png','content-length':String(15*1024*1024+1)}])await assert.rejects(readProtectedMedia(new Response(new Uint8Array([1,2]),{headers}),reserve),/media_invalid/);
+ assert.equal(quotas,1);
+ const good=await readProtectedMedia(new Response(new Uint8Array([1,2]),{headers:{'content-type':'image/png','content-length':'2'}}),reserve);assert.deepEqual([...good.bytes],[1,2]);
+});

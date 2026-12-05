@@ -51,6 +51,7 @@ export function verifyEdgeDeployClosure(bundleRoot, slug = "decision-v13") {
   }
   const requiredModules = slug==='content-media' ? [
     'supabase/functions/_shared/media-capability.ts',
+    'supabase/functions/_shared/protected-media-storage.ts',
     'supabase/functions/_shared/protected-media-handler.ts',
     'packages/shared/src/protected-media.ts',
     'supabase/functions/_shared/safety/transport.ts',
