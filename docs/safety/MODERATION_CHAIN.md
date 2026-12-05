@@ -166,6 +166,33 @@ V5/V7 pairs. No World validation, ordering, cohort bound, consent, RLS, model or
 ranking rule is relaxed. The same full v8 test checks the ordinary and held source
 through both event switches and regional switches.
 
+## Actual protected-media preparation release (2026-12-05)
+
+PR #875 source `9d3ae406821eaa7da542a9c31c10c19751aef40c` passed Main
+Risk 47486375232 and manual PRODUCT certification 47486393207. Its fully
+verified sealed manifest is
+`9bb87fc217b8ff85c17a6370c185071ea8a21b84b8e5b0557139e90a6a81cc23`.
+PR #876 subsequently repaired the Production restore-archive scope condition;
+its Risk 47487838931 succeeded. Product, SQL and authority bytes remain identical
+to the certified canonical Main ancestor.
+
+Actual manual production run 47488653606 succeeded. Independent audit
+`1772abb785672d98790b4b024b9571f5bbfe102280e1803aeadc8e906ed8d5c6`
+confirms only the three preparation migrations and new `content-media` version 1
+were applied. All 31 pre-existing Function identities remain unchanged (32 total).
+Seven live source files match the sealed artifact byte for byte. A real existing
+public Spot image returned identical 1,456,130 bytes and SHA-256 through Storage
+and the gateway; the latter returned `Cache-Control: no-store, max-age=0`.
+An unauthenticated private-grant POST returned 401/authentication_required.
+Live read-only checks confirm all three migrations, zero deferred Booking
+migrations and the unchanged outer Context-v8 15s timeout.
+
+The actual receipt is `supabase.moderationMediaPreparationRelease`. Completed
+scope is archived and ordinary code-only delivery restored without advancing the
+global migration baseline. This is preparation, not public URL revocation: bucket
+privacy/signing keys, compatible client rollout and physical-device acceptance
+remain separate. No source-data fixtures, provider calls or training were created.
+
 ## Compatible client candidate (not a storage cutover)
 
 Mobile Spot artwork/gallery and profile images, Web/Owner canonical artwork, and
