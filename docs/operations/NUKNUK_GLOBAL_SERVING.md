@@ -135,3 +135,29 @@ coffee request, briefly switch Apps, and verify that the original result appears
 after returning. Saved server matches alone do not pass this check. Force-quit,
 process death and extended background execution are not promised. The earlier
 failed device attempts remain failures in the incident record.
+
+## Standalone coffee selection — 2026-12-05
+
+The targeted coffee-selection release is actually applied from Main
+`17c1e2b77797f0acaa0dd186eca755e1bcfcf591`: Decision 313 and Diagnostic 109,
+ranking policy v10 / evaluation release v17. The actual backend receipt is
+`supabase.coffeeVisitSelectionRelease` in `delivery/production-state.json`.
+Two Functions changed; the other 30 Functions, SQL, Auth, Booking, NukNuk R14,
+the result-read RPC and the existing iOS OTA remain unchanged.
+
+If a standalone coffee visit has eligible independent café experiences, its
+result window contains those experiences instead of being padded with incidental
+restaurant coffee. Every hard condition, opening/admission rule and offer proof
+still runs first. Explicit restaurants, meal alternatives and non-food mixed
+visits keep their own purpose. When no independent café qualifies, existing
+eligible alternatives are retained. The internal selection context is not a
+public uncertainty. No venue-name list or personal-preference rewrite is used.
+
+A controlled comparison with the four actual canonical profiles and saved time
+returns Acero/Kaphi instead of Acero/Kaphi/Basso/Gifthüttli. This uses a neutral
+isolated test projection, not the real personal projection or the full city
+catalog. The unchanged published Mobile contract accepts the response. No model
+call, new OTA or production fixture was used for verification; a new user search
+remains the physical acceptance step. To revert, prepare a reviewed code-only
+policy change while retaining the completed App-switch recovery and actual
+SQL receipts; do not redeploy an obsolete SQL-bearing artifact as a shortcut.
