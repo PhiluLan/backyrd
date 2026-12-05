@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState, type CSSProperties } from "react";
+import { useModerationTasks } from "@/components/moderation/ModerationTasksProvider";
 import { EngineeringPanel } from "@/components/founder/EngineeringPanel";
 import { founderDate, founderNumber } from "@/lib/founder";
 import { supabase } from "@/lib/supabaseClient";
@@ -10,6 +11,7 @@ import type { FounderLiveProductOverview } from "@/types/founder";
 const REFRESH_MS = 30_000;
 
 export default function CurrentOverview({ technical = false }: { technical?: boolean }) {
+  const moderation = useModerationTasks();
   const [data, setData] = useState<FounderLiveProductOverview | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
@@ -80,7 +82,7 @@ export default function CurrentOverview({ technical = false }: { technical?: boo
         <Link href="/spots?status=pending"><strong>Neue Spots prüfen →</strong><span>Profile ansehen, die auf ihre Freigabe warten</span></Link>
         <Link href="/feedback"><strong>Decision-Feedback ansehen →</strong><span>Rückmeldungen prüfen und Verbesserungen einordnen</span></Link>
         <Link href="/world-knowledge"><strong>Recherche prüfen →</strong><span>{founderNumber(data.world.openReviewItems)} offene Wissensprüfungen</span></Link>
-        <Link href="/safety-integrity"><strong>Meldungen bearbeiten →</strong><span>{founderNumber(data.trust.needs_human_review)} Fälle zur menschlichen Prüfung</span></Link>
+        <Link href="/safety-integrity"><strong>Moderation bearbeiten →</strong><span>{moderation.error ? "Aufgabenstand gerade nicht verfügbar" : moderation.loading || !moderation.counts ? "Aufgaben werden geladen …" : `${founderNumber(moderation.counts.open)} offene Aufgaben · ${founderNumber(moderation.counts.appeal)} Einsprüche`}</span></Link>
       </div></section>}
       {technical && <section className={`fcc-liveControl ${isOn ? "on" : "off"}`}>
         <div className="fcc-liveState">
