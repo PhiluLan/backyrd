@@ -293,3 +293,22 @@ CDN step remain separate. A read-only operational snapshot found 387 human-revie
 cases, 199 terminal image jobs and four historical failed cases without jobs;
 these numbers do not establish violations. No historical provider jobs were
 replayed, no content adjudicated, and shadow policy remains unchanged.
+
+
+### Production guard repair before cutover
+
+Main 657332bf passed its exact Product certificate (47498328286, manifest
+c122e9bdae3163ed5edc7c7674a3f05faa87be161cacf387c041e299e8acc50c)
+and Main Risk 47498305587. Admin production 8306390751 succeeded; the canonical
+public alias serves the new viewer/session-bound helper. Backend attempt
+47499213345 stopped before mutation: its old preserved-Function shell guard
+required every receipt to have JWT enabled, including unchanged content-media 1,
+which intentionally uses per-request media authorization with gateway JWT off.
+A fresh read confirms cutover SQL absent and three buckets still public.
+
+The narrow Delivery repair compares each live mode with the canonical plan and
+its explicit receipt. A JWT-off receipt must explicitly declare false; missing
+legacy flags continue to require true. Bundles, active status, minimum version,
+non-deploy scope and all research-worker receipts remain enforced. Actual jq
+positive/negative fixtures exercise the shell expression. No runtime, SQL or
+policy bytes change; this is not permission to bypass the guard or change modes.

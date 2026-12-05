@@ -31,13 +31,26 @@ test -n "${SUPABASE_ACCESS_TOKEN:-}" || { echo "SUPABASE_ACCESS_TOKEN required" 
 
 supabase functions list --project-ref hjgcrrzfjchzqoegcywn --output json > deployment-audit/functions-before.json
 
+# Every preserved Function keeps its canonical source-bound gateway mode.
+# JWT-off transports still need their explicit false receipt and matching plan;
+# this never changes live authentication or grants an anonymous execution path.
 jq -e --slurpfile live deployment-audit/functions-before.json '
+  . as $plan |
   ((.codeOnlyDeliveryScope.existingFunctionReceipt.functions // .isolatedResearchScope.existingFunctionReceipt.functions // [])
    + (.codeOnlyDeliveryScope.decisionFunctionReceipt.functions // .isolatedResearchScope.decisionFunctionReceipt.functions // [])
-   + (.isolatedResearchScope.preservedProductFunctionReceipt.functions // [])) | all(. as $bound |
-    any($live[0][]; .slug == $bound.slug and .status == "ACTIVE" and .verify_jwt == true and .version >= $bound.version and .ezbr_sha256 == $bound.bundleHash)
+   + (.codeOnlyDeliveryScope.researchWorkerReceipt.functions // .isolatedResearchScope.researchWorkerReceipt.functions // [])
+   + (.codeOnlyDeliveryScope.preservedProductFunctionReceipt.functions // .isolatedResearchScope.preservedProductFunctionReceipt.functions // [])) |
+  all(. as $bound |
+    ($bound.bundleHash | type == "string" and test("^[a-f0-9]{64}$")) and
+    any($plan.functions[]; . as $expected |
+      .slug == $bound.slug and .deploy == false and (.verifyJwt | type) == "boolean" and
+      (if ($bound | has("verifyJwt")) then $bound.verifyJwt == $expected.verifyJwt else $expected.verifyJwt == true end) and
+      any($live[0][]; .slug == $bound.slug and .status == "ACTIVE" and
+        .verify_jwt == $expected.verifyJwt and (.version | type) == "number" and
+        .version >= $bound.version and .ezbr_sha256 == $bound.bundleHash)
+    )
   )
-' "$plan_path" >/dev/null
+' "$plan_path" >/dev/null || { echo "preserved Function identity or gateway mode mismatch" >&2; exit 1; }
 
 if test "$(jq -r '.authConfig.deploy // false' "$plan_path")" = "true"; then
   node scripts/deployment/apply-supabase-auth-config.mjs \
