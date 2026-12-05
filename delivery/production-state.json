@@ -1459,6 +1459,42 @@
         "wholeChainBetaAcceptance": false
       },
       "scope": "Preparation only: source-authorized media gateway and hard public moderation eligibility; V3 accepts the existing V5/V7 registry/policy pairs. No client OTA, bucket privacy, Storage signing-key, Auth, R14 or training cutover. Existing shadow policy retained."
+    },
+    "moderationMediaSnapshotPreparationRelease": {
+      "status": "APPLIED_AND_VERIFIED",
+      "sourceSha": "b391c23b6ea1b08f902cbbde42cbd730645b3275",
+      "certificationRunId": 47504418655,
+      "deploymentRunId": 47505187795,
+      "manifestHash": "d8a9b848a6e5f5428b0400ec1bb3662cb8978bf424ffd89cef1d2efafb5c8b1b",
+      "auditHash": "a983cdefdc08075697b2c878d0d7f4c5262642a4a492e4b8645544ece1ef28ac",
+      "migrations": [
+        {
+          "path": "supabase/migrations/20261205085919_preserve_moderation_snapshots_on_media_alias_updates_v1.sql",
+          "sha256": "85b66acb3e8c4f148c3cd7523209a9183d55128a5ff33c4ebe1a7a15558fe6cf"
+        }
+      ],
+      "functions": [],
+      "verification": {
+        "canonicalDatabaseAcceptancePassed": true,
+        "canonicalDatabaseReceiptHash": "b30630d99a8d14ed4586b2b6185ea5e14762988b318a93f003a32e8e22495429",
+        "liveSqlBodiesByteMatched": 10,
+        "snapshotsUnchanged": 796,
+        "snapshotDigestUnchanged": "c30981390600bb60e31ff70b946ba117",
+        "decisionsUnchanged": 997,
+        "allLiveEdgeFunctionsUnchanged": 32,
+        "newSecurityAdvisorFindings": 0,
+        "publicProtectedBucketsUnchanged": 3,
+        "mediaCutoverApplied": false,
+        "authChanges": false,
+        "deferredBookingApplied": 0,
+        "productionFixturesCreated": 0,
+        "providerTestCallsCreated": 0,
+        "physicalDeviceVerified": false,
+        "storageSigningKeyRevocationVerified": false,
+        "cdnPurgePerformed": false,
+        "wholeChainBetaAcceptance": false
+      },
+      "scope": "Private transport-equivalence guards preserve historical moderation captures, human decisions, mirrors and embedding state. One forward preparation migration only. Immutable media cutover remains unapplied and is a separate release."
     }
   },
   "mobile": {
