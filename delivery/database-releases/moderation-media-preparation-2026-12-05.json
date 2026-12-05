@@ -1,0 +1,46 @@
+{
+  "schemaVersion": "backyrd-database-evidence-v1",
+  "kind": "release",
+  "id": "moderation-media-preparation-2026-12-05",
+  "previousEvidence": "moderation-chain-2026-12-05",
+  "previousFingerprints": {
+    "publicAclSha256": "e4991ef0f9ae237aa63123dd767f673c6f2e822061e9283952458e81c9ee953d",
+    "applicationSchemaSha256": "80aa7872731065fd83e0df69300837b84622329426d34627905055df070b1815"
+  },
+  "migrations": [
+    {
+      "path": "supabase/migrations/20261205035556_protect_moderated_media_access_v1.sql",
+      "sha256": "dd236a57ee3117c0058c7b5f294a82da9b106681a0b5eb5b728fe937f191b9f6"
+    },
+    {
+      "path": "supabase/migrations/20261205041354_enforce_public_moderation_eligibility_v1.sql",
+      "sha256": "50059e72f094678f37c7dc4eb4e1d45c8fcf3409055cdb8c83eb0c86c4c5188d"
+    },
+    {
+      "path": "supabase/migrations/20261205052401_align_product_context_registry_versions_v1.sql",
+      "sha256": "e8a6ae541e2f0bb54e9f6e15dd3bf16686e7df508e925bf9763b4b4f3d1984a7"
+    }
+  ],
+  "tests": [
+    {
+      "path": "supabase/tests/moderation_chain_hardening_v1.sql",
+      "sha256": "86a01644cfe5e5cb409d83e10d1ca01dffcd3fbe7b906d255d31f615847513f4"
+    },
+    {
+      "path": "supabase/tests/moderation_media_access_v1.sql",
+      "sha256": "ae6bf655322fe043c9006beb904fa7a682c31787f556681f47f8d70c31b2f012"
+    },
+    {
+      "path": "supabase/tests/review_capture_trust_v2.sql",
+      "sha256": "cf204d27e2fa04081ec2129abd4b611ae72dc2204ecddfab80fd3d11495e2986"
+    },
+    {
+      "path": "supabase/tests/review_media_atomic_v1.sql",
+      "sha256": "9f4d1857d385762ae2e589bf70e3cae84f660f4a9ada2a9bcb729dd83d334f4b"
+    }
+  ],
+  "fingerprints": {
+    "publicAclSha256": "587de45a6d8e8e72dfb801bbe84f10a26fb2f24a45778cec0fedcb160cc8f853",
+    "applicationSchemaSha256": "dcc15926fe6fffa9431308d9f93c3e5d033cf4c37cf0976a83c538eefb00286c"
+  }
+}
