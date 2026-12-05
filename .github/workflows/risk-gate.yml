@@ -4,8 +4,10 @@ on:
   push: { branches: [main] }
 permissions: { contents: read, checks: read }
 concurrency:
-  group: risk-gate-v2-${{ github.ref }}
-  cancel-in-progress: true
+  # PR updates supersede their old candidate; an immutable Main artifact must
+  # survive unrelated later Main commits so releases do not need a global lock.
+  group: risk-gate-v2-${{ github.event_name == 'push' && github.sha || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 env: { CI: true, NEXT_TELEMETRY_DISABLED: 1 }
 
 jobs:

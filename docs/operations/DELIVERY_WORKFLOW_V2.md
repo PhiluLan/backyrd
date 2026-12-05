@@ -385,7 +385,9 @@ authorization, moderation, consent, migration or recovery boundary.
   certifies its own exact tree before production.
 - **Immutable Main:** an exact canonical Main ancestor may be certified and
   deployed; unrelated Main work need not be frozen for the entire operation.
-  Serialize conflicting production scopes and preserve current remote-state
+  Main CI is keyed by immutable SHA and cannot be cancelled by a later Main
+  push; PR updates still supersede old candidates. Serialize conflicting
+  production scopes and preserve current remote-state
   preflight checks. A new Main tree never inherits a fictitious certification.
 - **Receipts:** only the strict append-only receipt transformation is fast.
   Existing state and historical receipts remain immutable; scopes can only be

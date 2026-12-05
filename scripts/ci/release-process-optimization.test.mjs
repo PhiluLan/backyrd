@@ -53,3 +53,9 @@ test('the actual manual binding accepts an immutable Main ancestor even when dis
     assert.throws(() => execFileSync('bash', ['-c', wrapper + script], { cwd: root, env: { ...process.env, GITHUB_SHA: main, CANONICAL_MAIN_SHA: git(['rev-parse', 'HEAD']) }, stdio: 'pipe' }));
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
+
+test('unrelated Main commits cannot cancel the exact artifact a release is waiting for', () => {
+  const risk = read('.github/workflows/risk-gate.yml');
+  assert.match(risk, /group: risk-gate-v2-\$\{\{ github.event_name == 'push' && github.sha \|\| github.ref \}\}/);
+  assert.match(risk, /cancel-in-progress: \$\{\{ github.event_name == 'pull_request' \}\}/);
+});
