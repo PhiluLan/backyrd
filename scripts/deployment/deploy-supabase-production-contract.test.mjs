@@ -80,3 +80,15 @@ test('every registered archive-backed SQL scope receives the actual archive inte
  assert.match(block,/artifact_digest/);
  assert.match(workflow,/age>24\*60\*60\*1000/);
 });
+
+
+test('all three moderation handlers deploy the exact sealed artifact',async()=>{
+ const {MODERATION_CHAIN_FUNCTIONS}=await import('./nuknuk-beta-feedback-release.mjs');
+ const script=await readFile(new URL('./deploy-supabase-production.sh',import.meta.url),'utf8');
+ const condition=script.split('\n').find(line=>line.includes('if test "$slug" = "decision-v13" ||'));
+ assert.ok(condition);
+ for(const slug of MODERATION_CHAIN_FUNCTIONS) assert.ok(condition.includes(`test "$slug" = "${slug}"`),`${slug} must use the certified artifact`);
+ const block=script.slice(script.indexOf(condition),script.indexOf('supabase "${args[@]}"',script.indexOf(condition)));
+ assert.match(block,/exact Function artifact missing/);
+ assert.ok(block.includes('args=(--workdir "$BACKYRD_PRODUCT_RELEASE_ARTIFACT_DIR/bundle" "${args[@]}")'));
+});
