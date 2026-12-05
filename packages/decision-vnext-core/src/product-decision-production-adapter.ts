@@ -46,6 +46,7 @@ export const DECISION_PRODUCT_PRODUCTION_RPCS = Object.freeze({
   control: "backyrd_decision_vnext_product_control_v1",
   rateLimit: "backyrd_consume_launch_cost_boundary_v1",
   idempotency: "backyrd_decision_vnext_product_idempotency_commit_v2",
+  resultRead: "backyrd_decision_vnext_product_result_read_v1",
   projection: "backyrd_decision_vnext_product_projection_v1",
   learning: "backyrd_decision_vnext_product_learning_append_v1",
   interactionAuthority: "backyrd_decision_vnext_product_interaction_authority_v1",
@@ -276,6 +277,27 @@ export function createDecisionProductProductionPorts(input: {
       return input.evaluationProvider.evaluate({ request, actor, identity, signal, ...(meaning ? { meaning } : {}) });
     },
     idempotency: {
+      async lookup(readInput,signal) {
+        const actor=currentActor.value;
+        if(!actor || actor.subjectBindingHash!==readInput.subjectBindingHash || signal.aborted) throw new Error("product_idempotency_actor_unbound");
+        assertHash("payload_hash",readInput.payloadHash);
+        const scope=`backyrd-decision-product-idempotency@1.0:${input.configuration.idempotencyKeyVersion}:${identity.releaseHash}`;
+        const result=await input.rpc.rpc(DECISION_PRODUCT_PRODUCTION_RPCS.resultRead,{
+          p_auth_user_id:actor.userId,p_subject_digest:readInput.subjectBindingHash,
+          p_idempotency_key_digest:hmac(input.configuration.idempotencyKey,`${scope}:key`,readInput.idempotencyKey),
+          p_payload_hash:readInput.payloadHash,p_release_hash:identity.releaseHash,p_artifact_hash:identity.artifactHash,
+          p_source_set_hash:identity.sourceSetHash,p_generation:identity.controlGeneration,
+        },signal);
+        if(result.error) throw new Error("product_result_lookup_unavailable");
+        const value=row(result.data,"product_idempotency_result_invalid");
+        if(value.status==="PENDING" || value.status==="EXPIRED" || value.status==="CONFLICT" || value.status==="REQUIRES_RECHECK") return {status:value.status};
+        if(value.status!=="REPLAYED") throw new Error("product_idempotency_result_invalid");
+        const bytes=stringField(value,"responseEnvelopeBytes","product_idempotency_replay_invalid");
+        const hash=stringField(value,"responseHash","product_idempotency_replay_invalid");
+        if(createHash("sha256").update(bytes,"utf8").digest("hex")!==hash) throw new Error("product_idempotency_replay_hash_mismatch");
+        let execution:unknown;try{execution=JSON.parse(bytes);}catch{throw new Error("product_idempotency_replay_invalid");}
+        return {status:"REPLAYED",execution:DecisionProductExecutionSchema.parse(execution),responseHash:hash};
+      },
       async commit(commitInput: { subjectBindingHash: string; idempotencyKey: string; payloadHash: string; execution: DecisionProductExecution; feedbackSnapshot?: { query: string; meaning: unknown; reference: unknown; visibleCandidateIds: readonly string[]; projectionVersion: string } }, signal: AbortSignal) {
         const actor = currentActor.value;
         if (!actor || actor.subjectBindingHash !== commitInput.subjectBindingHash || signal.aborted) throw new Error("product_idempotency_actor_unbound");

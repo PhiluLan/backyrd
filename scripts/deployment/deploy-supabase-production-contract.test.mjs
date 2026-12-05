@@ -68,11 +68,11 @@ test("Production workflow is manual-only and retains the source-aware plan", asy
 
 test('every registered archive-backed SQL scope receives the actual archive integrity check in Production', async()=>{
  const scopes=await import('./isolated-research-migration.mjs');
- const {REVIEW_ABUSE_HOLD_SCOPE,MODERATION_MEDIA_SNAPSHOT_PREPARATION_SCOPE,MODERATION_MEDIA_CUTOVER_SCOPE,MODERATION_CHAIN_SCOPE,MODERATION_MEDIA_SCOPE}=await import('./nuknuk-beta-feedback-release.mjs');
+ const {DECISION_RESULT_READ_SCOPE,REVIEW_ABUSE_HOLD_SCOPE,MODERATION_MEDIA_SNAPSHOT_PREPARATION_SCOPE,MODERATION_MEDIA_CUTOVER_SCOPE,MODERATION_CHAIN_SCOPE,MODERATION_MEDIA_SCOPE}=await import('./nuknuk-beta-feedback-release.mjs');
  const workflow=await readFile(new URL('../../.github/workflows/supabase-production.yml',import.meta.url),'utf8');
  const line=workflow.split('\n').find(line=>line.includes('.isolatedResearchScope.contractVersion | IN('));
  assert.ok(line,'archive-backed scope condition missing');
- for(const scope of [REVIEW_ABUSE_HOLD_SCOPE,MODERATION_MEDIA_SNAPSHOT_PREPARATION_SCOPE,MODERATION_MEDIA_CUTOVER_SCOPE,MODERATION_CHAIN_SCOPE,MODERATION_MEDIA_SCOPE]) assert.ok(line.includes(JSON.stringify(scope)), `${scope} must verify the actual restore archive`);
+ for(const scope of [DECISION_RESULT_READ_SCOPE,REVIEW_ABUSE_HOLD_SCOPE,MODERATION_MEDIA_SNAPSHOT_PREPARATION_SCOPE,MODERATION_MEDIA_CUTOVER_SCOPE,MODERATION_CHAIN_SCOPE,MODERATION_MEDIA_SCOPE]) assert.ok(line.includes(JSON.stringify(scope)), `${scope} must verify the actual restore archive`);
  for(const [name,scope] of Object.entries(scopes).filter(([name])=>name.endsWith('_SCOPE')))
   assert.ok(line.includes(JSON.stringify(scope)),`${name} must not skip archive verification`);
  const block=workflow.slice(workflow.indexOf(line),workflow.indexOf('supabase functions list',workflow.indexOf(line)));
@@ -95,11 +95,11 @@ test('all three moderation handlers deploy the exact sealed artifact',async()=>{
 
  test('media preparation verifies the restore archive for exactly its three-migration scope', async()=>{
   const {spawnSync}=await import('node:child_process');
-  const {REVIEW_ABUSE_HOLD_SCOPE,MODERATION_MEDIA_SNAPSHOT_PREPARATION_SCOPE,MODERATION_MEDIA_CUTOVER_SCOPE,MODERATION_MEDIA_SCOPE,MODERATION_CHAIN_SCOPE}=await import('./nuknuk-beta-feedback-release.mjs');
+  const {DECISION_RESULT_READ_SCOPE,REVIEW_ABUSE_HOLD_SCOPE,MODERATION_MEDIA_SNAPSHOT_PREPARATION_SCOPE,MODERATION_MEDIA_CUTOVER_SCOPE,MODERATION_MEDIA_SCOPE,MODERATION_CHAIN_SCOPE}=await import('./nuknuk-beta-feedback-release.mjs');
   const workflow=await readFile(new URL('../../.github/workflows/supabase-production.yml',import.meta.url),'utf8');
   const line=workflow.split('\n').find(line=>line.includes('.isolatedResearchScope.contractVersion | IN('));
   const condition=line.match(/if jq -e '(.*)' supabase-production-plan\.json/)[1];
-  for(const [scope,count,allowed] of [[REVIEW_ABUSE_HOLD_SCOPE,1,true],[REVIEW_ABUSE_HOLD_SCOPE,0,false],[REVIEW_ABUSE_HOLD_SCOPE,2,false],[MODERATION_MEDIA_SNAPSHOT_PREPARATION_SCOPE,1,true],[MODERATION_MEDIA_SNAPSHOT_PREPARATION_SCOPE,0,false],[MODERATION_MEDIA_SNAPSHOT_PREPARATION_SCOPE,2,false],[MODERATION_MEDIA_CUTOVER_SCOPE,1,true],[MODERATION_MEDIA_CUTOVER_SCOPE,0,false],[MODERATION_MEDIA_CUTOVER_SCOPE,2,false],[MODERATION_MEDIA_SCOPE,3,true],[MODERATION_MEDIA_SCOPE,1,false],[MODERATION_MEDIA_SCOPE,2,false],[MODERATION_MEDIA_SCOPE,4,false],[MODERATION_CHAIN_SCOPE,1,true],['unknown',3,false]]) {
+  for(const [scope,count,allowed] of [[DECISION_RESULT_READ_SCOPE,1,true],[DECISION_RESULT_READ_SCOPE,0,false],[DECISION_RESULT_READ_SCOPE,2,false],[REVIEW_ABUSE_HOLD_SCOPE,1,true],[REVIEW_ABUSE_HOLD_SCOPE,0,false],[REVIEW_ABUSE_HOLD_SCOPE,2,false],[MODERATION_MEDIA_SNAPSHOT_PREPARATION_SCOPE,1,true],[MODERATION_MEDIA_SNAPSHOT_PREPARATION_SCOPE,0,false],[MODERATION_MEDIA_SNAPSHOT_PREPARATION_SCOPE,2,false],[MODERATION_MEDIA_CUTOVER_SCOPE,1,true],[MODERATION_MEDIA_CUTOVER_SCOPE,0,false],[MODERATION_MEDIA_CUTOVER_SCOPE,2,false],[MODERATION_MEDIA_SCOPE,3,true],[MODERATION_MEDIA_SCOPE,1,false],[MODERATION_MEDIA_SCOPE,2,false],[MODERATION_MEDIA_SCOPE,4,false],[MODERATION_CHAIN_SCOPE,1,true],['unknown',3,false]]) {
    const result=spawnSync('jq',['-e',condition],{input:JSON.stringify({isolatedResearchScope:{contractVersion:scope},pendingMigrations:Array(count).fill({})}),encoding:'utf8'});
    assert.equal(result.status,allowed?0:1,`${scope}/${count}: ${result.stderr}`);
   }

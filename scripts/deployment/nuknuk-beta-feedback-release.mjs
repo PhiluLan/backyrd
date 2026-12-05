@@ -15,6 +15,9 @@ export const ADMIN_PROFILE_MIGRATIONS=Object.freeze([
 export const COMMUNITY_CONTENT_SCOPE='backyrd.admin-community-content-delivery-scope@1.0';
 export const COMMUNITY_CONTENT_MIGRATION=Object.freeze({path:'supabase/migrations/20261204130840_admin_community_content_removal_v1.sql',sha256:'09e63a6fc48e1071a031ffaaada690ae2acf735922c82a8d9d85e18c8f1cb385'});
 export const COMMUNITY_CONTENT_MIGRATIONS=Object.freeze([COMMUNITY_CONTENT_MIGRATION]);
+export const DECISION_RESULT_READ_FUNCTIONS=Object.freeze(['decision-admin-diagnostic','decision-v13']);
+export const DECISION_RESULT_READ_SCOPE='backyrd.decision-completed-result-delivery-scope@1.0';
+export const DECISION_RESULT_READ_MIGRATIONS=Object.freeze([Object.freeze({path:'supabase/migrations/20261205110117_decision_completed_result_resume_v1.sql',sha256:'9746f556640d8814b898ede37f8a6437ec126c71e540ab247efd2e51d78752fc'})]);
 export const CONTEXT_V8_TIMEOUT_SCOPE='backyrd.decision-context-v8-timeout-delivery-scope@1.0';
 export const CONTEXT_V8_TIMEOUT_MIGRATIONS=Object.freeze([
  Object.freeze({path:'supabase/migrations/20261205010631_decision_context_v8_timeout_budget_v1.sql',sha256:'32f51fa1752ab567b4b7f5c2f988c6947cbe01df129466c6298258ceb5c5ce83'}),
@@ -45,7 +48,9 @@ export function validateModerationFunctionBinding(scope,functions){
    ||selected.some(f=>{const b=bindings.find(b=>b.slug===f.slug);return !/^[a-f0-9]{64}$/.test(b?.sourceSetHash??'')||b.sourceSetHash!==f.sourceSetHash||f.verifyJwt!==(f.slug==='safety-evaluate')||b.verifyJwt!==f.verifyJwt;}))throw Error('moderation_function_binding_invalid');
 }
 
-const batchDefinition=scope=>scope?.contractVersion===REVIEW_ABUSE_HOLD_SCOPE
+const batchDefinition=scope=>scope?.contractVersion===DECISION_RESULT_READ_SCOPE
+ ? {migrations:DECISION_RESULT_READ_MIGRATIONS,functions:DECISION_RESULT_READ_FUNCTIONS}
+: scope?.contractVersion===REVIEW_ABUSE_HOLD_SCOPE
  ? {migrations:REVIEW_ABUSE_HOLD_MIGRATIONS,functions:[]}
  : scope?.contractVersion===MODERATION_MEDIA_SNAPSHOT_PREPARATION_SCOPE
  ? {migrations:MODERATION_MEDIA_SNAPSHOT_PREPARATION_MIGRATIONS,functions:[],deferredMigrations:[...DEFERRED_BOOKING_MIGRATIONS,...MODERATION_MEDIA_CUTOVER_MIGRATIONS]}
@@ -128,6 +133,10 @@ export function communityContentAppliedReceipt(state,read,isAncestor){
 
 export function contextV8TimeoutAppliedReceipt(state,read,isAncestor){
  return boundedBatchAppliedReceipt(state,read,isAncestor,'decisionContextV8TimeoutRelease',CONTEXT_V8_TIMEOUT_MIGRATIONS,'decision_context_v8_timeout_applied_receipt_invalid');
+}
+
+export function decisionResultReadAppliedReceipt(state,read,isAncestor){
+ return boundedBatchAppliedReceipt(state,read,isAncestor,'decisionCompletedResultRelease',DECISION_RESULT_READ_MIGRATIONS,'decision_completed_result_applied_receipt_invalid');
 }
 
 function boundedBatchAppliedReceipt(state,read,isAncestor,key,migrations,error){

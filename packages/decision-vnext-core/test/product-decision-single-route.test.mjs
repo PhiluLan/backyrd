@@ -696,6 +696,28 @@ test("HTTP replay preserves the committed response when a later evaluation has a
   assert.equal(one.status, 200); assert.equal(two.status, 200); assert.equal(twoText, oneText);
 });
 
+test("result lookup returns the original response without understanding, evaluation, commit or learning", async () => {
+  const request=productRequest("Ruhiges Café in Zürich","result-read");
+  const input=await fixture(request,"ACTIVE"); const stored=buildDecisionProductExecution(input);
+  let reads=0; let status="PENDING";
+  const forbidden=async()=>{throw new Error("result read must not run product work");};
+  const ports={auth:{async authenticate(){return ACTOR;}},rateLimit:{async consume(){return true;}},
+    control:{timeoutMilliseconds:2000,maxRequestBytes:16384,async assertBoundary(){}},
+    understand:forbidden,evaluate:forbidden,idempotency:{commit:forbidden,async lookup(value){
+      reads++;assert.equal(value.subjectBindingHash,ACTOR.subjectBindingHash);assert.equal(value.payloadHash,contentHash(request));
+      return status==="REPLAYED"?{status,execution:stored,responseHash:contentHash(stored)}:{status};
+    }},interaction:{resolve:forbidden},learning:{contractVersion:"backyrd.user-intelligence.product-decision-learning-port@1.0",record:forbidden}};
+  const handler=createDecisionProductHttpHandler(ports);
+  const invoke=()=>handler(new Request("https://example.test",{method:"POST",headers:{authorization:"Bearer valid","x-backyrd-decision-result":"1"},body:JSON.stringify(request)}));
+  const pending=await invoke();assert.equal(pending.status,200);assert.deepEqual(await pending.json(),{contractVersion:"backyrd.decision-vnext.product-result-status@1.0",status:"PENDING",requestId:request.requestId,retryAfterMs:3000});
+  status="REPLAYED";const ready=await invoke();assert.equal(ready.status,200);assert.equal(canonicalJson(await ready.json()),canonicalJson(stored.response));
+  for(status of ["EXPIRED","CONFLICT","REQUIRES_RECHECK"]){const unavailable=await invoke();assert.equal(unavailable.status,503);assert.equal((await unavailable.json()).status,"UNAVAILABLE");}
+  assert.equal(reads,5);
+  const unauth=createDecisionProductHttpHandler({...ports,auth:{async authenticate(){return null;}}});
+  assert.equal((await unauth(new Request("https://example.test",{method:"POST",headers:{authorization:"Bearer invalid","x-backyrd-decision-result":"1"},body:JSON.stringify(request)}))).status,401);
+  assert.equal(reads,5);
+});
+
 test("Emergency-OFF during evaluation suppresses output and later writes", async () => {
   const request = productRequest("Ruhiges Café in Zürich", "midflight-off");
   const evaluated = await fixture(request, "ACTIVE");
