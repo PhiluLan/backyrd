@@ -27,6 +27,8 @@ begin
   end loop;
   if not v_abuse then continue;end if;
   v_target:=v_clause ~ '(^|[^[:alnum:]])(du|ihr|sie|er|alle|alles|der|die|dieser|diese|das)[[:space:]]+.{0,60}(bist|seid|seit|sind|ist|wart|war|waere|waeren)([^[:alnum:]]|$)'
+   or v_clause ~ ('^[[:space:]]*(du|ihr|euch)[[:space:]]+((alle|verdammte|verdammten)[[:space:]]+)?'||v_spelled||'([^[:alnum:]]|$)')
+   or v_clause ~ ('^[[:space:]]*'||v_spelled||'[[:space:].]*$')
    or v_clause ~ '(^|[^[:alnum:]])(kellner|kellnerin|bedienung|personal|mitarbeiter|mitarbeiterin|mitarbeiterinnen|besitzer|besitzerin|betreiber|betreiberin|chef|chefin|team)([^[:alnum:]]|$)';
   if v_target then return true;end if;
  end loop;

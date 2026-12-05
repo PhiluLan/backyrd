@@ -801,11 +801,13 @@ try {
     assert.equal(await page.getByText("Dein Moment ist geteilt.",{exact:true}).count(),0);
     await page.getByRole("button",{name:status === "PENDING_REVIEW" ? "Prüfung ansehen" : "Safety Center öffnen",exact:true}).waitFor();
     assert.equal(momentPublishes,before+1,"status failure must not duplicate the committed review");
+    if (process.env.BACKYRD_PRODUCT_SCREENSHOT_DIR) await page.screenshot({path:`${process.env.BACKYRD_PRODUCT_SCREENSHOT_DIR}/review-${status.toLowerCase()}-390.png`});
     if (status === "PENDING_REVIEW") {
       await page.getByRole("button",{name:"Prüfung ansehen",exact:true}).click();
       await page.getByText("In Prüfung",{exact:true}).waitFor();
       await page.getByText("Noch nicht öffentlich · menschliche Prüfung steht aus",{exact:true}).waitFor();
       assert.equal(await page.getByText("Entschieden",{exact:true}).count(),0);
+      if (process.env.BACKYRD_PRODUCT_SCREENSHOT_DIR) await page.screenshot({path:`${process.env.BACKYRD_PRODUCT_SCREENSHOT_DIR}/review-safety-pending-390.png`});
       await page.goto(appUrl,{waitUntil:"domcontentloaded"});
     } else await page.getByRole("button",{name:"Zur Startseite",exact:true}).click();
     await page.getByRole("textbox",{name:"Was willst du machen?",exact:true}).waitFor();

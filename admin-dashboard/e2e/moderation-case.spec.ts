@@ -64,10 +64,11 @@ test('Bildbelege müssen tatsächlich geladen sein; private Vorschau nutzt keine
  await expect.poll(()=>image.evaluate((img:HTMLImageElement)=>img.complete&&img.naturalWidth>0)).toBe(true);await expect(save).toBeEnabled();expect(storageSigns).toBe(0);expect(writes).toHaveLength(0);
 });
 
-test('Zurückgehaltene Beleidigung zeigt menschliche Prüfung statt Veröffentlichung',async({page})=>{
+test('Zurückgehaltene Beleidigung zeigt menschliche Prüfung statt Veröffentlichung',async({page},info)=>{
  await page.setViewportSize({width:390,height:844});await setup(page,false,true);
  await page.goto(`/safety-integrity/${caseId}`);
  await expect(page.getByText('Automatisch zurückgehalten',{exact:true})).toBeVisible();
+ await page.screenshot({path:info.outputPath('held-review-390.png'),fullPage:true});
  await expect(page.getByRole('button',{name:'Entscheidung speichern',exact:true})).toBeVisible();
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
 });
