@@ -10,7 +10,7 @@ import { NOV14_ADMIN_MIGRATIONS, NOV16_EAT_MIGRATIONS } from "./preapplied-admin
 import { moodLearningAppliedReceipt, nuknukFailureAppliedReceipt, spotKnowledgeAppliedReceipt, adminFeedbackInboxAppliedReceipt, DECISION_FEEDBACK_IDENTITY_SCOPE, DECISION_FEEDBACK_IDENTITY_MIGRATION, decisionFeedbackIdentityAppliedReceipt, nuknukActivityAppliedReceipt, scopeNuknukActivityMigrations, analyticsPageviewsAppliedReceipt, scopeAnalyticsPageviewsMigrations, ANALYTICS_PAGEVIEWS_MIGRATION, spotSearchFreshnessAppliedReceipt, baselPlaceSourcesAppliedReceipt, baselOvertureAppliedReceipt, worldResearchBatchesAppliedReceipt, baselPlaceImportCreateAppliedReceipt, spotCategoryApprovalAppliedReceipt, spotCrawlerAppliedReceipt, crawlerApprovalAppliedReceipt, crawlerBasicsAppliedReceipt, crawlerShortlistAppliedReceipt, crawlerVisitAppliedReceipt, decisionContextTimeoutAppliedReceipt, decisionProductFeedbackAppliedReceipt } from "./isolated-research-migration.mjs";
 import { betaSocialAppliedReceipt, scopeBetaSocialMigrations, BETA_SOCIAL_FUNCTIONS, ANALYTICS_PRIVACY_REPAIR_MIGRATION, analyticsPrivacyAppliedReceipt, betaSecurityAppliedReceipt, scopeBetaSecurityMigrations, seasonalEventAppliedReceipt, scopeSeasonalEventMigrations, regionalDecisionAppliedReceipt, scopeRegionalDecisionMigrations, AREA_RESERVATION_MIGRATION, areaReservationAppliedReceipt, ADMIN_CATEGORY_MIGRATION, adminCategoryAppliedReceipt, researchAppliedReceipt, scopeResearchMigrations, scopeVoltaMigrations, voltaAppliedReceipt, RESEARCH_SAFETY_MIGRATION, RESEARCH_RHASSOUL_MIGRATION, researchRhassoulAppliedReceipt, RESEARCH_SAFETY_DEFERRED_FUNCTION_CHANGES } from "./isolated-research-migration.mjs";
 
-import { moderationMediaCutoverAppliedReceipt, moderationMediaAppliedReceipt, moderationChainAppliedReceipt, validateModerationFunctionBinding, contextV8TimeoutAppliedReceipt, communityContentAppliedReceipt, adminProfileAppliedReceipt, scopeBetaFeedbackMigrations, betaFeedbackAppliedReceipt } from './nuknuk-beta-feedback-release.mjs';
+import { MODERATION_MEDIA_CUTOVER_SCOPE, MODERATION_MEDIA_CUTOVER_MIGRATIONS, moderationMediaSnapshotPreparationAppliedReceipt, moderationMediaCutoverAppliedReceipt, moderationMediaAppliedReceipt, moderationChainAppliedReceipt, validateModerationFunctionBinding, contextV8TimeoutAppliedReceipt, communityContentAppliedReceipt, adminProfileAppliedReceipt, scopeBetaFeedbackMigrations, betaFeedbackAppliedReceipt } from './nuknuk-beta-feedback-release.mjs';
 
 const sha256 = (value) => createHash("sha256").update(value).digest("hex");
 const HASH = /^[0-9a-f]{64}$/;
@@ -645,6 +645,8 @@ export const buildProductionPlan = ({ repo, baseSha, headSha }) => {
     try{git(repo,["merge-base","--is-ancestor",source,headSha]);return true;}catch{return false;}
   });
   if(appliedModerationChain)for(const m of appliedModerationChain.migrations)preappliedPaths.add(m.path);
+  const appliedMediaSnapshotPreparation=moderationMediaSnapshotPreparationAppliedReceipt(state,head.read,source=>{try{git(repo,["merge-base","--is-ancestor",source,headSha]);return true;}catch{return false;}});
+  if(appliedMediaSnapshotPreparation)for(const m of appliedMediaSnapshotPreparation.migrations)preappliedPaths.add(m.path);
   const appliedMediaCutover=moderationMediaCutoverAppliedReceipt(state,head.read,source=>{try{git(repo,["merge-base","--is-ancestor",source,headSha]);return true;}catch{return false;}});
   if(appliedMediaCutover)for(const m of appliedMediaCutover.migrations)preappliedPaths.add(m.path);
   const appliedModerationMedia=moderationMediaAppliedReceipt(state,head.read,source=>{
@@ -659,8 +661,8 @@ export const buildProductionPlan = ({ repo, baseSha, headSha }) => {
   if (authority?.spotKnowledgeDeliveryScope && (["nuknukActivityDeliveryScope", "codeOnlyDeliveryScope", "analyticsPageviewsDeliveryScope", "isolatedResearchMigrationScope", "isolatedVoltaMigrationScope", "betaSocialDeliveryScope", "betaSecurityDeliveryScope", "seasonalEventDeliveryScope", "regionalDecisionDeliveryScope", "weatherContextDeliveryScope"].some(key => authority[key]))) throw new Error("spot_knowledge_release_scope_conflict");
   const nuknukActivityScope = authority?.spotKnowledgeDeliveryScope ?? authority?.nuknukActivityDeliveryScope ?? null;
   const analyticsPageviewsScope = authority?.analyticsPageviewsDeliveryScope ?? null;
-  const betaFeedbackScope = authority?.moderationMediaCutoverDeliveryScope ?? authority?.moderationMediaDeliveryScope ?? authority?.moderationChainDeliveryScope ?? authority?.decisionContextV8TimeoutDeliveryScope ?? authority?.adminCommunityContentDeliveryScope ?? authority?.adminProfileDeliveryScope ?? authority?.nuknukBetaFeedbackDeliveryScope ?? null;
-  if([authority?.moderationMediaCutoverDeliveryScope,authority?.moderationMediaDeliveryScope,authority?.moderationChainDeliveryScope,authority?.decisionContextV8TimeoutDeliveryScope,authority?.adminCommunityContentDeliveryScope,authority?.adminProfileDeliveryScope,authority?.nuknukBetaFeedbackDeliveryScope].filter(Boolean).length>1)throw Error("admin_profile_release_scope_conflict");
+  const betaFeedbackScope = authority?.moderationMediaSnapshotPreparationDeliveryScope ?? authority?.moderationMediaCutoverDeliveryScope ?? authority?.moderationMediaDeliveryScope ?? authority?.moderationChainDeliveryScope ?? authority?.decisionContextV8TimeoutDeliveryScope ?? authority?.adminCommunityContentDeliveryScope ?? authority?.adminProfileDeliveryScope ?? authority?.nuknukBetaFeedbackDeliveryScope ?? null;
+  if([authority?.moderationMediaSnapshotPreparationDeliveryScope,authority?.moderationMediaCutoverDeliveryScope,authority?.moderationMediaDeliveryScope,authority?.moderationChainDeliveryScope,authority?.decisionContextV8TimeoutDeliveryScope,authority?.adminCommunityContentDeliveryScope,authority?.adminProfileDeliveryScope,authority?.nuknukBetaFeedbackDeliveryScope].filter(Boolean).length>1)throw Error("admin_profile_release_scope_conflict");
   if (betaFeedbackScope && ["spotKnowledgeDeliveryScope", "nuknukActivityDeliveryScope", "codeOnlyDeliveryScope", "analyticsPageviewsDeliveryScope", "isolatedResearchMigrationScope", "isolatedVoltaMigrationScope", "betaSocialDeliveryScope", "betaSecurityDeliveryScope", "seasonalEventDeliveryScope", "regionalDecisionDeliveryScope", "weatherContextDeliveryScope"].some(key => authority[key])) throw new Error("nuknuk_beta_feedback_release_scope_conflict");
   const boundedFunctionScope = betaFeedbackScope ?? analyticsPageviewsScope ?? nuknukActivityScope ?? codeOnlyScope;
   const functionReceipts = [boundedFunctionScope?.existingFunctionReceipt, boundedFunctionScope?.researchWorkerReceipt,boundedFunctionScope?.preservedProductFunctionReceipt];
@@ -829,8 +831,10 @@ export const buildProductionPlan = ({ repo, baseSha, headSha }) => {
     // This approved migration predates the remote tip. Only the exact isolated
     // scope may insert it; the CLI dry-run must still match the single SQL file.
     migrationPushFlags: isolatedResearchScope
-      && [AREA_RESERVATION_MIGRATION, ANALYTICS_PAGEVIEWS_MIGRATION]
+      && ([AREA_RESERVATION_MIGRATION, ANALYTICS_PAGEVIEWS_MIGRATION]
         .some(migration => JSON.stringify(pendingMigrations) === JSON.stringify([migration]))
+        || (appliedMediaSnapshotPreparation && isolatedResearchScope.contractVersion === MODERATION_MEDIA_CUTOVER_SCOPE
+          && JSON.stringify(pendingMigrations) === JSON.stringify(MODERATION_MEDIA_CUTOVER_MIGRATIONS)))
       ? ["--include-all"] : [],
     deferredMigrations,
     appliedBetaSecurity,
@@ -848,7 +852,7 @@ export const buildProductionPlan = ({ repo, baseSha, headSha }) => {
     appliedCrawlerApproval,
     appliedCrawlerBasics,
     appliedCrawlerShortlist,
-    appliedCrawlerVisit, appliedDecisionContextTimeout, appliedDecisionProductFeedback, appliedDecisionFeedbackIdentity, appliedAdminFeedbackInbox, appliedSpotKnowledge, appliedBetaFeedback, appliedNuknukFailure, appliedMoodLearning, appliedContextV8Timeout, appliedModerationChain, appliedModerationMedia,
+    appliedCrawlerVisit, appliedDecisionContextTimeout, appliedDecisionProductFeedback, appliedDecisionFeedbackIdentity, appliedAdminFeedbackInbox, appliedSpotKnowledge, appliedBetaFeedback, appliedNuknukFailure, appliedMoodLearning, appliedContextV8Timeout, appliedModerationChain, appliedModerationMedia, appliedMediaSnapshotPreparation,
     appliedSeasonalEvent,
     appliedAreaReservation,
     isolatedResearchScope: isolatedResearchScope ?? null,

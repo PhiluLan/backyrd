@@ -205,3 +205,27 @@ test('media cutover permits exactly one migration and its two measured safety fu
  assert.throws(()=>moderationMediaCutoverAppliedReceipt({supabase:{moderationMediaCutoverRelease:receipt}},read,()=>false),/receipt_invalid/);
  assert.throws(()=>moderationMediaCutoverAppliedReceipt({supabase:{moderationMediaCutoverRelease:receipt}},()=>Buffer.from('changed'),()=>true),/receipt_invalid/);
 });
+
+
+test('snapshot preparation applies only forward DDL, physically deferring immutable cutover and Booking',async()=>{
+ const {MODERATION_MEDIA_SNAPSHOT_PREPARATION_SCOPE:SCOPE,MODERATION_MEDIA_SNAPSHOT_PREPARATION_MIGRATIONS:SQL,MODERATION_MEDIA_CUTOVER_MIGRATIONS:CUTOVER,moderationMediaSnapshotPreparationAppliedReceipt:applied}=await import('./nuknuk-beta-feedback-release.mjs');
+ const deferred=[...DEFERRED_BOOKING_MIGRATIONS,...CUTOVER];
+ const candidate={...structuredClone(scope),contractVersion:SCOPE,migrations:SQL,functions:[],deferredMigrations:deferred};
+ const input=()=>({scope:structuredClone(candidate),baseSha:scope.baseSha,pending:[...deferred,...SQL],deployFunctions:[],authDeploy:false,retiredFunctions:[]});
+ const selected=scopeBetaFeedbackMigrations(input());
+ assert.deepEqual(selected.pendingMigrations,SQL);assert.deepEqual(selected.deferredMigrations,deferred);
+ const output=mkdtempSync(join(tmpdir(),'media-snapshot-preparation-'));
+ prepareResearchMigrationWorkspace({...selected,baseSha:scope.baseSha,deployFunctions:[],authConfig:{deploy:false}},new URL('../..',import.meta.url).pathname,output);
+ for(const m of deferred)assert.equal(existsSync(join(output,m.path)),false);
+ for(const m of SQL)assert.equal(createHash('sha256').update(readFileSync(join(output,m.path))).digest('hex'),m.sha256);
+ for(const mutate of [v=>v.scope.deferredMigrations.pop(),v=>v.pending.pop(),v=>v.pending[4]={...v.pending[4],sha256:'0'.repeat(64)},v=>v.pending.push(ADMIN_PROFILE_MIGRATIONS[0]),v=>v.scope.migrations[0]={...v.scope.migrations[0],sha256:'0'.repeat(64)},v=>v.deployFunctions.push('safety-evaluate'),v=>v.authDeploy=true,v=>v.retiredFunctions.push('content-media')]){
+  const bad=input();mutate(bad);assert.throws(()=>scopeBetaFeedbackMigrations(bad),/delivery_scope_invalid/);
+ }
+ const receipt={status:'APPLIED_AND_VERIFIED',migrations:SQL,sourceSha:'c'.repeat(40),deploymentRunId:1,manifestHash:'d'.repeat(64)};
+ const read=path=>readFileSync(new URL('../../'+path,import.meta.url));
+ assert.equal(applied({},read,()=>true),null);assert.deepEqual(applied({supabase:{moderationMediaSnapshotPreparationRelease:receipt}},read,()=>true),receipt);
+ assert.throws(()=>applied({supabase:{moderationMediaSnapshotPreparationRelease:receipt}},read,()=>false),/receipt_invalid/);
+ assert.throws(()=>applied({supabase:{moderationMediaSnapshotPreparationRelease:receipt}},()=>Buffer.from('drift'),()=>true),/receipt_invalid/);
+ const active=authority.moderationMediaSnapshotPreparationDeliveryScope;
+ if(active){assert.deepEqual(active.migrations,SQL);assert.deepEqual(authority.additiveProductMigrationScope.migrations,SQL);assert.equal(verifiedBetaFeedbackRecovery({...selected,deployFunctions:[]},authority.additiveProductMigrationScope,SQL),true);}
+});

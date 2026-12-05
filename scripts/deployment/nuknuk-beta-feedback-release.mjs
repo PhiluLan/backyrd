@@ -19,6 +19,8 @@ export const CONTEXT_V8_TIMEOUT_SCOPE='backyrd.decision-context-v8-timeout-deliv
 export const CONTEXT_V8_TIMEOUT_MIGRATIONS=Object.freeze([
  Object.freeze({path:'supabase/migrations/20261205010631_decision_context_v8_timeout_budget_v1.sql',sha256:'32f51fa1752ab567b4b7f5c2f988c6947cbe01df129466c6298258ceb5c5ce83'}),
 ]);
+export const MODERATION_MEDIA_SNAPSHOT_PREPARATION_SCOPE='backyrd.moderation-media-snapshot-preparation-scope@1.0';
+export const MODERATION_MEDIA_SNAPSHOT_PREPARATION_MIGRATIONS=Object.freeze([Object.freeze({path:'supabase/migrations/20261205085919_preserve_moderation_snapshots_on_media_alias_updates_v1.sql',sha256:'85b66acb3e8c4f148c3cd7523209a9183d55128a5ff33c4ebe1a7a15558fe6cf'})]);
 export const MODERATION_MEDIA_CUTOVER_SCOPE='backyrd.moderation-media-cutover-scope@1.0';
 export const MODERATION_MEDIA_CUTOVER_FUNCTIONS=Object.freeze(['safety-evaluate','safety-image-worker']);
 export const MODERATION_MEDIA_CUTOVER_MIGRATIONS=Object.freeze([Object.freeze({path:'supabase/migrations/20261205063250_activate_protected_media_delivery_v1.sql',sha256:'4851109222da722bfdb477a2809285acf4f02519ad5db55657dd68b90c74d055'})]);
@@ -41,7 +43,9 @@ export function validateModerationFunctionBinding(scope,functions){
    ||selected.some(f=>{const b=bindings.find(b=>b.slug===f.slug);return !/^[a-f0-9]{64}$/.test(b?.sourceSetHash??'')||b.sourceSetHash!==f.sourceSetHash||f.verifyJwt!==(f.slug==='safety-evaluate')||b.verifyJwt!==f.verifyJwt;}))throw Error('moderation_function_binding_invalid');
 }
 
-const batchDefinition=scope=>scope?.contractVersion===MODERATION_MEDIA_CUTOVER_SCOPE
+const batchDefinition=scope=>scope?.contractVersion===MODERATION_MEDIA_SNAPSHOT_PREPARATION_SCOPE
+ ? {migrations:MODERATION_MEDIA_SNAPSHOT_PREPARATION_MIGRATIONS,functions:[],deferredMigrations:[...DEFERRED_BOOKING_MIGRATIONS,...MODERATION_MEDIA_CUTOVER_MIGRATIONS]}
+ : scope?.contractVersion===MODERATION_MEDIA_CUTOVER_SCOPE
  ? {migrations:MODERATION_MEDIA_CUTOVER_MIGRATIONS,functions:MODERATION_MEDIA_CUTOVER_FUNCTIONS}
  : scope?.contractVersion===MODERATION_MEDIA_SCOPE
  ? {migrations:MODERATION_MEDIA_MIGRATIONS,functions:MODERATION_MEDIA_FUNCTIONS}
@@ -79,13 +83,13 @@ export function scopeBetaFeedbackMigrations({ pending, scope, baseSha, deployFun
     || scope.baseSha !== baseSha || authDeploy || retiredFunctions.length
     || !equal(scope.migrations, definition.migrations)
     || !equal(scope.functions, definition.functions) || !equal(deployFunctions, definition.functions)
-    || !equal(scope.deferredMigrations, DEFERRED_BOOKING_MIGRATIONS)
+    || !equal(scope.deferredMigrations, definition.deferredMigrations ?? DEFERRED_BOOKING_MIGRATIONS)
     || !Number.isSafeInteger(scope.backupRunId) || scope.backupRunId < 1
     || !hasNuknukActivityRestoreIdentity(scope.restoreDrill)
-    || !equal(rows(pending), rows([...DEFERRED_BOOKING_MIGRATIONS, ...definition.migrations]))) {
+    || !equal(rows(pending), rows([...(definition.deferredMigrations ?? DEFERRED_BOOKING_MIGRATIONS), ...definition.migrations]))) {
     throw new Error('nuknuk_beta_feedback_delivery_scope_invalid');
   }
-  return { pendingMigrations: definition.migrations, deferredMigrations: DEFERRED_BOOKING_MIGRATIONS, isolatedResearchScope: scope };
+  return { pendingMigrations: definition.migrations, deferredMigrations: definition.deferredMigrations ?? DEFERRED_BOOKING_MIGRATIONS, isolatedResearchScope: scope };
 }
 
 export function verifiedBetaFeedbackRecovery(plan, additive, migrations) {
@@ -95,7 +99,7 @@ export function verifiedBetaFeedbackRecovery(plan, additive, migrations) {
     && !plan.authDeploy && !plan.authConfig?.deploy && !(plan.retiredFunctions ?? []).length
     && equal(scope.functions, definition.functions) && equal(plan.deployFunctions, definition.functions)
     && equal(migrations, definition.migrations) && equal(scope.migrations, migrations)
-    && equal(scope.deferredMigrations, DEFERRED_BOOKING_MIGRATIONS)
+    && equal(scope.deferredMigrations, definition.deferredMigrations ?? DEFERRED_BOOKING_MIGRATIONS)
     && additive?.restoreDrillStatus === 'ISOLATED_DATABASE_AND_MEDIA_RESTORE_PASS'
     && hasNuknukActivityRestoreIdentity(scope.restoreDrill)
     && equal(additive.restoreDrillReceipt, scope.restoreDrill);
@@ -143,4 +147,8 @@ export function moderationMediaAppliedReceipt(state,read,isAncestor){
 
 export function moderationMediaCutoverAppliedReceipt(state,read,isAncestor){
  return boundedBatchAppliedReceipt(state,read,isAncestor,'moderationMediaCutoverRelease',MODERATION_MEDIA_CUTOVER_MIGRATIONS,'moderation_media_cutover_applied_receipt_invalid');
+}
+
+export function moderationMediaSnapshotPreparationAppliedReceipt(state,read,isAncestor){
+ return boundedBatchAppliedReceipt(state,read,isAncestor,'moderationMediaSnapshotPreparationRelease',MODERATION_MEDIA_SNAPSHOT_PREPARATION_MIGRATIONS,'moderation_media_snapshot_preparation_applied_receipt_invalid');
 }

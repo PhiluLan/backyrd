@@ -312,3 +312,25 @@ legacy flags continue to require true. Bundles, active status, minimum version,
 non-deploy scope and all research-worker receipts remain enforced. Actual jq
 positive/negative fixtures exercise the shell expression. No runtime, SQL or
 policy bytes change; this is not permission to bypass the guard or change modes.
+
+### Transport-only snapshot preservation (preparation, not yet deployed)
+
+The media cutover `20261205063250` remains immutable and unapplied. A read-only
+preflight found historical profile/Review captures whose text differs from the
+current collector. Replacing only their image address must not refresh those
+captures, replay a mirror, enqueue embeddings, or supersede human decisions.
+`20261205085919` therefore adds a private, fail-closed transport comparator to
+the eight existing source hooks. It compares every other source column and the
+parsed bucket, immutable path and original reference. Social attachments retain
+the collector's storage-path precedence; parent/order/source changes remain real
+edits. Inserts, deletes and actual edits keep their existing moderation paths.
+No rows are backfilled by this preparation.
+
+Delivery is two bounded releases: first this one forward migration with the
+unchanged cutover and four Booking migrations physically excluded; after its
+actual applied receipt, the original cutover may be inserted with the sealed
+`--include-all` flag. Its dry-run must still identify that exact single file.
+This is not a failed-migration correction and creates no rollback claim. The
+prior deployment attempt stopped before mutation on a gateway-mode guard.
+The new SQL acceptance uses transactional synthetic historical snapshots and a
+human hold; production user content is never rewritten merely to pass preflight.
