@@ -192,7 +192,7 @@ function materializeCandidate(candidate: RankedCandidate): RankableCandidate {
   const assessment = candidate.assessment;
   const reasons: ProductReason[] = [
     ...assessment.reasons.map((item) => ({ code: item.reasonCode, domain: reasonDomain(item.domain), sourceHash: item.sourceHash, statement: item.statementDe, confirmed: item.confirmed })),
-    { code: "product-ranking-policy-v9", domain: "RANKING", sourceHash: DECISION_PRODUCT_RANKING_POLICY.policyHash, statement: "Zuerst zählen belegte Eignung und der Wunsch für diesen Moment; persönliche Vorlieben kommen danach.", confirmed: true },
+    { code: "product-ranking-policy-v10", domain: "RANKING", sourceHash: DECISION_PRODUCT_RANKING_POLICY.policyHash, statement: "Zuerst zählen belegte Eignung und der Wunsch für diesen Moment; persönliche Vorlieben kommen danach.", confirmed: true },
     ...(candidate.comparativeReason ? [candidate.comparativeReason] : []),
   ];
   return DecisionProductCandidateSchema.parse(withContentHash({
@@ -260,7 +260,16 @@ export function buildDecisionProductExecution(input: DecisionProductBuildInput):
   const ranked = rows.filter(candidate => !directionMissing && !missingDirection(candidate) && !candidate.assessment.reasons.some(reason =>
     reason.reasonCode === "librarian-experience-not-proven"));
   const matchingEventVenues = new Set(ranked.filter(c=>c.presentation.event && rankable(c,situationalIds) && c.coreIntentCoverage === "CONFIRMED").flatMap(c=>c.presentation.event?.venueSpotId ? [c.presentation.event.venueSpotId] : []));
-  const eligible = ranked.filter((candidate) => rankable(candidate, situationalIds) && !matchingEventVenues.has(candidate.spotId));
+  const eligibleByDuties = ranked.filter((candidate) => rankable(candidate, situationalIds) && !matchingEventVenues.has(candidate.spotId));
+  // For a standalone coffee visit, fewer proven cafe experiences are better
+  // than filling the window with restaurants that also serve coffee. This is
+  // a selection preference, never an invented hard user constraint. Other
+  // explicit purposes and mixed alternatives keep their original selection.
+  const dedicatedCoffee = (candidate: RankedCandidate) => candidate.assessment.reasons.some(reason =>
+    reason.reasonCode === "primary-purpose-coffee" && reason.confirmed);
+  const preferCafeExperiences = evaluation.limitations.includes("LIBRARIAN_STANDALONE_COFFEE_SELECTION")
+    && eligibleByDuties.some(dedicatedCoffee);
+  const eligible = preferCafeExperiences ? eligibleByDuties.filter(dedicatedCoffee) : eligibleByDuties;
   // A recurring series occupies one card. Prefer the best supported matching
   // occurrence, then its nearest date, rather than a neutral UUID tie-breaker.
   const series = new Map<string, RankedCandidate>();
@@ -296,12 +305,14 @@ export function buildDecisionProductExecution(input: DecisionProductBuildInput):
   const fallbackChoices = hasOpenWeather ? weatherBranches : pizzaOffers.length ? pizzaOffers
     : hasDepartureConstraint ? nearDeparture : dinnerWithOpenCuisine.length ? dinnerWithOpenCuisine
       : provisionalVisits.length ? provisionalVisits : ranked.filter(candidate => !rankable(candidate, situationalIds));
+  // The evaluator's selection context is not an uncertainty to show the user.
+  const publicLimitations = evaluation.limitations.filter(code => code !== "LIBRARIAN_STANDALONE_COFFEE_SELECTION");
   const previouslyPresented = new Set(request.previouslyPresentedCandidateIds);
   const firstUnseenIndex = available.findIndex((candidate) => !previouslyPresented.has(candidate.spotId));
   const maxWindowSize = firstUnseenIndex < 0 ? 0 : Math.min(PRODUCT_PRESENTATION_WINDOW, available.length - firstUnseenIndex);
   for (let windowSize = maxWindowSize; windowSize >= (maxWindowSize === 0 ? 0 : 1); windowSize -= 1) {
     const selected = firstUnseenIndex < 0 ? fallbackChoices.slice(0, PRODUCT_PRESENTATION_WINDOW)
-      : ranked.length <= PRODUCT_PRESENTATION_WINDOW && windowSize === maxWindowSize && !matchingEventVenues.size && !occurrencesCollapsed ? ranked
+      : ranked.length <= PRODUCT_PRESENTATION_WINDOW && windowSize === maxWindowSize && !matchingEventVenues.size && !occurrencesCollapsed && !preferCafeExperiences ? ranked
         : available.slice(firstUnseenIndex, firstUnseenIndex + windowSize);
     const candidates = selected.map(materializeCandidate);
     const primary = firstUnseenIndex < 0 ? null : available[firstUnseenIndex];
@@ -309,7 +320,7 @@ export function buildDecisionProductExecution(input: DecisionProductBuildInput):
       contractVersion: PRODUCT_DECISION_VERSIONS.response, status: "AVAILABLE" as const, decisionId, requestHash, envelopeHash: envelope.envelopeHash,
       rankingPolicyVersion: PRODUCT_DECISION_VERSIONS.rankingPolicy, rankingPolicyHash: DECISION_PRODUCT_RANKING_POLICY.policyHash,
       interpretation: evaluation.interpretation, ...(clarification ? { clarification } : {}), primaryCandidateId: primary?.spotId ?? null, candidates,
-      limitations: candidates.filter((candidate) => rankable(candidate, situationalIds)).length < available.length ? [...evaluation.limitations, "CANDIDATE_WINDOW_LIMITED"] : evaluation.limitations,
+      limitations: candidates.filter((candidate) => rankable(candidate, situationalIds)).length < available.length ? [...publicLimitations, "CANDIDATE_WINDOW_LIMITED"] : publicLimitations,
       alternative: { requested: request.alternativeRequested, selectedCandidateId: request.alternativeRequested ? primary?.spotId ?? null : null, negativeSignalProduced: false as const },
       reject: { candidateIds: request.rejectedCandidateIds, contextualOnly: true as const, worldFactProduced: false as const },
       personalization: { state: projection.status, neutralReason: projection.neutralReason, projectionHash: projection.projectionHash },
