@@ -1474,6 +1474,39 @@
     "technicalStatus": "SHIPPED_PRODUCT_VERIFIED",
     "productionVerified": true,
     "latestPublishedIos": {
+      "sourceSha": "bfbaae166a1ebc1c0b022ca7ff8a88602b6bc357",
+      "runtimeVersion": "1.1.2",
+      "channel": "production",
+      "otaGroupId": "b14f51c2-629a-4e1d-a7ad-a076e6483416",
+      "iosUpdateId": "01a24508-1925-7263-a5ca-c9649fd18ac1",
+      "certificationRunId": 47491537449,
+      "manifestHash": "965905498527c4f56ee56d28b9a9fda9dd65c671a9b2ccec0e08ee49e87cc98b",
+      "technicalStatus": "PUBLISHED_CERTIFIED_ARTIFACT",
+      "installedDeviceVerified": false,
+      "servedBundleMatchesCertifiedArtifact": true,
+      "productionPublicConfigurationVerified": true,
+      "allManifestAssetsCertified": 52,
+      "servedHermesSha256": "dbf578635f1673df95caa108df3ebc6560f2c17e32e2e983e7ce2d15e0a48900",
+      "servedHermesBytes": 5632236,
+      "relatedWebDeployments": [
+        {
+          "surface": "ADMIN",
+          "deploymentId": 8305533977,
+          "sourceSha": "bfbaae166a1ebc1c0b022ca7ff8a88602b6bc357",
+          "status": "SUCCESS",
+          "url": "https://backyrd-intelligence-5jcwxf45i-backyrd.vercel.app"
+        },
+        {
+          "surface": "PUBLIC_OWNER_WEB",
+          "deploymentId": 8305513067,
+          "sourceSha": "bfbaae166a1ebc1c0b022ca7ff8a88602b6bc357",
+          "status": "SUCCESS",
+          "url": "https://backyrd-e1sgnuiyi-backyrd.vercel.app"
+        }
+      ],
+      "note": "Compatible protected image transport in Mobile, Owner/Public Web and Admin previews. Published with skip-bundler from the exact certified artifact; public Production manifest, every asset identity and delivered Hermes bytes/configuration independently verified using Expo asset-request protocol headers. No bucket privacy/key cutover, Supabase deployment, training or physical-device acceptance."
+    },
+    "completedSearchContextRecoveryIosRelease": {
       "sourceSha": "0ae8f428fb4ce943bee7bc3e82e634fb856357f1",
       "runtimeVersion": "1.1.2",
       "channel": "production",

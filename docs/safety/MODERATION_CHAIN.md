@@ -218,3 +218,34 @@ transport must not invent ownership or change its moderation snapshot. Verify
 original-reference identity for backfills and pending Spot-photo deletion jobs.
 Neither these client changes nor the preparation receipt proves old public/signed
 Storage URLs have been revoked.
+
+## Actual compatible-client publication (2026-12-05)
+
+Client PR #878 passed Risk 47489910487 and merged as `e6c251a0` (Main Risk
+47490368012 SUCCESS). Its first manual OTA certificate 47490386330 failed on an
+obsolete synthetic own-project image URL; no OTA was published from that failure.
+Harness-only PR #879 retained the startup/splash assertions and moved its fixtures
+to valid Storage references and the protected gateway. The complete real local
+Expo-export journey passed; PR Risk 47491274681 and exact Main Risk 47491526810
+then succeeded. No application or authorization criterion was relaxed.
+
+Exact source `bfbaae166a1ebc1c0b022ca7ff8a88602b6bc357` passed manual IOS_OTA
+certification 47491537449. Fully verified manifest:
+`965905498527c4f56ee56d28b9a9fda9dd65c671a9b2ccec0e08ee49e87cc98b`.
+It was published with `--skip-bundler`, Production environment/channel, iOS 1.1.2:
+group `b14f51c2-629a-4e1d-a7ad-a076e6483416`, update
+`01a24508-1925-7263-a5ca-c9649fd18ac1`.
+
+The public Production endpoint returns this exact update/runtime. All 52 asset
+identities belong to the sealed artifact. Using the protocol-provided asset request
+headers, the actually downloaded 5,632,236-byte Hermes bundle matches the certified
+bytes (SHA-256 `dbf578635f1673df95caa108df3ebc6560f2c17e32e2e983e7ce2d15e0a48900`).
+Production public configuration matches both manifest and bundle. No ephemeral
+asset-authorization headers are committed. Both Production Web deployments from
+this same source succeeded: Admin 8305533977 and Public/Owner 8305513067.
+
+`mobile.latestPublishedIos` records this delivery; its previous search-context
+recovery receipt is preserved separately. This updates compatible rendering, not
+Storage privacy/signing keys or automatic shadow enforcement. Advanced moderation
+evidence signing and legacy/cutover acceptance remain separate follow-up work.
+Physical iPhone installation and authenticated Consumer replay remain unverified.
