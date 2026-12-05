@@ -2236,7 +2236,62 @@
       ],
       "scope": "For standalone coffee visits, select eligible independent cafe experiences without filling their result window with incidental restaurant coffee. Explicit restaurants, non-food mixed visits, meal alternatives and every hard gate retain authority. No independent eligible cafe leaves existing alternatives available. Internal selection context is not emitted as a public uncertainty. Model, prompt, adapter, user preferences, current App/OTA and completed App-switch recovery remain unchanged."
     },
-    "additiveProductMigrationScope": {
+    "adminModerationInboxRelease": {
+      "schemaVersion": "backyrd.admin-moderation-inbox-release@1",
+      "status": "APPLIED_AND_VERIFIED",
+      "sourceSha": "d918c1669dee89608f456951f62362e3a66e11af",
+      "pr": 893,
+      "prRiskGateRunId": 47540564410,
+      "mainRiskGateRunId": 47541502224,
+      "certificationRunId": 47541521901,
+      "deploymentRunId": 47542516953,
+      "manifestHash": "168f609279f6985f7d00c1db082d8a75d4adf565ebc51e192c09867573ee506c",
+      "auditHash": "661a4b65bd817b4799733f0d3b48e8806f59a3213a642e8570d9333254012a3f",
+      "planHash": "2ecfc50cb5dfaf77ac2a91627a7f64e49417049b29578339dbf9c2684bbde70c",
+      "migrations": [
+        {
+          "path": "supabase/migrations/20261205154012_admin_moderation_task_inbox_v1.sql",
+          "sha256": "a68138f5848a6874ebdc1cca63a303aac34a6698d93dfb1536930a17a1a664a1"
+        }
+      ],
+      "functions": [],
+      "authDeployed": false,
+      "modelChanged": false,
+      "trainingRestarted": false,
+      "web": {
+        "status": "PRODUCTION_VERIFIED",
+        "sourceSha": "d918c1669dee89608f456951f62362e3a66e11af",
+        "githubDeploymentId": 8312142835,
+        "deploymentUrl": "https://backyrd-intelligence-357sriwr1-backyrd.vercel.app",
+        "publicUrl": "https://intelligence.backyrd.ch/safety-integrity",
+        "authenticatedSafariReadVerified": true,
+        "openTasksObserved": 7,
+        "appealsObserved": 1,
+        "productionModerationWrites": 0,
+        "physicalIphoneAcceptance": "NOT_PERFORMED"
+      },
+      "verification": {
+        "browserJourneysPassed": 22,
+        "syntheticWidths": [
+          320,
+          390,
+          1280
+        ],
+        "contractTestsPassed": 292,
+        "contractTestsExistingSkip": 1,
+        "releasePlanTestsPassed": 76,
+        "canonicalDatabaseExecutionRunId": 47539417753,
+        "databaseReceipt": "94c81debfc04c4b823f8783ad8e95c6e286b11cf7d39378b0cda5acdf2b2a74f",
+        "liveFunctionBodySha256": "6689dd4215a7efe6a9ca50dcc3c884753bdc74efedb44f291bc6c5adcacea488",
+        "liveFunctionBudget": "3s",
+        "anonymousExecute": false,
+        "ordinaryAuthenticatedDeniedByAdminGuard": true,
+        "unchangedEdgeFunctionCount": 32,
+        "independentAuditHashMatches": true
+      },
+      "source": "Actual one-RPC Admin publication plus actual Admin Web production delivery. Authenticated Safari read verified the seven-task inbox, one-item appeal filter, full statement/prior reason and explicit disabled-until-complete appeal form. No production content/appeal decision or test fixture was written. Supabase Functions/Auth/Booking, model/training and the entire Mobile/OTA state remain unchanged. Public backyrd-web quota failure is unrelated to the successful Admin project deployment."
+    },
+    "completedAdminModerationInboxMigrationScope": {
       "contractVersion": "backyrd.product-v1-additive-migration-scope@1.0",
       "projectRef": "hjgcrrzfjchzqoegcywn",
       "migrations": [
