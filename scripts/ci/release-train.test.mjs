@@ -36,3 +36,23 @@ test('promotion step belongs only to Product certification and all new guards ru
  for(const path of ['promote-tested-artifact.test.mjs','release-train.test.mjs','prepare-sql-release.test.mjs','bounded-sql-release.test.mjs'])assert.ok(before.includes(path),path);
 });
 test('SQL receipt is generated only after the actual release succeeds; failure creates no applied state',async()=>{const events=[],ops=operations(events);ops.receipt=async()=>{events.push('receipt');return {status:'REVIEW_REQUIRED'};};await runReleaseTrain({sourceSha,execute:true,operations:ops});assert.deepEqual(events,['backend','admin','web','ios','receipt']);const failed=operations([], 'web');let receipts=0;failed.receipt=async()=>{receipts++;};await assert.rejects(runReleaseTrain({sourceSha,execute:true,operations:failed}));assert.equal(receipts,0);});
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync,mkdirSync,writeFileSync,rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join,dirname } from 'node:path';
+import { sameSurface } from './release-train.mjs';
+test('server-only changes do not publish iOS, but adding a real transitive consumer does',()=>{
+ const root=mkdtempSync(join(tmpdir(),'release-client-dependencies-'));
+ const git=args=>execFileSync('git',args,{cwd:root,encoding:'utf8',stdio:['ignore','pipe','pipe']}).trim();
+ const write=(path,body)=>{mkdirSync(dirname(join(root,path)),{recursive:true});writeFileSync(join(root,path),body);};
+ const commit=()=>{git(['add','.']);git(['commit','-qm','fixture']);return git(['rev-parse','HEAD']);};
+ try{
+  git(['init','-qb','main']);git(['config','user.email','test@example.invalid']);git(['config','user.name','Test']);
+  write('mobile/package.json',JSON.stringify({dependencies:{'@backyrd/shared':'file:../packages/shared'}}));write('mobile/app.ts','import { a } from "../packages/shared/src/a";');
+  write('packages/shared/package.json',JSON.stringify({name:'@backyrd/shared'}));write('packages/shared/src/a.ts','export const a=1;');
+  write('packages/server/package.json',JSON.stringify({name:'@backyrd/server'}));write('packages/server/src/a.ts','export const server=1;');
+  const base=commit();write('packages/server/src/a.ts','export const server=2;');const server=commit();assert.equal(sameSurface(root,'ios',server,base),true);
+  write('packages/shared/src/a.ts','export { server as a } from "../../server/src/a";');const linked=commit();assert.equal(sameSurface(root,'ios',linked,server),false);
+  write('packages/server/src/a.ts','export const server=3;');const changed=commit();assert.equal(sameSurface(root,'ios',changed,linked),false);
+ }finally{rmSync(root,{recursive:true,force:true});}
+});

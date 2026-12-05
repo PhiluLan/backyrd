@@ -5,7 +5,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { assertGreenMain, api, gh, findBackendProof, downloadDeploymentProof, verifyBackendReady, REPO } from './release-proof-client.mjs';
 import { publishWeb, vercelClient } from './release-web.mjs';
-import { runtimeInput, backendPaths, surfacePaths } from './release-runtime-input.mjs';
+import { runtimeInput, backendPaths, clientRuntimePaths } from './release-runtime-input.mjs';
 
 // Journal entries are observations, never permission to skip a remote check.
 export async function runReleaseTrain({ sourceSha, execute = false, operations, record = () => {} }) {
@@ -41,7 +41,7 @@ export function dispatchedRun(output) {
   return ids[0];
 }
 export function sameSurface(root, surface, sourceSha, liveSha) {
-  return /^[a-f0-9]{40}$/.test(liveSha ?? '') && runtimeInput(root, sourceSha, surfacePaths(surface)) === runtimeInput(root, liveSha, surfacePaths(surface));
+  return /^[a-f0-9]{40}$/.test(liveSha ?? '') && runtimeInput(root, sourceSha, clientRuntimePaths(root, sourceSha, surface)) === runtimeInput(root, liveSha, clientRuntimePaths(root, liveSha, surface));
 }
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
