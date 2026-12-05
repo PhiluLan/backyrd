@@ -170,6 +170,8 @@ export function hasPreservedModerationCandidateProof(scope,receipt,bound,candida
 
 /** The newer preparation must really be applied before inserting the older SQL. */
 export function mediaCutoverNeedsOlderMigrationInsert(scope,pending,appliedPreparation){
- return !!appliedPreparation && scope?.contractVersion === MODERATION_MEDIA_CUTOVER_SCOPE
+ return appliedPreparation?.status === 'APPLIED_AND_VERIFIED'
+  && equal(appliedPreparation.migrations,MODERATION_MEDIA_SNAPSHOT_PREPARATION_MIGRATIONS)
+  && scope?.contractVersion === MODERATION_MEDIA_CUTOVER_SCOPE
   && equal(pending,MODERATION_MEDIA_CUTOVER_MIGRATIONS);
 }

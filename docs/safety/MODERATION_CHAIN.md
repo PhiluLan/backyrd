@@ -334,3 +334,10 @@ This is not a failed-migration correction and creates no rollback claim. The
 prior deployment attempt stopped before mutation on a gateway-mode guard.
 The new SQL acceptance uses transactional synthetic historical snapshots and a
 human hold; production user content is never rewritten merely to pass preflight.
+
+Preparation SQL acceptance actually executed in CI 47503124703 at ee6be675:
+receipt b30630d99a8d14ed4586b2b6185ea5e14762988b318a93f003a32e8e22495429,
+ACL 8b483166fb30c05f742a51da6afae44dd92727f15f1c347cf912c3573676bfb0,
+schema 691fec3d5a4808e74b3722be298db760aabeabcf2d12c26979b2ddf2e01a83a6.
+The SQL execution passed; the job initially failed only because its generated
+release evidence had not yet been attached. It is not a production execution.

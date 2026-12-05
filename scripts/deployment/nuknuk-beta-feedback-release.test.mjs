@@ -241,10 +241,10 @@ test('preserved intermediate safety build requires the actual applied core ident
 });
 
 test('older media cutover insert is disabled until the exact newer preparation is applied',async()=>{
- const {mediaCutoverNeedsOlderMigrationInsert:needed,MODERATION_MEDIA_CUTOVER_SCOPE:SCOPE,MODERATION_MEDIA_CUTOVER_MIGRATIONS:SQL}=await import('./nuknuk-beta-feedback-release.mjs');
- const scope={contractVersion:SCOPE};const applied={status:'APPLIED_AND_VERIFIED'}; // validated applied-receipt output, never a proposed scope
+ const {mediaCutoverNeedsOlderMigrationInsert:needed,MODERATION_MEDIA_SNAPSHOT_PREPARATION_MIGRATIONS:PREPARATION,MODERATION_MEDIA_CUTOVER_SCOPE:SCOPE,MODERATION_MEDIA_CUTOVER_MIGRATIONS:SQL}=await import('./nuknuk-beta-feedback-release.mjs');
+ const scope={contractVersion:SCOPE};const applied={status:'APPLIED_AND_VERIFIED',migrations:PREPARATION}; // validated applied-receipt output, never a proposed scope
  assert.equal(needed(scope,SQL,applied),true);
- assert.equal(needed(scope,SQL,null),false);assert.equal(needed({contractVersion:'other'},SQL,applied),false);
+ assert.equal(needed(scope,SQL,null),false);assert.equal(needed(scope,SQL,{...applied,status:'PENDING'}),false);assert.equal(needed(scope,SQL,{...applied,migrations:SQL}),false);assert.equal(needed({contractVersion:'other'},SQL,applied),false);
  assert.equal(needed(scope,[...SQL,...DEFERRED_BOOKING_MIGRATIONS],applied),false);
  assert.equal(needed(scope,[{...SQL[0],sha256:'0'.repeat(64)}],applied),false);
 });
