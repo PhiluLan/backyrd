@@ -3833,10 +3833,10 @@
         }
       ]
     },
-    "source": "Ordinary code-only authority restored after actual Review abuse hold delivery. Preserve the verified Decision311/Diagnostic107, Safety154/143/Text142, Media1/Mail144 and all other live identities. The Review SQL receipt is applied separately; Booking4 stay deferred. No pending SQL/Auth work is authorized here. Admin/Web presentation rollout remains blocked by the Vercel daily quota; physical-device acceptance remains open.",
+    "source": "Ordinary code-only delivery restored after actual Review abuse hold publication. This retains the existing explicit Decision2 allowlist for a later manually certified code release; it does not publish anything. Current observed Decision311/Diagnostic107 and all other live identities are recorded in reviewAbusePrepublicationRelease. The exact applied Review SQL is excluded by its verified receipt; Booking4 stay deferred. Admin/Web presentation remains blocked by the Vercel daily quota; physical-device acceptance remains open.",
     "preservedProductFunctionReceipt": {
-      "sourceSha": "0364f99d9ba977749780c716191d7b46e812be93",
-      "deploymentRunId": 47510001677,
+      "sourceSha": "7a133fd3a804e98bf7dd02e637a17786be86439b",
+      "deploymentRunId": 47507010791,
       "functions": [
         {
           "slug": "safety-evaluate",
@@ -3860,22 +3860,6 @@
           "verifyJwt": false,
           "bundleHash": "f352ca12c8223e8ef1026b9fd0897966f70097f64c77efe1f6aa31dcfc7b6949",
           "sourceSetHash": "2a6a0fe1328dbb28a175fbaf1fefd892d58fdb34c229dc748efa0281cdb6fa22",
-          "deferredCandidateSourceSetHash": null
-        },
-        {
-          "slug": "decision-admin-diagnostic",
-          "version": 107,
-          "verifyJwt": true,
-          "bundleHash": "7095302518fab8ae92a1d820aafd7e64dadd2a727cdb2e91bf17a37ee733d05f",
-          "sourceSetHash": "fbc91e14b52ad1b4f1e395360bb38735a02d644e06756347a7bb4b03c8d5b7cc",
-          "deferredCandidateSourceSetHash": null
-        },
-        {
-          "slug": "decision-v13",
-          "version": 311,
-          "verifyJwt": true,
-          "bundleHash": "7c683dbbbd8ecbe35d9ba00434aa422217975581ff7d86f732bcbbfb06b3a637",
-          "sourceSetHash": "7a0620f6b0848f207a44f4fa5b9da4a4d7b2782fcaa3c8efff48da1a1b981767",
           "deferredCandidateSourceSetHash": null
         }
       ]
