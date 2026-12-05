@@ -560,3 +560,15 @@ test('human Admin content-removal RPC permits only its exact DDL, never arbitrar
  assert.equal(isAuthorizedBoundedMigration('supabase/migrations/20261204130841_other.sql',text,{authorizedBoundedMigrations:[entry]}),false);
  assert.equal(isAuthorizedBoundedMigration(path,text,{authorizedBoundedMigrations:[{...entry,scope:'ANY_DELETE'}]}),false);
 });
+
+test('media cleanup authority cannot authorize changed bytes or unrelated deletions',async()=>{
+ const {isAuthorizedBoundedMigration}=await import('./classify-change.mjs');
+ const {MODERATION_MEDIA_MIGRATIONS}=await import('../deployment/nuknuk-beta-feedback-release.mjs');
+ const m=MODERATION_MEDIA_MIGRATIONS[0];
+ const source=readFileSync(new URL('../../'+m.path,import.meta.url),'utf8');
+ const authority={authorizedBoundedMigrations:[{...m,scope:'DELETED_SOURCE_PRIVATE_MEDIA_BINDINGS_AND_EXPIRED_RATE_COUNTERS_ONLY'}]};
+ assert.equal(isAuthorizedBoundedMigration(m.path,source,authority),true);
+ assert.equal(isAuthorizedBoundedMigration(m.path,source+'\ndelete from public.reviews;',authority),false);
+ assert.equal(isAuthorizedBoundedMigration('supabase/migrations/20990101000000_unrelated.sql',source,authority),false);
+ assert.equal(isAuthorizedBoundedMigration(m.path,source,{}),false);
+});

@@ -127,3 +127,41 @@ The completed scope is archived in authority and the actual receipt lives in
 receipts bind the newly observed immutable bundles; the older Decision/Mail,
 Context-v8, Admin and iOS receipts remain historical evidence. This does not
 activate shadow policies or assert public-media byte revocation.
+
+## Protected-media follow-up (preparation, not cutover)
+
+The next bounded database/Edge package prepares `content-media` and hard Spot
+eligibility. It does not change public bucket flags, rewrite displayed media, revoke
+Storage URL signing keys, enable automatic enforcement, or certify device behavior.
+The existing shadow policy and human decisions remain authoritative.
+
+Public image GETs check the current source before reading bytes. Private access uses
+an encrypted, object-bound capability lasting at most 30 minutes; each GET verifies
+the actual user and current database session/source eligibility again. No raw Storage
+signed URL or plaintext JWT is returned. Deleted/revoked sessions and held sources
+must fail closed. Original immutable object references remain the moderation evidence;
+a transport alias cannot reset a hash, verdict, or queue. Source-bound compatibility
+bindings are private and erased with their source.
+
+Limits: 20 references/POST, 64 KiB request, 15 MiB image, bounded transport time,
+120 requests/IP/minute, 4,000 global requests/hour and 2,048 MiB served/day, reserved in 64 KiB units to avoid charging tiny thumbnails
+as full 1 MiB files. IP keys
+are daily HMACs, not raw IP addresses. These constrain this endpoint, not all project
+costs, and require monitoring before broad beta traffic. No provider is invoked.
+
+Do not flip bucket flags until compatible Mobile/Web/Admin clients have shipped.
+Public URL blocking alone does not revoke old signed URLs: the final cutover must
+separately verify Storage-specific signing-key revocation/CDN invalidation without
+rotating Auth keys. Previously downloaded bytes cannot be recalled.
+
+Compatibility note: the atomic V1 Review-media RPC retains its existing client
+ACL while V2 remains the active capture path. The preparation tightens own-project
+object proof in the shared V1 finalizer; it does not revoke legacy RPC permissions
+as an unrelated migration side effect.
+
+The real four-branch context fixture reproduced an existing compatibility defect:
+V3 still accepted only registry 2.1 while current authoring publishes 2.5. A third
+forward migration aligns only its registry/policy allowlist to the already active
+V5/V7 pairs. No World validation, ordering, cohort bound, consent, RLS, model or
+ranking rule is relaxed. The same full v8 test checks the ordinary and held source
+through both event switches and regional switches.

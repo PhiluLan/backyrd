@@ -88,3 +88,10 @@ for(const slug of ['safety-evaluate','safety-image-worker','safety-text-worker']
  put(root,`supabase/functions/${slug}/index.ts`,"import {createClient} from 'npm:@supabase/supabase-js@2';");
  assert.throws(()=>verifyEdgeDeployClosure(root,slug),/edge_bare_import_unmapped/);
 });
+
+
+test('configured media runtime must reject anonymous private operations with the exact authentication contract',async()=>{
+ const {isUnauthenticatedMediaDenial}=await import('./verify-edge-runtime-bundle.mjs');
+ assert.equal(isUnauthenticatedMediaDenial(401,{error:'authentication_required'}),true);
+ for(const [status,body] of [[200,{error:'authentication_required'}],[503,{error:'media_configuration_unavailable'}],[401,{error:'another'}],[401,null]])assert.equal(isUnauthenticatedMediaDenial(status,body),false);
+});

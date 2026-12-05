@@ -4,6 +4,13 @@
 -- backyrd:authorization-negative
 
 begin;
+-- Synthetic transaction-only origin; no network request or Production write.
+-- Replace only the disposable CI placeholder inside this rolled-back transaction.
+select vault.update_secret(id,'https://hjgcrrzfjchzqoegcywn.supabase.co','backyrd_project_url','Synthetic test origin')
+from vault.secrets where name='backyrd_project_url';
+select vault.create_secret('https://hjgcrrzfjchzqoegcywn.supabase.co','backyrd_project_url')
+where not exists(select 1 from vault.secrets where name='backyrd_project_url');
+
 
 create function pg_temp.review_capture_assert(p_ok boolean, p_message text)
 returns void language plpgsql as $$

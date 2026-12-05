@@ -519,3 +519,8 @@ entrypoint = "./functions/safety-text-worker/index.ts"
 enabled = true
 verify_jwt = false
 entrypoint = "./functions/safety-image-worker/index.ts"
+
+[functions.content-media]
+enabled = true
+verify_jwt = false
+entrypoint = "./functions/content-media/index.ts"

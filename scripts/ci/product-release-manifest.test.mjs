@@ -470,3 +470,18 @@ test('sealing preserves secret worker gateway modes only for the exact bound mod
  const extra=structuredClone(plan);extra.functions.push({slug:'unexpected',deploy:true,verifyJwt:false});
  assert.throws(()=>validateAdditionalFunctionConfig(extra,item,config(item)),/moderation_function_binding_invalid/);
 });
+
+
+test('anonymous media transport is allowed only in its exact source-bound media scope',async()=>{
+ const {validateAdditionalFunctionConfig}=await import('./product-release-manifest.mjs');
+ const {MODERATION_MEDIA_SCOPE}=await import('../deployment/nuknuk-beta-feedback-release.mjs');
+ const item={slug:'content-media',deploy:true,verifyJwt:false,sourceSetHash:'f'.repeat(64)};
+ const plan={functions:[item],isolatedResearchScope:{contractVersion:MODERATION_MEDIA_SCOPE,functionSourceBindings:[{...item}]}};
+ const config={enabled:true,verifyJwt:false,entrypoint:'./functions/content-media/index.ts'};
+ validateAdditionalFunctionConfig(plan,item,config);
+ assert.throws(()=>validateAdditionalFunctionConfig({...plan,isolatedResearchScope:null},item,config),/additional_function_config_invalid/);
+ assert.throws(()=>validateAdditionalFunctionConfig(plan,item,{...config,entrypoint:'./functions/other/index.ts'}),/additional_function_config_invalid/);
+ assert.throws(()=>validateAdditionalFunctionConfig(plan,item,{...config,verifyJwt:true}),/additional_function_config_invalid/);
+ const drift=structuredClone(plan);drift.functions[0].sourceSetHash='e'.repeat(64);
+ assert.throws(()=>validateAdditionalFunctionConfig(drift,drift.functions[0],config),/binding_invalid/);
+});
