@@ -160,7 +160,7 @@ export default function SafetyCenterScreen() {
     <View style={styles.root}>
       <Stack.Screen options={{ headerShown: false }} />
 
-      <View style={{ paddingTop: insets.top }}><ScreenHeader title="Sicherheit & Support" eyebrow="Dein Backyrd" subtitle="Deine Meldungen, Entscheidungen und Möglichkeiten zum Einspruch." onBack={() => router.canGoBack() ? router.back() : router.replace("/settings")} action={<Pressable accessibilityRole="button" accessibilityLabel="Mitteilungen öffnen" onPress={() => router.push("/safety-notifications")} style={styles.notificationButton}><Ionicons accessibilityElementsHidden name="notifications-outline" size={22} color={backyrdTheme.color.textPrimary} /></Pressable>} /></View>
+      <View style={{ paddingTop: insets.top }}><ScreenHeader title="Sicherheit & Support" eyebrow="Dein Backyrd" subtitle="Deine laufenden Prüfungen, Meldungen und Entscheidungen." onBack={() => router.canGoBack() ? router.back() : router.replace("/settings")} action={<Pressable accessibilityRole="button" accessibilityLabel="Mitteilungen öffnen" onPress={() => router.push("/safety-notifications")} style={styles.notificationButton}><Ionicons accessibilityElementsHidden name="notifications-outline" size={22} color={backyrdTheme.color.textPrimary} /></Pressable>} /></View>
 
       {loading ? (
         <StateView kind="loading" title="Sicherheit wird geladen" />
@@ -249,17 +249,18 @@ export default function SafetyCenterScreen() {
                 />
               </View>
               <Text style={styles.emptyTitle}>
-                Keine Moderationsmaßnahmen
+                Keine offenen Prüfungen oder Maßnahmen
               </Text>
               <Text style={styles.emptyText}>
                 Zu deinen Inhalten liegen aktuell keine
-                anfechtbaren Entscheidungen vor.
+                offenen Prüfungen oder anfechtbaren Entscheidungen vor.
               </Text>
             </View>
           ) : null}
 
           {tab === "decisions"
             ? items.map((item) => {
+            const pendingReview = item.explanation_code === "DIRECT_PERSONAL_ABUSE_PREPUBLICATION" && item.lifecycle_status === "hidden";
             const appealOpen =
               item.appeal_status === "submitted" ||
               item.appeal_status === "in_review";
@@ -278,18 +279,18 @@ export default function SafetyCenterScreen() {
                     </Text>
 
                     <Text style={styles.actionTitle}>
-                      {actionLabels[item.final_action] ??
+                      {pendingReview ? "Dein Beitrag wird geprüft" : actionLabels[item.final_action] ??
                         "Weitere Entscheidung"}
                     </Text>
 
                     <Text style={styles.date}>
-                      {formatDate(item.decided_at)}
+                      {pendingReview ? "Noch nicht öffentlich · menschliche Prüfung steht aus" : formatDate(item.decided_at)}
                     </Text>
                   </View>
 
                   <View style={styles.statusPill}>
                     <Text style={styles.statusText}>
-                      {appealOpen
+                      {pendingReview ? "In Prüfung" : appealOpen
                         ? "Einspruch offen"
                         : appealDecided
                           ? item.appeal_outcome === "overturned"
@@ -350,7 +351,7 @@ export default function SafetyCenterScreen() {
                   </View>
                 ) : null}
 
-                {appealOpen ? (
+                {pendingReview ? <Text style={styles.reasonText}>Unser Team prüft den Zusammenhang. Das ist noch keine endgültige Entscheidung und keine Kontosanktion. Nach der Prüfung erhältst du eine Mitteilung.</Text> : appealOpen ? (
                   <View style={styles.appealNotice}>
                     <Ionicons
                       name="time-outline"
@@ -586,7 +587,7 @@ const styles = StyleSheet.create({
     backgroundColor: backyrdTheme.color.pink,
   },
   tabText: {
-    color: "#91919A",
+    color: backyrdTheme.color.textSecondary,
     fontSize: 13,
     fontWeight: "800",
   },
@@ -653,7 +654,7 @@ const styles = StyleSheet.create({
     borderColor: "rgba(255,184,84,0.18)",
   },
   statusText: {
-    color: "#FFBD67",
+    color: backyrdTheme.color.warning,
     fontSize: 10,
     fontWeight: "800",
   },
@@ -661,12 +662,12 @@ const styles = StyleSheet.create({
     marginTop: 16,
     padding: 14,
     borderRadius: 15,
-    backgroundColor: "rgba(0,0,0,0.24)",
+    backgroundColor: backyrdTheme.color.surfaceElevated,
     borderWidth: 1,
     borderColor: backyrdTheme.color.border,
   },
   previewText: {
-    color: "#DCDCE1",
+    color: backyrdTheme.color.textPrimary,
     fontSize: 14,
     lineHeight: 20,
   },
@@ -676,14 +677,14 @@ const styles = StyleSheet.create({
     marginTop: 16,
   },
   metaLabel: {
-    color: "#7F7F88",
+    color: backyrdTheme.color.textSecondary,
     fontSize: 10,
     fontWeight: "800",
     letterSpacing: 0.8,
     textTransform: "uppercase",
   },
   metaValue: {
-    color: "#ECECEF",
+    color: backyrdTheme.color.textPrimary,
     fontSize: 13,
     lineHeight: 18,
     fontWeight: "700",
@@ -712,7 +713,7 @@ const styles = StyleSheet.create({
   },
   appealNoticeText: {
     flex: 1,
-    color: "#C9C9CF",
+    color: backyrdTheme.color.textSecondary,
     fontSize: 13,
     lineHeight: 18,
     fontWeight: "600",
@@ -741,7 +742,7 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
   emptyText: {
-    color: "#92929B",
+    color: backyrdTheme.color.textSecondary,
     fontSize: 13,
     lineHeight: 19,
     textAlign: "center",

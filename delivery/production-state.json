@@ -274,7 +274,7 @@
       "deferredMigrationCount": 4,
       "authChanged": false,
       "adminDiagnosticQuotaApplied": false,
-      "note": "Audited code-only release of Decision v218 and Admin diagnostic v13. Global shipped SQL baseline stays unchanged because four Booking migrations remain deferred. Real authenticated diagnostic confirms Volta Br\u00e4u and Alchemist with no unknown or failed mandatory facts. No learning or Spot writes. Admin test quota and calendar expiry removed; JWT/Admin/runtime controls remain. Presentation follow-up: selected-offer reason labels Volta offer as F\u00fchrung, which is not a suitable bar recommendation explanation."
+      "note": "Audited code-only release of Decision v218 and Admin diagnostic v13. Global shipped SQL baseline stays unchanged because four Booking migrations remain deferred. Real authenticated diagnostic confirms Volta Bräu and Alchemist with no unknown or failed mandatory facts. No learning or Spot writes. Admin test quota and calendar expiry removed; JWT/Admin/runtime controls remain. Presentation follow-up: selected-offer reason labels Volta offer as Führung, which is not a suitable bar recommendation explanation."
     },
     "regionalDecisionRelease": {
       "status": "APPLIED_AND_VERIFIED",
@@ -1674,6 +1674,306 @@
         }
       ],
       "scope": "Original durable response verified against its independently stored byte hash, recursive seals, actor/session/request bindings, current privacy state and current eligibility. Short native App switches permit at most one transport resume with the same idempotency key and same account. No schema, Auth, model, prompt, ranking-policy or training change; physical-device acceptance remains open."
+    },
+    "reviewAbusePrepublicationRelease": {
+      "schemaVersion": "backyrd.review-abuse-prepublication-release@1",
+      "status": "APPLIED_AND_VERIFIED",
+      "sourceSha": "8a1115d77833366de37b04fde9455f5b502f007d",
+      "pr": 888,
+      "prRiskGateRunId": 47514712615,
+      "mainRiskGateRunId": 47515484183,
+      "certificationRunId": 47515509085,
+      "deploymentRunId": 47516360370,
+      "manifestHash": "80e10b335e454bee21ca8655cfab63dabe3705aebed9e5d249a1f3bb30b02ed7",
+      "auditHash": "7e8a4b314872b2bf2013d2a4c3f318a99995e7ca5fd9081f1e6afea8c1ff0d89",
+      "planHash": "e779a703599230a854adb9539dae98ca33411677b7039ac6dfa2526b19e39e28",
+      "migrations": [
+        {
+          "path": "supabase/migrations/20261205104551_review_direct_abuse_prepublication_hold_v1.sql",
+          "sha256": "e65f1400320bb043777123cdca2d176128335face211ef62336f155dd4d9c640"
+        }
+      ],
+      "functions": [],
+      "preservedActiveFunctions": [
+        {
+          "slug": "cluster-mood",
+          "version": 155,
+          "verifyJwt": false,
+          "bundleHash": "6e2bd1b31ce57997cf5951756362f997192cbb9d27580d6391e4acf20cc8e8ed",
+          "sourceSetHash": "1bdb0f1fa39d2c4e9b297f96f9db8457db45de5ea8677a9ac32ccd7db35217a4",
+          "deferredCandidateSourceSetHash": null
+        },
+        {
+          "slug": "content-media",
+          "version": 1,
+          "verifyJwt": false,
+          "bundleHash": "f352ca12c8223e8ef1026b9fd0897966f70097f64c77efe1f6aa31dcfc7b6949",
+          "sourceSetHash": "2a6a0fe1328dbb28a175fbaf1fefd892d58fdb34c229dc748efa0281cdb6fa22",
+          "deferredCandidateSourceSetHash": null
+        },
+        {
+          "slug": "decision-admin-diagnostic",
+          "version": 107,
+          "verifyJwt": true,
+          "bundleHash": "7095302518fab8ae92a1d820aafd7e64dadd2a727cdb2e91bf17a37ee733d05f",
+          "sourceSetHash": "fbc91e14b52ad1b4f1e395360bb38735a02d644e06756347a7bb4b03c8d5b7cc",
+          "deferredCandidateSourceSetHash": null
+        },
+        {
+          "slug": "decision-engine-worker",
+          "version": 189,
+          "verifyJwt": true,
+          "bundleHash": "7834afce51a99c2d5efe74e8df12eb5d307a9baf76186954f1aaa7060cf326d9",
+          "sourceSetHash": "5ea6897d8786c5b424b41e6e73cf3bdf4819958e951615632a9f499abddd7a3f",
+          "deferredCandidateSourceSetHash": null
+        },
+        {
+          "slug": "decision-north-star-internal",
+          "version": 173,
+          "verifyJwt": true,
+          "bundleHash": "ac4ac51b808d058bac3fe752722e7e372299458fd422dfd0f18bc989afcf13ae",
+          "sourceSetHash": "4458bfacc04a503632ff7cdde68be72457add562a4df3b0dffaca7f347a0f59d",
+          "deferredCandidateSourceSetHash": "6997c45458ae52461ced021f974a50178cd98462da9b26cbdc7387f92a3f10e4"
+        },
+        {
+          "slug": "decision-v13",
+          "version": 311,
+          "verifyJwt": true,
+          "bundleHash": "7c683dbbbd8ecbe35d9ba00434aa422217975581ff7d86f732bcbbfb06b3a637",
+          "sourceSetHash": "7a0620f6b0848f207a44f4fa5b9da4a4d7b2782fcaa3c8efff48da1a1b981767",
+          "deferredCandidateSourceSetHash": null
+        },
+        {
+          "slug": "enrich-spot-description",
+          "version": 151,
+          "verifyJwt": false,
+          "bundleHash": "0300605434813de217aed53ca509c7a951c6c653daa30087f972303206cba190",
+          "sourceSetHash": "af47ae0c29fc1e351b8bc2df62e454dcfdaf94204d599b40e72c868f357026f2",
+          "deferredCandidateSourceSetHash": null
+        },
+        {
+          "slug": "generate-data-export",
+          "version": 143,
+          "verifyJwt": true,
+          "bundleHash": "97bf828322a9e71193c405edb5a234fc3ce3acda337c29d6a2dbccb057873a57",
+          "sourceSetHash": "1ee4a9ae3bc8a2392d116dcf4016161ba8a44dfc22120aaacd47971bf1e87aa8",
+          "deferredCandidateSourceSetHash": null
+        },
+        {
+          "slug": "generate-journey",
+          "version": 139,
+          "verifyJwt": true,
+          "bundleHash": "0d7aa2f3e7a304d57bbf60171ef1f1f2066db88e76d910bb0d58e91bd82519ee",
+          "sourceSetHash": "9f884550b42912e8d8f371060f76e18bbd8879fe46f75fac2975f9189ad160b3",
+          "deferredCandidateSourceSetHash": null
+        },
+        {
+          "slug": "generate-spot-embeddings",
+          "version": 149,
+          "verifyJwt": true,
+          "bundleHash": "23af3f56c452428db97dae5512867269275948487cf433867d515fc0008ba0f9",
+          "sourceSetHash": "e063e773d4cdb577e92bba905501f1527a65808e5c6529f5a55caa2986140583",
+          "deferredCandidateSourceSetHash": null
+        },
+        {
+          "slug": "google-place-photo",
+          "version": 147,
+          "verifyJwt": true,
+          "bundleHash": "8ec16e7c1a6c6825f810984fcce5e4b2be6614f91c735b5392b2573db3387ce1",
+          "sourceSetHash": "5a3caf03e0cde03d9bcc92c9c3bbd1e31f0d1584190b2c2ebdf7be428eec9d95",
+          "deferredCandidateSourceSetHash": null
+        },
+        {
+          "slug": "mobile-geocode",
+          "version": 98,
+          "verifyJwt": true,
+          "bundleHash": "a0ed35d9288e0daa876369c8c10a16a5fb883f9fd0c6661cd99478e9b11490a5",
+          "sourceSetHash": "08efa5b486bebefe633fda6431538c8c4df2fb4d7fccacd5d70345e2e8089b35",
+          "deferredCandidateSourceSetHash": null
+        },
+        {
+          "slug": "process-account-deletion",
+          "version": 148,
+          "verifyJwt": true,
+          "bundleHash": "b9694582d2e6b37dc573aca32ef0393e00e663e9b450fedf72fb6dd1da972dea",
+          "sourceSetHash": "4043206b8131d973a32d4d27c4a0beff8506ac8273c57620384396f3268d0c12",
+          "deferredCandidateSourceSetHash": null
+        },
+        {
+          "slug": "public-spot-photo",
+          "version": 106,
+          "verifyJwt": false,
+          "bundleHash": "abefec32e1d5f5e5d69d588f1826f65c4d26226f8b97c75cd5093835c0167e85",
+          "sourceSetHash": "53b42e3c9a0ef9ac1ccb6021df826356b4973203443ad3a51cb3059e1bace17b",
+          "deferredCandidateSourceSetHash": null
+        },
+        {
+          "slug": "safety-evaluate",
+          "version": 154,
+          "verifyJwt": true,
+          "bundleHash": "a88719aebef1fd6efce4cba72e2c4dd65e4c0094692753b00b3ad46e05060f27",
+          "sourceSetHash": "c4aa15ba0df60f46407d31331f877139c07eee1cce4d0a9bf048fd2612feb021",
+          "deferredCandidateSourceSetHash": null
+        },
+        {
+          "slug": "safety-image-worker",
+          "version": 143,
+          "verifyJwt": false,
+          "bundleHash": "bc3059ec728c6f26a151d4e4059322f68e64142e486732e44e1c2654313805b6",
+          "sourceSetHash": "528665d4165d957a827c93200ebfd9b22a3665c42e97892bef3c02921900eee5",
+          "deferredCandidateSourceSetHash": null
+        },
+        {
+          "slug": "safety-text-worker",
+          "version": 142,
+          "verifyJwt": false,
+          "bundleHash": "ed5e0938ab158cf4bf55c677550822158e91fac334e1fab0c85e1d765230ccf4",
+          "sourceSetHash": "2c4168cb52feee17cac2ccc1c483fa9b5bb8c0e41e5b3981adae265d95d7718e",
+          "deferredCandidateSourceSetHash": null
+        },
+        {
+          "slug": "semantic-bridge-decision",
+          "version": 155,
+          "verifyJwt": false,
+          "bundleHash": "01d00798f14d225f25b0683cb8af459b54ec0ed9346e7fb07705dde20731b661",
+          "sourceSetHash": "9f54d55848330346ae7543994b0a927d92824a4b2434724d539ee5e88a7d5b37",
+          "deferredCandidateSourceSetHash": null
+        },
+        {
+          "slug": "semantic-spot-search",
+          "version": 148,
+          "verifyJwt": true,
+          "bundleHash": "9c91b48a004b4a1a09335ca4e4889293b3c08b2e93d1949414d2b5d4e13c028e",
+          "sourceSetHash": "767c01d3bd359ee8174a7a2fd79bf1f2eb58b3a419f8bc2b4d9a67cdcbf133af",
+          "deferredCandidateSourceSetHash": null
+        },
+        {
+          "slug": "send-spot-claim-approved-email",
+          "version": 144,
+          "verifyJwt": true,
+          "bundleHash": "64112e17a6c2a97a7d657c8df7935f098e4e4d1d8580dd09b559273635acf631",
+          "sourceSetHash": "033601120f20be073b9b9b064a76bb58d02cacd98637f137eef3739ab69394a0",
+          "deferredCandidateSourceSetHash": null
+        },
+        {
+          "slug": "send-spot-claim-code",
+          "version": 148,
+          "verifyJwt": true,
+          "bundleHash": "8adcb202244a78fa4f402fa975dec2b48aee1d12e75313706f4a28edb05cb5c4",
+          "sourceSetHash": "3cf6fbbf75e126634fba8a1965f404854c666c0d84838105f605c7f1aff01eca",
+          "deferredCandidateSourceSetHash": null
+        },
+        {
+          "slug": "send-test-push",
+          "version": 142,
+          "verifyJwt": true,
+          "bundleHash": "c748d04d2a9fc6db39f719560e0d031afc893577a161200102d706d9e5e569cc",
+          "sourceSetHash": "927739ddbd4f17a40b8b2a6dd195e6a75e5aa54463d484ac19714ecacd62e0ab",
+          "deferredCandidateSourceSetHash": null
+        },
+        {
+          "slug": "weather-context",
+          "version": 50,
+          "verifyJwt": true,
+          "bundleHash": "46e3d05a890d0dcdad797a9a6e2024839142173b0197ccb9650513a1166096be",
+          "sourceSetHash": "f832c85b99821d14075b3999c430145694854a8f8974b7e4dfceaa1401bdc904",
+          "deferredCandidateSourceSetHash": null
+        }
+      ],
+      "deferredMigrations": [
+        {
+          "path": "supabase/migrations/20261020184245_booking_restaurant_service_lifecycle_v1.sql",
+          "sha256": "281f102648d780ec6e4ca4fad8a22929747767f656a517288430ec1cfc3388b9"
+        },
+        {
+          "path": "supabase/migrations/20261020185443_booking_reservation_amendments_v1.sql",
+          "sha256": "23ec32e5ccac1f445ca143dd93e34b631bc939eacffb91538e37793b5c1300bc"
+        },
+        {
+          "path": "supabase/migrations/20261020192107_booking_restaurant_walk_ins_v1.sql",
+          "sha256": "69d98e0afa071cc4c531f3743d5fb79084b84cd7d8e324dfc3968b74cdc71bb2"
+        },
+        {
+          "path": "supabase/migrations/20261020195933_booking_restaurant_table_layout_v1.sql",
+          "sha256": "7451adfe549f187623ab51be089d3ddc7554764b125903454d564acac4a1505d"
+        }
+      ],
+      "authDeployed": false,
+      "modelChanged": false,
+      "trainingRestarted": false,
+      "verification": {
+        "sqlFunctionBodiesMatchCertifiedMigration": 9,
+        "originalPhraseDetected": true,
+        "directVocativeDetected": true,
+        "legitimateCriticismHeld": false,
+        "reportedAbuseHeld": false,
+        "enabledTriggers": [
+          {
+            "name": "trg_zz_review_direct_abuse_hold_v1",
+            "table": "safety_content_items",
+            "before": false,
+            "insert": true,
+            "update": true,
+            "enabled": "O"
+          },
+          {
+            "name": "trg_preserve_review_abuse_hold_v1",
+            "table": "safety_cases",
+            "before": true,
+            "insert": false,
+            "update": true,
+            "enabled": "O"
+          }
+        ],
+        "policies": [
+          {
+            "key": "backyrd-global",
+            "status": "shadow",
+            "version": "2026-07-29.1"
+          },
+          {
+            "key": "backyrd-global",
+            "status": "shadow",
+            "version": "2026-07-29.2"
+          },
+          {
+            "key": "backyrd-review-prepublication",
+            "status": "active",
+            "version": "direct-personal-abuse-v1"
+          }
+        ],
+        "edgeIdentitiesUnchanged": 32,
+        "anonymousPublicationStatusHttp": 401,
+        "contextV8BudgetPreserved": "15s",
+        "isolatedTransactionalSourceAndAuthorizationTests": true,
+        "linkedMomentVisibilityTested": true,
+        "lateAndPreparatoryAutomatedWritesCannotReleaseHold": true,
+        "humanApprovalTested": true,
+        "adminBrowserJourneysPassed": 17,
+        "mobilePublishedHeldUnknownAndSafetyCenterJourneysPassed": true,
+        "lightAndDarkVisualAcceptance": true,
+        "productionUgcFixturesCreated": 0,
+        "installedDeviceVerified": false,
+        "wholeModerationChainBetaAcceptance": false
+      },
+      "clientDelivery": {
+        "iosUpdateId": "01a2460b-d811-7215-965b-0ae9129ff2ba",
+        "otaGroupId": "73310225-1045-4837-8e0b-e9fb85e982e7",
+        "runtimeVersion": "1.1.2",
+        "publicManifestAndHermesVerified": true,
+        "adminAndWeb": {
+          "status": "BLOCKED_BY_VERCEL_DAILY_DEPLOYMENT_LIMIT",
+          "sourceSha": "8a1115d77833366de37b04fde9455f5b502f007d",
+          "observedCommitStatuses": [
+            "Vercel – backyrd-intelligence",
+            "Vercel – backyrd-web"
+          ],
+          "reason": "Deployment rate limited — retry in 24 hours.",
+          "existingAdminHumanQueueReceivesHeldCases": true,
+          "newAdminBannerAndWebPublicationCopyPublished": false
+        }
+      },
+      "note": "Backend receipt covers one applied SQL migration only. New/edited Reviews are held synchronously for direct personal abuse, with no account sanction. Global AI policies remain shadow. Client iOS publication is independently verified; physical-device and authenticated production UGC acceptance remain open. Admin/Web presentation rollout is blocked by the existing Vercel daily quota."
     }
   },
   "mobile": {
@@ -1689,21 +1989,23 @@
     "technicalStatus": "SHIPPED_PRODUCT_VERIFIED",
     "productionVerified": true,
     "latestPublishedIos": {
-      "sourceSha": "0364f99d9ba977749780c716191d7b46e812be93",
+      "sourceSha": "8a1115d77833366de37b04fde9455f5b502f007d",
+      "certificationRunId": 47515484183,
+      "manifestHash": "9520b9a9fbb657ac8e715d0d06a56f7cc9f82412cfa2317c28a4119104f38e95",
       "runtimeVersion": "1.1.2",
       "channel": "production",
-      "otaGroupId": "5619a82a-7cba-43f3-896b-c52a91211fdc",
-      "iosUpdateId": "01a245c6-b69e-79cd-81db-cf33269677fb",
-      "certificationRunId": 47509207240,
-      "manifestHash": "da592fd5400873568148ab463311976d989e1b55bf0bd48b79f671fe7725a477",
+      "otaGroupId": "73310225-1045-4837-8e0b-e9fb85e982e7",
+      "iosUpdateId": "01a2460b-d811-7215-965b-0ae9129ff2ba",
       "technicalStatus": "PUBLISHED_CERTIFIED_ARTIFACT",
       "installedDeviceVerified": false,
       "servedBundleMatchesCertifiedArtifact": true,
       "productionPublicConfigurationVerified": true,
       "allManifestAssetsCertified": 51,
-      "servedHermesSha256": "68696ddd5256fa5f1ccbef92c8d463d73cd4b14d17c123a2f37af804c0bf1012",
-      "servedHermesBytes": 5635841,
-      "note": "Preserve the pending Decision across short App switches; resume a failed suspended transport at most once with the unchanged request/key and a fresh token for the same account. Exact Production manifest, all 51 non-launch asset identities and served Hermes bytes/configuration verified. Physical iPhone acceptance and authenticated Consumer replay remain open; previous protected-media publication archived separately."
+      "servedHermesSha256": "4d17701f4b6b00ffa8bff1e0ae56cfce9131086e3583511cfdc3dd53218bd12b",
+      "servedHermesBytes": 5641184,
+      "anonymousStatusHttp": 401,
+      "productionUgcFixturesCreated": 0,
+      "note": "Review publication confirms only server-owned visibility. Held Reviews explain the provisional flag and human review; unavailable status reads confirm saved/unconfirmed without duplicate retry. Pending human review is visible in the Safety Center. Actual public manifest, 51 asset identities and served certified Hermes bytes verified. Physical iPhone acceptance remains open."
     },
     "completedSearchContextRecoveryIosRelease": {
       "sourceSha": "0ae8f428fb4ce943bee7bc3e82e634fb856357f1",
@@ -1751,6 +2053,23 @@
         }
       ],
       "note": "Compatible protected image transport in Mobile, Owner/Public Web and Admin previews. Published with skip-bundler from the exact certified artifact; public Production manifest, every asset identity and delivered Hermes bytes/configuration independently verified using Expo asset-request protocol headers. No bucket privacy/key cutover, Supabase deployment, training or physical-device acceptance."
+    },
+    "completedDecisionRequestReplayIosRelease": {
+      "sourceSha": "0364f99d9ba977749780c716191d7b46e812be93",
+      "runtimeVersion": "1.1.2",
+      "channel": "production",
+      "otaGroupId": "5619a82a-7cba-43f3-896b-c52a91211fdc",
+      "iosUpdateId": "01a245c6-b69e-79cd-81db-cf33269677fb",
+      "certificationRunId": 47509207240,
+      "manifestHash": "da592fd5400873568148ab463311976d989e1b55bf0bd48b79f671fe7725a477",
+      "technicalStatus": "PUBLISHED_CERTIFIED_ARTIFACT",
+      "installedDeviceVerified": false,
+      "servedBundleMatchesCertifiedArtifact": true,
+      "productionPublicConfigurationVerified": true,
+      "allManifestAssetsCertified": 51,
+      "servedHermesSha256": "68696ddd5256fa5f1ccbef92c8d463d73cd4b14d17c123a2f37af804c0bf1012",
+      "servedHermesBytes": 5635841,
+      "note": "Preserve the pending Decision across short App switches; resume a failed suspended transport at most once with the unchanged request/key and a fresh token for the same account. Exact Production manifest, all 51 non-launch asset identities and served Hermes bytes/configuration verified. Physical iPhone acceptance and authenticated Consumer replay remain open; previous protected-media publication archived separately."
     }
   },
   "reviewMediaIncident": {

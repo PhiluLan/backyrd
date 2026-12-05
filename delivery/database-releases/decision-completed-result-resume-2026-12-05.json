@@ -2,10 +2,10 @@
   "schemaVersion": "backyrd-database-evidence-v1",
   "kind": "release",
   "id": "decision-completed-result-resume-2026-12-05",
-  "previousEvidence": "moderation-media-snapshot-preparation-2026-12-05",
+  "previousEvidence": "review-direct-abuse-prepublication-2026-12-05",
   "previousFingerprints": {
-    "publicAclSha256": "8b483166fb30c05f742a51da6afae44dd92727f15f1c347cf912c3573676bfb0",
-    "applicationSchemaSha256": "691fec3d5a4808e74b3722be298db760aabeabcf2d12c26979b2ddf2e01a83a6"
+    "publicAclSha256": "8bf853b94f92392f39fb63a19b51bd6d25da285da361eb97dec59d8242ad97c5",
+    "applicationSchemaSha256": "b7e53c14c05668c17feaabc185044e1a23a01f242517dd5a3094a8ffe54d4072"
   },
   "migrations": [
     {

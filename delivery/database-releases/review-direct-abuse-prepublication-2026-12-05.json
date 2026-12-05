@@ -1,0 +1,26 @@
+{
+  "schemaVersion": "backyrd-database-evidence-v1",
+  "kind": "release",
+  "id": "review-direct-abuse-prepublication-2026-12-05",
+  "previousEvidence": "moderation-media-snapshot-preparation-2026-12-05",
+  "previousFingerprints": {
+    "publicAclSha256": "8b483166fb30c05f742a51da6afae44dd92727f15f1c347cf912c3573676bfb0",
+    "applicationSchemaSha256": "691fec3d5a4808e74b3722be298db760aabeabcf2d12c26979b2ddf2e01a83a6"
+  },
+  "migrations": [
+    {
+      "path": "supabase/migrations/20261205104551_review_direct_abuse_prepublication_hold_v1.sql",
+      "sha256": "e65f1400320bb043777123cdca2d176128335face211ef62336f155dd4d9c640"
+    }
+  ],
+  "tests": [
+    {
+      "path": "supabase/tests/review_direct_abuse_prepublication_v1.sql",
+      "sha256": "b8c4080547aa45b0441e16f7be16549b7ac57f03aa52379fd198a4dc1c65a242"
+    }
+  ],
+  "fingerprints": {
+    "publicAclSha256": "8bf853b94f92392f39fb63a19b51bd6d25da285da361eb97dec59d8242ad97c5",
+    "applicationSchemaSha256": "b7e53c14c05668c17feaabc185044e1a23a01f242517dd5a3094a8ffe54d4072"
+  }
+}
