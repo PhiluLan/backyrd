@@ -42,6 +42,10 @@ do $$declare v_url text;begin
  v_url:=public.safety_protected_media_url_v1('avatar_a5080000-0000-4000-8000-000000000002_cutover.jpg','profile-photos')||'&cap=synthetic';
  update public.profiles set avatar_url=v_url where id='a5080000-0000-4000-8000-000000000002';
  perform pg_temp.cut_assert((select position('&cap=' in avatar_url)=0 from public.profiles where id='a5080000-0000-4000-8000-000000000002'),'viewer capability persisted');
+ update public.profiles set avatar_url=replace(v_url,'https://hjgcrrzfjchzqoegcywn.supabase.co','HTTPS://HJGCRRZFJCHZQOEGCYWN.SUPABASE.CO') where id='a5080000-0000-4000-8000-000000000002';
+ perform pg_temp.cut_assert((select position('&cap=' in avatar_url)=0 and avatar_url like 'https://hjgcrrzfjchzqoegcywn.supabase.co/functions/v1/content-media?ref=%' from public.profiles where id='a5080000-0000-4000-8000-000000000002'),'case variant persisted a viewer capability');
+ perform pg_temp.cut_assert(public.safety_media_reference_v1(split_part(v_url,'&cap=',1)||'&cap='||repeat('a',8192)) is not null,'bounded private capability rejected');
+ perform pg_temp.cut_assert(public.safety_media_reference_v1(split_part(v_url,'&cap=',1)||'&cap='||repeat('a',8193)) is null,'oversized private capability accepted');
  perform pg_temp.cut_assert(public.safety_media_reference_v1(v_url||'&cap=other') is null,'duplicate capability accepted');
  begin update public.profiles set avatar_url=v_url||'&cap=other' where id='a5080000-0000-4000-8000-000000000002';raise exception 'invalid private transport persisted';exception when invalid_parameter_value then perform pg_temp.cut_assert(sqlerrm='protected_media_reference_invalid','wrong malformed-transport denial');end;
 

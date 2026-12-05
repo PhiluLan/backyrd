@@ -7,7 +7,7 @@ returns jsonb language plpgsql immutable security definer set search_path=pg_cat
 declare v_value text:=btrim(p_value);v_origin text:=p_origin;v_bucket text:=p_default_bucket;v_path text;v_match text[];v_encoded text;v_payload jsonb;v_original jsonb;
 begin
  if v_value is null or length(v_value)=0 or length(v_value)>16000 or v_origin is null then return null;end if;
- if p_allow_alias and left(v_value,length(v_origin||'/functions/v1/content-media?ref='))=v_origin||'/functions/v1/content-media?ref=' then
+ if p_allow_alias and left(lower(v_value),length(v_origin||'/functions/v1/content-media?ref='))=lower(v_origin||'/functions/v1/content-media?ref=') then
   v_encoded:=substr(v_value,length(v_origin||'/functions/v1/content-media?ref=')+1);
   if position('&' in v_encoded)>0 then
    if length(substr(v_encoded,position('&' in v_encoded)))>8197 or substr(v_encoded,position('&' in v_encoded))!~'^&cap=[A-Za-z0-9_-]+$' then return null;end if;
@@ -41,7 +41,7 @@ declare v_original text:=public.safety_original_media_reference_v1(p_value);v_re
 begin
  v_ref:=public.safety_media_reference_v1(v_original,p_bucket);
  if v_ref is null then
-  if left(p_value,length(public.safety_media_project_origin_v1()||'/functions/v1/content-media?'))=public.safety_media_project_origin_v1()||'/functions/v1/content-media?' then raise exception 'protected_media_reference_invalid' using errcode='22023';end if;
+  if left(lower(p_value),length(public.safety_media_project_origin_v1()||'/functions/v1/content-media?'))=lower(public.safety_media_project_origin_v1()||'/functions/v1/content-media?') then raise exception 'protected_media_reference_invalid' using errcode='22023';end if;
   return p_value;
  end if;
  v_encoded:=rtrim(translate(replace(encode(convert_to(v_ref::text,'UTF8'),'base64'),E'\n',''),'+/','-_'),'=');
