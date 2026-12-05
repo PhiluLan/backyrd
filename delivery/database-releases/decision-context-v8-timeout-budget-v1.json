@@ -1,0 +1,26 @@
+{
+  "schemaVersion": "backyrd-database-evidence-v1",
+  "kind": "release",
+  "id": "decision-context-v8-timeout-budget-v1",
+  "previousEvidence": "admin-community-content-2026-12-04",
+  "previousFingerprints": {
+    "publicAclSha256": "1cfdcd7f5fa186c4ee22eeda2ace45273b95d9e838fa92cd5540ea05165f99b5",
+    "applicationSchemaSha256": "b38783e9bf247d6f9e645b995148040ea3fef5495f829406e09acf3d7a5dba5a"
+  },
+  "migrations": [
+    {
+      "path": "supabase/migrations/20261205010631_decision_context_v8_timeout_budget_v1.sql",
+      "sha256": "32f51fa1752ab567b4b7f5c2f988c6947cbe01df129466c6298258ceb5c5ce83"
+    }
+  ],
+  "tests": [
+    {
+      "path": "supabase/tests/decision_context_timeout_budget_v1.sql",
+      "sha256": "572cc449934812d691c030730dd999cf0e6bd2a21514360f1a2ed284da757c36"
+    }
+  ],
+  "fingerprints": {
+    "publicAclSha256": "1cfdcd7f5fa186c4ee22eeda2ace45273b95d9e838fa92cd5540ea05165f99b5",
+    "applicationSchemaSha256": "d562b6405e291d72c15c639dac8ed5e3472d522c5c8e290a2695f7856d87ca1d"
+  }
+}
