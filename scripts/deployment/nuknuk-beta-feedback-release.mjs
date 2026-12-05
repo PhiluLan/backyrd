@@ -15,7 +15,13 @@ export const ADMIN_PROFILE_MIGRATIONS=Object.freeze([
 export const COMMUNITY_CONTENT_SCOPE='backyrd.admin-community-content-delivery-scope@1.0';
 export const COMMUNITY_CONTENT_MIGRATION=Object.freeze({path:'supabase/migrations/20261204130840_admin_community_content_removal_v1.sql',sha256:'09e63a6fc48e1071a031ffaaada690ae2acf735922c82a8d9d85e18c8f1cb385'});
 export const COMMUNITY_CONTENT_MIGRATIONS=Object.freeze([COMMUNITY_CONTENT_MIGRATION]);
-const batchDefinition=scope=>scope?.contractVersion===COMMUNITY_CONTENT_SCOPE
+export const CONTEXT_V8_TIMEOUT_SCOPE='backyrd.decision-context-v8-timeout-delivery-scope@1.0';
+export const CONTEXT_V8_TIMEOUT_MIGRATIONS=Object.freeze([
+ Object.freeze({path:'supabase/migrations/20261205010631_decision_context_v8_timeout_budget_v1.sql',sha256:'32f51fa1752ab567b4b7f5c2f988c6947cbe01df129466c6298258ceb5c5ce83'}),
+]);
+const batchDefinition=scope=>scope?.contractVersion===CONTEXT_V8_TIMEOUT_SCOPE
+ ? {migrations:CONTEXT_V8_TIMEOUT_MIGRATIONS,functions:[]}
+ : scope?.contractVersion===COMMUNITY_CONTENT_SCOPE
  ? {migrations:COMMUNITY_CONTENT_MIGRATIONS,functions:[]}
  : scope?.contractVersion===ADMIN_PROFILE_SCOPE
  ? {migrations:ADMIN_PROFILE_MIGRATIONS,functions:[]}
@@ -81,12 +87,20 @@ export function adminProfileAppliedReceipt(state,read,isAncestor){
 
 /** Exact completed community-content DDL; the global Booking baseline stays unchanged. */
 export function communityContentAppliedReceipt(state,read,isAncestor){
- const receipt=state?.supabase?.adminCommunityContentRelease;
+ return boundedBatchAppliedReceipt(state,read,isAncestor,'adminCommunityContentRelease',COMMUNITY_CONTENT_MIGRATIONS,'admin_community_content_applied_receipt_invalid');
+}
+
+export function contextV8TimeoutAppliedReceipt(state,read,isAncestor){
+ return boundedBatchAppliedReceipt(state,read,isAncestor,'decisionContextV8TimeoutRelease',CONTEXT_V8_TIMEOUT_MIGRATIONS,'decision_context_v8_timeout_applied_receipt_invalid');
+}
+
+function boundedBatchAppliedReceipt(state,read,isAncestor,key,migrations,error){
+ const receipt=state?.supabase?.[key];
  if(!receipt)return null;
- if(receipt.status!=='APPLIED_AND_VERIFIED'||!equal(receipt.migrations,COMMUNITY_CONTENT_MIGRATIONS)
+ if(receipt.status!=='APPLIED_AND_VERIFIED'||!equal(receipt.migrations,migrations)
   ||!/^[a-f0-9]{40}$/.test(receipt.sourceSha??'')||!isAncestor(receipt.sourceSha)
   ||!Number.isSafeInteger(receipt.deploymentRunId)||receipt.deploymentRunId<1
   ||!/^[a-f0-9]{64}$/.test(receipt.manifestHash??'')
-  ||receipt.migrations.some(m=>createHash('sha256').update(read(m.path)).digest('hex')!==m.sha256))throw Error('admin_community_content_applied_receipt_invalid');
+  ||receipt.migrations.some(m=>createHash('sha256').update(read(m.path)).digest('hex')!==m.sha256))throw Error(error);
  return receipt;
 }

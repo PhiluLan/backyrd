@@ -397,6 +397,21 @@ test('regional context timeout PRODUCT recovery proof is bound to exact SQL, arc
  assert.equal(verifiedArchiveRecovery(plan,{...additive,restoreDrillReceipt:{...proof,artifactId:3}},[migration]),false);
 });
 
+test('outer Context v8 recovery remains exact SQL-only with its verified restore receipt',async()=>{
+ const {verifiedArchiveRecovery}=await import('./product-release-manifest.mjs');
+ const {CONTEXT_V8_TIMEOUT_SCOPE,CONTEXT_V8_TIMEOUT_MIGRATIONS}=await import('../deployment/nuknuk-beta-feedback-release.mjs');
+ const {DEFERRED_BOOKING_MIGRATIONS}=await import('../deployment/isolated-research-migration.mjs');
+ const proof={runId:1,artifactId:2,artifactDigest:'sha256:'+'a'.repeat(64)};
+ const scope={contractVersion:CONTEXT_V8_TIMEOUT_SCOPE,executionAuthorized:false,migrations:CONTEXT_V8_TIMEOUT_MIGRATIONS,functions:[],deferredMigrations:DEFERRED_BOOKING_MIGRATIONS,restoreDrill:proof};
+ const plan={isolatedResearchScope:scope,deployFunctions:[],authConfig:{deploy:false}};
+ const additive={restoreDrillStatus:'ISOLATED_DATABASE_AND_MEDIA_RESTORE_PASS',restoreDrillReceipt:proof};
+ assert.equal(verifiedArchiveRecovery(plan,additive,CONTEXT_V8_TIMEOUT_MIGRATIONS),true);
+ assert.equal(verifiedArchiveRecovery({...plan,deployFunctions:['decision-v13']},additive,CONTEXT_V8_TIMEOUT_MIGRATIONS),false);
+ assert.equal(verifiedArchiveRecovery({...plan,authConfig:{deploy:true}},additive,CONTEXT_V8_TIMEOUT_MIGRATIONS),false);
+ assert.equal(verifiedArchiveRecovery(plan,additive,[{...CONTEXT_V8_TIMEOUT_MIGRATIONS[0],sha256:'0'.repeat(64)}]),false);
+ assert.equal(verifiedArchiveRecovery(plan,{...additive,restoreDrillReceipt:{...proof,artifactId:3}},CONTEXT_V8_TIMEOUT_MIGRATIONS),false);
+});
+
 test('Spot Knowledge recovery accepts only the exact tested migration, matching restore and two authenticated runtimes',async()=>{
  const {verifiedArchiveRecovery}=await import('./product-release-manifest.mjs');
  const {SPOT_KNOWLEDGE_SCOPE,SPOT_KNOWLEDGE_MIGRATION:migration}=await import('../deployment/isolated-research-migration.mjs');

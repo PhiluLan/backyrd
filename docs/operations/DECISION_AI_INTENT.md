@@ -341,3 +341,24 @@ validation, release binding, consent, ranking, grants, role-wide limits or model
 This is bounded timeout headroom, not a claim of faster catalog computation.
 Monitor RPC latency and timeout errors; rollback with a forward migration that
 resets this function's `statement_timeout` and reloads the schema cache.
+
+### 2026-12-05: preserve that budget at the Moods/Learning entrypoint
+
+The December 4 request at 22:04 UTC completed R14 inference in 8.183 seconds,
+but its parallel `backyrd_decision_vnext_product_context_v8` request failed with
+SQLSTATE `57014`. The outer v8 function had no timeout setting; PostgREST used
+the authenticator's 8-second default despite the inner v7's 15-second setting.
+Migration `20261205010631` carries the same bounded 15-second budget to v8 and
+reloads its REST schema metadata. It preserves the function body, owner,
+service-only grants, global role limits, consent and release bindings.
+
+`python3 scripts/deployment/test-context-v8-timeout-rest.py --output /tmp/context-v8-proof.json`
+reproduces the REST failure using cached PostgreSQL 17.6 and PostgREST 14.10
+images and synthetic tables/slow inner functions. It then applies the actual
+migration, proves completion beyond 8 seconds, denial for anon/authenticated,
+unchanged body/ACL/owner/role settings and cancellation at the new 15-second
+cap. Containers are resource-bounded and removed; no Production actor, request,
+catalog or model is used. The proof does not establish a faster catalog query or
+physical-device acceptance. Rollback is a forward migration resetting only the
+v8 timeout and reloading schema metadata. Actual deployment and live identity
+verification are recorded separately in the release receipt.
