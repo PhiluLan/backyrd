@@ -189,5 +189,5 @@ test("iOS-only certification is explicit and both Supabase verification steps re
   assert.match(certification,/--delivery-target "\$\{\{ inputs.delivery_target \}\}"/);
   const production=read(".github/workflows/supabase-production.yml");
   assert.equal((production.match(/--expected-delivery-target PRODUCT/g)||[]).length,2);
-  assert.match(read(".github/workflows/risk-gate.yml"), /product-release-manifest\.mjs build --delivery-target IOS_OTA/);
+  assert.match(read(".github/workflows/risk-gate.yml"), /product-release-manifest\.mjs build --certification-profile "\$CERTIFICATION_PROFILE" --delivery-target "\$DELIVERY_TARGET"/);
 });

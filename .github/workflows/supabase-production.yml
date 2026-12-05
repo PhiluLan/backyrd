@@ -70,6 +70,9 @@ jobs:
           const age = Date.now() - Date.parse(process.argv[2]);
           if (!Number.isFinite(age) || age > 8 * 24 * 60 * 60 * 1000) process.exit(1);
           NODE
+      - name: Verify trusted successful exact Main certification
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: node scripts/ci/verify-certification-run.mjs "$GITHUB_REPOSITORY" "${{ inputs.certification_run_id }}" "${{ inputs.canonical_main_sha }}"
       - name: Download the exact CI-certified Product artifact
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
@@ -240,6 +243,9 @@ jobs:
             --confirmation "${{ inputs.release_confirmation }}" \
             --output manual-production-release.json
           echo "base_sha=$(jq -r '.baseSha' manual-production-release.json)" >> "$GITHUB_OUTPUT"
+      - name: Verify trusted successful exact Main certification
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: node scripts/ci/verify-certification-run.mjs "$GITHUB_REPOSITORY" "${{ inputs.certification_run_id }}" "${{ inputs.canonical_main_sha }}"
       - name: Download the exact CI-certified Product artifact
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:

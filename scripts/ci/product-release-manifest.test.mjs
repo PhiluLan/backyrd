@@ -497,3 +497,22 @@ test('media cutover retains only the bound image-worker gateway exception',async
  assert.throws(()=>validateAdditionalFunctionConfig(plan,item,{...config,verifyJwt:true}),/additional_function_config_invalid/);
  const extra=structuredClone(plan);extra.functions.push({slug:'safety-text-worker',deploy:true,verifyJwt:false});assert.throws(()=>validateAdditionalFunctionConfig(extra,item,config),/binding_invalid/);
 });
+
+
+test("backend-only certification seals exact backend bytes without inventing Mobile evidence", () => {
+  const { root, base, head } = fixture();
+  const identity = resolveProductReleaseIdentity({ root, mode: "POST_MERGE_MAIN", sourceSha: head, baseSha: base, checkoutSha: head, canonicalMainSha: head });
+  const testEvidence = buildProductReleaseTestEvidence({ root, sourceSha: head, certificationProfile: "BACKEND" });
+  const output = join(root, "backend-release");
+  const args = { root, sourceSha: head, outputDir: output, identity, testEvidence, productionPlan: plan(base, head), certificationProfile: "BACKEND" };
+  const manifest = buildProductReleaseManifest(args);
+  assert.equal(manifest.certificationProfile, "BACKEND");
+  assert.equal(manifest.testEvidence.results["product-release-e2e"], undefined);
+  assert.equal(manifest.testEvidence.results["ios-ota-export"], undefined);
+  assert.deepEqual(manifest.components.mobileUpdate, []);
+  assert.equal(verifyProductReleaseManifest({ artifactDir: output, expectedHash: manifest.manifestHash, expectedSourceSha: head, expectedDeliveryTarget: "PRODUCT", checkoutRoot: root }).manifestHash, manifest.manifestHash);
+  assert.throws(() => buildProductReleaseManifest({ ...args, deliveryTarget: "IOS_OTA" }), /cannot_publish_ios/);
+  assert.throws(() => buildProductReleaseManifest({ ...args, mobileBundle: join(root, "mobile-export") }), /contains_mobile/);
+  assert.throws(() => buildProductReleaseManifest({ ...args, certificationProfile: "FULL" }), /profile_mismatch/);
+  assert.throws(() => buildProductReleaseManifest({ ...args, certificationProfile: "TRUST_ME" }), /profile_mismatch|profile_invalid/);
+});

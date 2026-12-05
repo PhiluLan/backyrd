@@ -67,6 +67,10 @@
     "package-lock.json",
     "scripts/ci/classify-change.mjs",
     "scripts/ci/classify-change.test.mjs",
+    "scripts/ci/release-certification-scope",
+    "scripts/ci/release-receipt-change",
+    "scripts/ci/verify-release-receipt",
+    "scripts/ci/verify-certification-run",
     "scripts/ci/run-product-decision-ci.mjs",
     "scripts/ci/product-release-",
     "scripts/ci/verify-risk-gate.mjs",
@@ -78,6 +82,10 @@
     "scripts/ci/product-release-"
   ],
   "productReleasePrefixes": [
+    "scripts/ci/release-certification-scope.mjs",
+    "scripts/ci/product-release-manifest.mjs",
+    "scripts/ci/verify-certification-run.mjs",
+    ".github/workflows/manual-product-artifact-certification.yml",
     "scripts/decision-diagnostics/nuknuk-http",
     ".easignore",
     ".github/workflows/deep-recertification.yml",

@@ -32,6 +32,10 @@ export function successfulPriorGates(checkRuns) {
     && run?.app?.slug === "github-actions"
     && typeof run?.details_url === "string" && /\/actions\/runs\/\d+/.test(run.details_url));
   if (finalGatePassed) return [...allReusableGates];
+  return actualSuccessfulPriorGates(checkRuns);
+}
+
+export function actualSuccessfulPriorGates(checkRuns) {
   return [...new Set(checkRuns
     .filter((run) => run?.status === "completed"
       && run?.conclusion === "success"
@@ -82,6 +86,7 @@ export async function resolvePriorGates({ root, eventName, eventAction, baseSha,
         reason: candidateSha === previousHeadSha ? "verified_incremental_pull_request" : "verified_ancestor_gate_receipt",
         ...lineage,
         successfulGates,
+        actualSuccessfulGates: actualSuccessfulPriorGates(payload.check_runs),
       };
     }
     throw new Error("no_verified_prior_gate_receipt");
