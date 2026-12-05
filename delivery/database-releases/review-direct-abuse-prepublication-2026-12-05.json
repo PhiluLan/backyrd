@@ -10,17 +10,17 @@
   "migrations": [
     {
       "path": "supabase/migrations/20261205104551_review_direct_abuse_prepublication_hold_v1.sql",
-      "sha256": "a7502ea7d0db919f5d61a5573c2b9c0ce0f52078985cb34f02109f0399db9bff"
+      "sha256": "1070aed0d9e73cf0d5ae002a2e7e9cb44eb9632732cc87f5996d5de510799bd0"
     }
   ],
   "tests": [
     {
       "path": "supabase/tests/review_direct_abuse_prepublication_v1.sql",
-      "sha256": "e045b7a480a14cd9f89f065652e3e208ca7b54a182c84b39c30aa581cd1a7e89"
+      "sha256": "c01904177286db48b3760cb82e65f16a1c34297503f053e6c33f66d8c4699f10"
     }
   ],
   "fingerprints": {
     "publicAclSha256": "8bf853b94f92392f39fb63a19b51bd6d25da285da361eb97dec59d8242ad97c5",
-    "applicationSchemaSha256": "ac78ad15ffe37a1db58a76db8aa5add5765794072cae03af087c042ec6ab06fe"
+    "applicationSchemaSha256": "bde8caf946b6f6c2b1b5bcfc8c8a0be5340ca9421db00a876b588088654fc3dc"
   }
 }
