@@ -5,6 +5,8 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
+export const isUnauthenticatedMediaDenial=(status,body)=>status===401 && body?.error==='authentication_required';
+
 export async function verifyEdgeRuntimeBundle(bundleRoot, { timeoutMilliseconds = 90_000, slug = "decision-v13" } = {}) {
   const root = resolve(bundleRoot);
   const config = readFileSync(resolve(root, 'supabase/config.toml'), 'utf8');
@@ -28,7 +30,8 @@ export async function verifyEdgeRuntimeBundle(bundleRoot, { timeoutMilliseconds 
         }).catch(() => null);
         if (response) {
           const body = await response.json().catch(() => null);
-          const safetyFailure={"content-media":[503,"media_configuration_unavailable"],"safety-evaluate":[500,"missing_server_secret"],"safety-image-worker":[500,"worker_environment_missing"],"safety-text-worker":[503,"worker_environment_missing"]}[slug];
+          const safetyFailure={"safety-evaluate":[500,"missing_server_secret"],"safety-image-worker":[500,"worker_environment_missing"],"safety-text-worker":[503,"worker_environment_missing"]}[slug];
+          if(slug==='content-media' && isUnauthenticatedMediaDenial(response.status,body))return {status:"PASS",slug,httpStatus:response.status,authenticationRequired:true};
           if(safetyFailure && response.status===safetyFailure[0] && body?.error===safetyFailure[1])return {status:"PASS",slug,httpStatus:response.status,configurationRequired:true};
           if (slug === "weather-context" && response.status === 401 && body?.error === "authentication_required") {
             return { status: "PASS", slug, httpStatus: 401, authenticationRequired: true };
