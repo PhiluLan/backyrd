@@ -1,0 +1,26 @@
+{
+  "schemaVersion": "backyrd-database-evidence-v1",
+  "kind": "release",
+  "id": "decision-completed-result-resume-2026-12-05",
+  "previousEvidence": "moderation-media-snapshot-preparation-2026-12-05",
+  "previousFingerprints": {
+    "publicAclSha256": "8b483166fb30c05f742a51da6afae44dd92727f15f1c347cf912c3573676bfb0",
+    "applicationSchemaSha256": "691fec3d5a4808e74b3722be298db760aabeabcf2d12c26979b2ddf2e01a83a6"
+  },
+  "migrations": [
+    {
+      "path": "supabase/migrations/20261205110117_decision_completed_result_resume_v1.sql",
+      "sha256": "9746f556640d8814b898ede37f8a6437ec126c71e540ab247efd2e51d78752fc"
+    }
+  ],
+  "tests": [
+    {
+      "path": "supabase/tests/decision_completed_result_resume_v1.sql",
+      "sha256": "b461cfe9f585f23d1e94ca9c447890780277a8a1e0d38e4ad2d0e9a76ba3e060"
+    }
+  ],
+  "fingerprints": {
+    "publicAclSha256": "2f3b37eeec45a3918653576c969a67ef16d71db528bb1ae90b8687ec2c768b82",
+    "applicationSchemaSha256": "9c50813ef699d79e68a49c7dd95e0515b19866c7370fa1658ee702eb74583b65"
+  }
+}
