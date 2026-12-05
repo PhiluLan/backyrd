@@ -4,6 +4,9 @@
 -- Isolated, transaction-local fixtures; no object bytes or provider requests.
 begin;
 create function pg_temp.media_assert(ok boolean,msg text) returns void language plpgsql as $$begin if ok is not true then raise exception 'media access: %',msg;end if;end$$;
+-- Replace only the disposable CI placeholder inside this rolled-back transaction.
+select vault.update_secret(id,'https://hjgcrrzfjchzqoegcywn.supabase.co','backyrd_project_url','Synthetic test origin')
+from vault.secrets where name='backyrd_project_url';
 select vault.create_secret('https://hjgcrrzfjchzqoegcywn.supabase.co','backyrd_project_url')
 where not exists(select 1 from vault.decrypted_secrets where name='backyrd_project_url');
 insert into auth.users(instance_id,id,aud,role,email,encrypted_password,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
