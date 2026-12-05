@@ -430,6 +430,7 @@ test('Mood learning release binds only its SQL, verified prior release, restore 
 
 test('Mood learning release uses the existing protected backup and restore workflow branch',()=>{
  const source=readFileSync(new URL('../../.github/workflows/supabase-production.yml',import.meta.url),'utf8');
- assert.match(source,/IN\("backyrd\.mood-user-learning-delivery-scope@1\.0",/);
+ const archiveCondition=source.split('\n').find(line=>line.includes('.isolatedResearchScope.contractVersion | IN('));
+ assert.ok(archiveCondition?.includes('"backyrd.mood-user-learning-delivery-scope@1.0"'));
  assert.match(source,/verifyNuknukActivityRestore/);
 });
