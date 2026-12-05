@@ -1,9 +1,9 @@
+import {sourceSafetyStorageReference} from "../_shared/safety/source-media.ts";
 import { evaluateProhibitedSymbols } from "../_shared/safety/symbol-classifier.ts";
 import { safetyBackendFetch } from "../_shared/safety/transport.ts";
 import { consumeLaunchCostBoundary } from "../_shared/launch-cost-boundary.ts";
 import {
   boundedSafetyImage,
-  safetyStorageReference,
 } from "../_shared/safety/moment-media.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.112.4";
 import {
@@ -108,14 +108,10 @@ async function prepareImage(input: {
       };
     };
   };
-  entityType: string;
-  entityId: string;
-  actorId: string;
-  reviewId: string | null;
   storageOrigin: string;
-  reference: string;
+  reference: {bucket:string;path:string};
 }): Promise<PreparedImage> {
-  const { bucket, path } = safetyStorageReference(input.reference, input);
+  const { bucket, path } = input.reference;
   const { data, error } = await input.admin.storage.from(bucket)
     .createSignedUrl(path, 60);
   if (error || !data?.signedUrl) throw new Error("storage_signing_failed");
@@ -363,15 +359,13 @@ Deno.serve(async (request) => {
             : "safety_cost_boundary_unavailable",
         );
       }
-      const prepared = await prepareImage({
-        admin,
-        entityType: content.entity_type,
-        entityId: content.entity_id,
-        actorId: content.actor_user_id,
-        reviewId,
-        storageOrigin: supabaseUrl,
-        reference: job.image_reference,
+      const reference=await sourceSafetyStorageReference(job.image_reference,{
+        entityType:content.entity_type,entityId:content.entity_id,actorId:content.actor_user_id,reviewId,storageOrigin:supabaseUrl,
+      },{contentItemId:job.content_item_id,contentHash:expectedHash},async()=>{
+        const result=await admin.rpc("safety_legacy_media_evidence_v1",{p_content_item_id:job.content_item_id,p_expected_hash:expectedHash});
+        if(result.error)throw Error("legacy_media_evidence_unavailable");return result.data;
       });
+      const prepared = await prepareImage({admin,storageOrigin:supabaseUrl,reference});
 
       const moderationInput: unknown[] = [];
 

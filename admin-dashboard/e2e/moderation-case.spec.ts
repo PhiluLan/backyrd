@@ -31,11 +31,35 @@ for(const width of [390,1280])test(`Moderation bindet Belege und zeigt Speicherf
 
 test('Nicht verfügbare geschützte Bildbelege blockieren eine Moderationsentscheidung',async({page})=>{
  const writes=await setup(page,true);
- await page.route('**/storage/v1/object/sign/review-photos/**',r=>r.fulfill({status:403,json:{message:'denied'}}));
+ await page.route('**/functions/v1/content-media',r=>r.fulfill({status:403,json:{error:'authentication_required'}}));
  await page.goto(`/safety-integrity/${caseId}`);
  await expect(page.getByRole('alert').filter({hasText:'Bildbelege konnten nicht vollständig geladen werden'})).toBeVisible();
  await page.getByRole('button',{name:'Entfernen',exact:false}).click();
  await page.getByLabel('Grund der Maßnahme',{exact:true}).selectOption('harassment');
  await page.getByPlaceholder('Begründe die Entscheidung für die betroffene Person (mindestens 10 Zeichen) …').fill('Der Text ist synthetisch, die Bilder sind noch nicht prüfbar.');
  await expect(page.getByRole('button',{name:'Entscheidung speichern',exact:true})).toBeDisabled();expect(writes).toHaveLength(0);
+});
+
+
+test('Bildbelege müssen tatsächlich geladen sein; private Vorschau nutzt keine Storage-Signierung',async({page})=>{
+ const writes=await setup(page,true);let storageSigns=0;let releaseImage:()=>void=()=>{};
+ const held=new Promise<void>(resolve=>{releaseImage=resolve;});
+ const cors={'access-control-allow-origin':'*','access-control-allow-headers':'authorization,apikey,content-type,x-client-info','access-control-allow-methods':'GET,POST,OPTIONS','cache-control':'no-store'};
+ await page.route('**/storage/v1/object/sign/**',r=>{storageSigns++;return r.fulfill({status:403});});
+ await page.route('**/functions/v1/content-media**',async r=>{
+  if(r.request().method()==='OPTIONS')return r.fulfill({status:204,headers:cors});
+  if(r.request().method()==='POST'){
+   expect(r.request().headers().authorization).toMatch(/^Bearer /);
+   const refs=r.request().postDataJSON().references as {value:string}[];
+   return r.fulfill({headers:cors,json:{ok:true,expiresInSeconds:1800,assets:refs.map(ref=>({requested:ref.value,accessUrl:ref.value+'&cap=synthetic'}))}});
+  }
+  await held;
+  return r.fulfill({headers:cors,contentType:'image/png',body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9Zl1sAAAAASUVORK5CYII=','base64')});
+ });
+ await page.goto(`/safety-integrity/${caseId}`);
+ await page.getByRole('button',{name:'Entfernen',exact:false}).click();await page.getByLabel('Grund der Maßnahme',{exact:true}).selectOption('harassment');
+ await page.getByPlaceholder('Begründe die Entscheidung für die betroffene Person (mindestens 10 Zeichen) …').fill('Die Bildbelege müssen vor dieser menschlichen Entscheidung sichtbar sein.');
+ const save=page.getByRole('button',{name:'Entscheidung speichern',exact:true});await expect(save).toBeDisabled();expect(writes).toHaveLength(0);
+ releaseImage();const image=page.getByAltText('Zu prüfendes Bild 1',{exact:true});
+ await expect.poll(()=>image.evaluate((img:HTMLImageElement)=>img.complete&&img.naturalWidth>0)).toBe(true);await expect(save).toBeEnabled();expect(storageSigns).toBe(0);expect(writes).toHaveLength(0);
 });

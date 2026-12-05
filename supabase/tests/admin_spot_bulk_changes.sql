@@ -2,6 +2,9 @@
 -- backyrd:authorization-positive
 -- backyrd:authorization-negative
 begin;
+create function pg_temp.bulk_image_matches(p_value text,p_path text) returns boolean language sql security definer set search_path=pg_catalog,public as $$
+ select public.safety_media_reference_v1(p_value,'spot-photos')->>0='spot-photos' and public.safety_media_reference_v1(p_value,'spot-photos')->>1=p_path
+$$;
 create function pg_temp.bulk_assert(ok boolean,message text) returns void language plpgsql as $$ begin if ok is not true then raise exception 'bulk: %',message; end if; end $$;
 insert into auth.users(instance_id,id,aud,role,email,encrypted_password,raw_app_meta_data,raw_user_meta_data,created_at,updated_at) values
 ('00000000-0000-0000-0000-000000000000','ba612002-0000-4000-8000-000000000001','authenticated','authenticated','bulk-admin@fixture.invalid','','{}','{}',now(),now()),
@@ -77,10 +80,10 @@ do $$ declare spot uuid; d jsonb;e jsonb;r jsonb;c jsonb;begin
  exception when invalid_parameter_value then null;end;
  r:=public.admin_apply_spot_bulk_change_v1(gen_random_uuid(),spot,c,e);
  perform pg_temp.bulk_assert(r->>'status'='APPLIED','shared cover failed');
- perform pg_temp.bulk_assert((select header_photo_path=c->>'path' from public.spots where id=spot),'untrusted URL was used or cover missing');
+ perform pg_temp.bulk_assert((select pg_temp.bulk_image_matches(header_photo_path,c->>'path') from public.spots where id=spot),'untrusted URL was used or cover missing');
  end loop;
  end $$;
 reset role;
-select pg_temp.bulk_assert((select count(*)=2 from public.spots where header_photo_path='bulk-placeholders/ba612002-0000-4000-8000-000000000001/ba612002-0000-4000-8000-000000000009.jpg'),'shared asset was not applied to both selected Spots');
+select pg_temp.bulk_assert((select count(*)=2 from public.spots where pg_temp.bulk_image_matches(header_photo_path,'bulk-placeholders/ba612002-0000-4000-8000-000000000001/ba612002-0000-4000-8000-000000000009.jpg')),'shared asset was not applied to both selected Spots');
 select pg_temp.bulk_assert(not exists(select 1 from public.spot_photos where spot_id='ba612002-0000-4000-8000-000000000003'),'placeholder manufactured gallery records');
 rollback;

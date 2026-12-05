@@ -1,0 +1,38 @@
+{
+  "schemaVersion": "backyrd-database-evidence-v1",
+  "kind": "release",
+  "id": "moderation-media-cutover-2026-12-05",
+  "previousEvidence": "moderation-media-preparation-2026-12-05",
+  "previousFingerprints": {
+    "publicAclSha256": "587de45a6d8e8e72dfb801bbe84f10a26fb2f24a45778cec0fedcb160cc8f853",
+    "applicationSchemaSha256": "dcc15926fe6fffa9431308d9f93c3e5d033cf4c37cf0976a83c538eefb00286c"
+  },
+  "migrations": [
+    {
+      "path": "supabase/migrations/20261205063250_activate_protected_media_delivery_v1.sql",
+      "sha256": "4851109222da722bfdb477a2809285acf4f02519ad5db55657dd68b90c74d055"
+    }
+  ],
+  "tests": [
+    {
+      "path": "supabase/tests/admin_delete_persistence_v1.sql",
+      "sha256": "91a8e80cddb60371c96cc71fd3e1aaf73dd599f87ed91f893c08dd0b737a838a"
+    },
+    {
+      "path": "supabase/tests/admin_spot_bulk_changes.sql",
+      "sha256": "ccd41141c4963fb269e605025a9134ec63bb99c6778892ed8f8aceea3f4d084a"
+    },
+    {
+      "path": "supabase/tests/moderation_media_cutover_v1.sql",
+      "sha256": "e0f15f3c2248593bf46945ca370739f83f771da5a5dc7185260479a7e8eaaa07"
+    },
+    {
+      "path": "supabase/tests/sprint12_adversarial_platform_validation.sql",
+      "sha256": "65e1a1a447ae741cdeeda0e8ec57b926de864f2361e385ee58dbf95468532d72"
+    }
+  ],
+  "fingerprints": {
+    "publicAclSha256": "8b483166fb30c05f742a51da6afae44dd92727f15f1c347cf912c3573676bfb0",
+    "applicationSchemaSha256": "b1fc818786fff4e20edab08d8bbaf4422fe56d6b9ac4a192caf3aebf4d62dfee"
+  }
+}

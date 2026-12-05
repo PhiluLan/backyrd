@@ -87,3 +87,15 @@ test('question coverage counts each Spot once and requires every applicable offe
  const result=profileQuestionCoverage([row([check('one',true),check('two',false)]),row([check('three',true)]),{profile:null}]);
  assert.deepEqual(result,[['offer:capacity',{label:'Angebot: Kapazität',total:2,answered:1,count:1}]]);
 });
+
+
+test('bulk image preview checks exact authenticated object info without directory listing',async()=>{
+ process.env.SUPABASE_SERVICE_ROLE_KEY='synthetic-test-signing-key';
+ const path=`bulk-placeholders/${actor}/ba612002-0000-4000-8000-000000000009.jpg`,url=`https://example.invalid/storage/v1/object/public/spot-photos/${path}`;
+ const fixture=fixtureClient();let checked;let info={data:{name:path},error:null};
+ fixture.client.storage={from:bucket=>{assert.equal(bucket,'spot-photos');return {getPublicUrl:()=>({data:{publicUrl:url}}),info:async value=>{checked=value;return info;},list:()=>{throw Error('directory listing forbidden');}};}};
+ globalThis.bulkTestAuth={ok:true,userId:actor,client:fixture.client};
+ const body={action:'preview',ids:[id],operation:crypto.randomUUID(),change:{kind:'IMAGE',path,url,placeholder:true,mode:'MISSING'}};
+ assert.equal((await POST(request(body))).status,200);assert.equal(checked,path);assert.equal(fixture.calls.some(c=>c.name==='admin_apply_spot_bulk_change_v1'),false);
+ for(const invalid of [{data:null,error:{message:'denied'}},{data:{name:'other.jpg'},error:null}]){info=invalid;assert.equal((await POST(request(body))).status,400);}
+});

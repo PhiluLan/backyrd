@@ -339,3 +339,18 @@ and restore the prior code-only scope without advancing the global baseline
 across Booking. Public-media revocation and physical-device acceptance remain
 separate observations; this release alone does not certify the entire platform
 as beta safe. No new gate is introduced.
+
+
+### Bounded protected-media cutover (2026-12-05)
+
+`moderationMediaCutoverDeliveryScope` binds one exact forward migration and only
+`safety-evaluate` plus `safety-image-worker`, retaining their existing gateway
+modes and pinned source sets. It preserves all prior SQL receipts and unchanged
+Functions. It may not apply Auth or Booking, add unrelated SQL, or change models.
+The compatible Admin evidence UI must be published before this migration makes
+the four protected buckets private. Actual database authorization, fresh backup,
+verified restore identity, exact-Main certification and manual deployment remain
+required. Signing-key revocation, CDN purge and old-link denial are separate
+observations, not implied by a successful migration. Only after actual verified
+application may `supabase.moderationMediaCutoverRelease` exclude this exact SQL
+from later plans; never advance the global baseline past deferred Booking.

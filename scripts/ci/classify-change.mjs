@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { DECISION_FEEDBACK_IDENTITY_MIGRATION, NUKNUK_ACTIVITY_MIGRATION } from "../deployment/isolated-research-migration.mjs";
-import { MODERATION_MEDIA_MIGRATIONS, COMMUNITY_CONTENT_MIGRATION } from "../deployment/nuknuk-beta-feedback-release.mjs";
+import { MODERATION_MEDIA_CUTOVER_MIGRATIONS, MODERATION_MEDIA_MIGRATIONS, COMMUNITY_CONTENT_MIGRATION } from "../deployment/nuknuk-beta-feedback-release.mjs";
 import { resolveChangeContext } from "./resolve-change-context.mjs";
 import { validatePendingMigrationCorrection } from "./validate-pending-migration-correction.mjs";
 
@@ -152,13 +152,16 @@ const isApprovedCommunityRemoval = entry => entry?.path===COMMUNITY_CONTENT_MIGR
 const isApprovedMediaCleanup = entry => entry?.scope==='DELETED_SOURCE_PRIVATE_MEDIA_BINDINGS_AND_EXPIRED_RATE_COUNTERS_ONLY'
  && MODERATION_MEDIA_MIGRATIONS.some(m=>m.path===entry.path && m.sha256===entry.sha256);
 
+const isApprovedMediaCutover = entry => entry?.scope==='PROTECTED_MEDIA_TRANSPORT_AND_EXISTING_TWO_PHASE_PHOTO_DELETE_ONLY'
+ && MODERATION_MEDIA_CUTOVER_MIGRATIONS.some(m=>m.path===entry.path && m.sha256===entry.sha256);
+
 export function isAuthorizedBoundedMigration(path, text, trustAnchor) {
   const entries = trustAnchor.authorizedBoundedMigrations;
   if (!Array.isArray(entries)) return false;
   const match = entries.find((entry) => entry?.path === path);
   const acceptedScope = (match?.scope === "FEEDBACK_RPC_IDENTITY_REPLACEMENT_ONLY"
     && path === DECISION_FEEDBACK_IDENTITY_MIGRATION.path && match.sha256 === DECISION_FEEDBACK_IDENTITY_MIGRATION.sha256) || isApprovedNuknukActivityRetention(match) || isApprovedBetaFeedbackRetention(match) || isApprovedSpotEventEntry(match) || isApprovedCommunityRemoval(match)
-    || isApprovedDiscoveryCounterEntry(match) || isApprovedMediaCleanup(match)
+    || isApprovedDiscoveryCounterEntry(match) || isApprovedMediaCleanup(match) || isApprovedMediaCutover(match)
     || match?.scope === "CONSENT_ERASURE_AND_EXPIRED_PRIVATE_IDEMPOTENCY_ONLY"
     || (match?.scope === "EXPIRED_PRIVATE_AI_INTENT_CACHE_ONLY"
       && path === "supabase/migrations/20261003111539_decision_ai_intent_cache_v1.sql")
@@ -193,7 +196,7 @@ export function classifyChange({ root, context, policy }) {
   // path, hash and scope from the candidate; all other authority stays on base.
   const candidateAnchor = JSON.parse(git(root, ["show", `${context.headSha}:${policy.decisionTrustAnchor}`]));
   trustAnchor.authorizedBoundedMigrations=[...(trustAnchor.authorizedBoundedMigrations??[]),
-    ...(candidateAnchor.authorizedBoundedMigrations??[]).filter(entry=>isApprovedCommunityRemoval(entry)||isApprovedMediaCleanup(entry))];
+    ...(candidateAnchor.authorizedBoundedMigrations??[]).filter(entry=>isApprovedCommunityRemoval(entry)||isApprovedMediaCleanup(entry)||isApprovedMediaCutover(entry))];
   const approvedQueryCache = candidateAnchor.authorizedBoundedMigrations?.find((entry) =>
     entry?.path === "supabase/migrations/20261003160222_decision_ai_query_cache_v1.sql"
     && entry.sha256 === "02b6a2541629fde1ec767fe9851d353fa8bd4f08c6a90bbef72033d12cf45d3b"

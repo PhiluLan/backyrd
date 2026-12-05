@@ -36,7 +36,8 @@
       "@backyrd/world-knowledge-core": [
         "../packages/world-knowledge-core/dist/index"
       ]
-    }
+    },
+    "allowImportingTsExtensions": true
   },
   "include": [
     "next-env.d.ts",

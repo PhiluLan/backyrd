@@ -485,3 +485,15 @@ test('anonymous media transport is allowed only in its exact source-bound media 
  const drift=structuredClone(plan);drift.functions[0].sourceSetHash='e'.repeat(64);
  assert.throws(()=>validateAdditionalFunctionConfig(drift,drift.functions[0],config),/binding_invalid/);
 });
+
+test('media cutover retains only the bound image-worker gateway exception',async()=>{
+ const {validateAdditionalFunctionConfig}=await import('./product-release-manifest.mjs');
+ const {MODERATION_MEDIA_CUTOVER_SCOPE}=await import('../deployment/nuknuk-beta-feedback-release.mjs');
+ const functions=['safety-evaluate','safety-image-worker'].map(slug=>({slug,deploy:true,verifyJwt:slug==='safety-evaluate',sourceSetHash:'f'.repeat(64)}));
+ const plan={functions,isolatedResearchScope:{contractVersion:MODERATION_MEDIA_CUTOVER_SCOPE,functionSourceBindings:functions.map(f=>({...f}))}};
+ for(const item of functions)validateAdditionalFunctionConfig(plan,item,{enabled:true,verifyJwt:item.verifyJwt,entrypoint:`./functions/${item.slug}/index.ts`});
+ const item=functions[1],config={enabled:true,verifyJwt:false,entrypoint:'./functions/safety-image-worker/index.ts'};
+ assert.throws(()=>validateAdditionalFunctionConfig({...plan,isolatedResearchScope:null},item,config),/additional_function_config_invalid/);
+ assert.throws(()=>validateAdditionalFunctionConfig(plan,item,{...config,verifyJwt:true}),/additional_function_config_invalid/);
+ const extra=structuredClone(plan);extra.functions.push({slug:'safety-text-worker',deploy:true,verifyJwt:false});assert.throws(()=>validateAdditionalFunctionConfig(extra,item,config),/binding_invalid/);
+});

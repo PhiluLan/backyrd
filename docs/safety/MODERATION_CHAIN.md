@@ -249,3 +249,47 @@ recovery receipt is preserved separately. This updates compatible rendering, not
 Storage privacy/signing keys or automatic shadow enforcement. Advanced moderation
 evidence signing and legacy/cutover acceptance remain separate follow-up work.
 Physical iPhone installation and authenticated Consumer replay remain unverified.
+
+
+## Protected-media cutover candidate (not applied)
+
+The next bounded DATABASE_PR preserves original object ownership and source hashes
+while replacing persisted transport aliases, denying client-minted Storage bearer
+URLs, and retaining current, hash-bound legacy Review evidence for human review.
+It keeps the existing service-only two-phase Spot-photo deletion, checks physical
+shared references, and blocks new references while that object is being deleted.
+The Admin decision controls require actual image load, not merely a resolved URL.
+Acceptance includes positive upload/read, revoked-session and cross-source denial,
+human hide/reversal/removal, source deletion and private audit evidence.
+
+This candidate is not a production receipt. Bucket privacy, old signing-key
+revocation, CDN purge and old-link denial require separate observed release proof.
+The previously shipped client update is compatible; no model change is involved.
+
+
+### Cutover candidate execution proof
+
+Canonical clean boot, existing core/race authorization checks and all four changed
+SQL acceptance files passed on source `46403bd8316e54c917aedc6faa27b472ca77709b`
+in Risk run 47496513894, database job 145600879464. The actual execution receipt is
+`d2cb1f0f6c8174f5876debb63bf2077ed4e76461f237354321f58ca606a65717`;
+the generated release record binds its observed ACL and schema fingerprints.
+The job then correctly rejected the initially missing generated release record.
+Resume release-evidence validation from this input-identical receipt; source,
+SQL, tests, harness, CLI 2.80.0 and PostgreSQL 17.6.1.095 remain unchanged.
+
+The tests found and repaired a canonical Storage bootstrap that reopened the
+buckets, a Gallery policy invoking a private helper as the client, and a
+PostgreSQL regex repetition limit that rejected valid private capabilities.
+Case-variant aliases, maximum capability length, malformed aliases, the actual
+author appeal/human reversal path, shared-image deletion guards, positive
+upload/read and revoked sessions are exercised in the real database. The one
+historical compatibility association is frozen to the observed source/object,
+path digest and timestamps; this is not a generic provenance inference rule.
+
+This is still execution evidence, not proof of production application or old
+signed-link revocation. Physical device acceptance and the Storage signing-key/
+CDN step remain separate. A read-only operational snapshot found 387 human-review
+cases, 199 terminal image jobs and four historical failed cases without jobs;
+these numbers do not establish violations. No historical provider jobs were
+replayed, no content adjudicated, and shadow policy remains unchanged.

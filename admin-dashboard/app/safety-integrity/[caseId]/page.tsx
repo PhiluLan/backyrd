@@ -195,6 +195,7 @@ export default function Page() {
   const [loading,setLoading]=useState(true);
   const [mediaUrls,setMediaUrls]=useState<string[]>([]);
   const [mediaUnavailable,setMediaUnavailable]=useState(false);
+  const [loadedMedia,setLoadedMedia]=useState<string[]>([]);
   const [error,setError]=useState("");
   const [priority,setPriority]=useState(0);
   const [priorityNote,setPriorityNote]=useState("");
@@ -207,7 +208,7 @@ export default function Page() {
   const [distribution,setDistribution]=useState<DistributionDetail|null>(null);
 
   async function load() {
-    setLoading(true); setError("");setMediaUrls([]);setMediaUnavailable(false);
+    setLoading(true); setError("");setMediaUrls([]);setLoadedMedia([]);setMediaUnavailable(false);
     const {data,error}=await supabase.rpc("safety_admin_case_detail_v1",{p_case_id:caseId});
     if(error){setError(error.message);setDetail(null);setDistribution(null);} else {
       const d=data as Detail;setDetail(d);setPriority(n(d.case.priority));
@@ -232,7 +233,7 @@ export default function Page() {
     setSavingPriority(false); if(error){setError(error.message);return;} setPriorityNote(""); await load();
   }
   async function saveDecision(){
-    if(needsReload||mediaUnavailable||!detail||!decision||decisionNote.trim().length<10||(decision!=="allow"&&!decisionCategory)) return;
+    if(loading||needsReload||mediaUnavailable||!imagesReady||!detail||!decision||decisionNote.trim().length<10||(decision!=="allow"&&!decisionCategory)) return;
     setSavingDecision(true);setError("");
     const rpc=t(detail.content.entity_type,"")==="spot_owner_change"?"safety_admin_decide_v1":"safety_admin_decide_user_content_v2";
     const integrityCase=detail.signals.some(isIntegritySignal) || t(detail.case.explanation_code,"")==="REVIEW_INTEGRITY_SIGNAL";
@@ -248,6 +249,7 @@ export default function Page() {
   const sev=severity(c.final_severity);
   const cat=dict(CATEGORY,c.final_category,"Kein eindeutiger Verstoß");
   const images=Array.isArray(content.image_urls)?content.image_urls as unknown[]:[];
+  const imagesReady=mediaUrls.length===images.length&&mediaUrls.every(url=>loadedMedia.includes(url));
   const integritySignals=detail.signals.filter(isIntegritySignal);
   const contentSafetySignals=detail.signals.filter(s=>!isIntegritySignal(s));
   const integrityCase=integritySignals.length>0 || t(c.explanation_code,"")==="REVIEW_INTEGRITY_SIGNAL";
@@ -269,7 +271,7 @@ export default function Page() {
         <Card title="Was wurde veröffentlicht?" subtitle="Das ist der Inhalt, den Nutzer in Backyrd sehen.">
           <div style={{padding:20,borderRadius:17,background:"rgba(0,0,0,.24)",border:"1px solid rgba(255,255,255,.07)",fontSize:18,lineHeight:1.65,whiteSpace:"pre-wrap"}}>{body}</div>
           {mediaUnavailable?<div role="alert" style={{color:"#ffbd63"}}>Die Bildbelege konnten nicht vollständig geladen werden. Lade den Fall erneut; bis dahin ist keine Entscheidung möglich.</div>:null}
-          {images.length?<div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(220px,1fr))",gap:12}}>{mediaUrls.map((url,i)=><a key={url} href={url} target="_blank" rel="noreferrer"><img src={url} alt={`Zu prüfendes Bild ${i+1}`} onError={()=>setMediaUnavailable(true)} style={{display:"block",width:"100%",height:320,objectFit:"contain",background:"#070708",borderRadius:16}}/></a>)}</div>:<div className="by-muted">Dieser Inhalt enthält keine Bilder.</div>}
+          {images.length?<div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(220px,1fr))",gap:12}}>{mediaUrls.map((url,i)=><a key={url} href={url} target="_blank" rel="noreferrer"><img src={url} alt={`Zu prüfendes Bild ${i+1}`} onLoad={()=>setLoadedMedia(current=>current.includes(url)?current:[...current,url])} onError={()=>setMediaUnavailable(true)} style={{display:"block",width:"100%",height:320,objectFit:"contain",background:"#070708",borderRadius:16}}/></a>)}</div>:<div className="by-muted">Dieser Inhalt enthält keine Bilder.</div>}
           {typeof detail.source_review_case_id==="string"?<div className="by-card" style={{padding:16}}><strong>Dieser Moment stammt aus einem Review.</strong><p>Eine Maßnahme gegen den Moment allein betrifft nicht das ursprüngliche Review. Prüfe bei einer Beschimpfung auch die Quelle.</p><Link href={`/safety-integrity/${detail.source_review_case_id}`}>Ursprüngliches Review prüfen →</Link></div>:null}
         </Card>
 
@@ -316,7 +318,7 @@ export default function Page() {
           {decision&&decision!=="allow"?<label>Grund der Maßnahme<select aria-label="Grund der Maßnahme" value={decisionCategory} onChange={e=>setDecisionCategory(e.target.value)} style={{width:"100%",padding:12,marginTop:8,background:"#1d1d22",color:"inherit",borderRadius:12}}><option value="">Bitte auswählen …</option>{Object.entries(CATEGORY).filter(([key])=>key!=="none"&&key!=="harassment_and_bullying").map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>:null}
           {needsReload?<button type="button" className="by-btn by-btn-soft" onClick={()=>void load()}>Aktuellen Stand laden</button>:null}
           <textarea rows={5} value={decisionNote} onChange={e=>setDecisionNote(e.target.value)} maxLength={2000} placeholder="Begründe die Entscheidung für die betroffene Person (mindestens 10 Zeichen) …" style={{width:"100%",borderRadius:13,border:"1px solid rgba(255,255,255,.1)",background:"rgba(255,255,255,.035)",color:"inherit",padding:13,font:"inherit"}}/>
-          <button className="by-btn by-btn-blue" disabled={needsReload||mediaUnavailable||savingDecision||!decision||decisionNote.trim().length<10||(decision!=="allow"&&!decisionCategory)} onClick={()=>void saveDecision()}>{savingDecision?"Wird gespeichert …":"Entscheidung speichern"}</button>
+          <button className="by-btn by-btn-blue" disabled={needsReload||mediaUnavailable||!imagesReady||savingDecision||!decision||decisionNote.trim().length<10||(decision!=="allow"&&!decisionCategory)} onClick={()=>void saveDecision()}>{savingDecision?"Wird gespeichert …":"Entscheidung speichern"}</button>
         </Card>
 
         <Card title="Priorität" subtitle="Steuert, wie weit oben der Fall in der Warteschlange erscheint.">

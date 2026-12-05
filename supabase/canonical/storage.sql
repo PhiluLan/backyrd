@@ -1,16 +1,18 @@
 -- Backyrd canonical Storage metadata.
 -- Apply only after the canonical database migration and Supabase Storage bootstrap.
 -- Contains bucket metadata and policies only; never object rows or secret values.
+-- Protected media is delivered through content-media; canonical bootstrap must
+-- preserve the privacy flags applied by the protected-media forward migration.
 
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values
   ('badges', 'badges', true, 2097152, array['image/jpeg', 'image/png', 'image/webp', 'image/avif', 'image/gif']::text[]),
   ('chat-uploads', 'chat-uploads', false, 12582912, array['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif']::text[]),
   ('data-rights-exports', 'data-rights-exports', false, 20971520, array['application/json']::text[]),
-  ('profile-photos', 'profile-photos', true, 8388608, array['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif', 'image/avif']::text[]),
-  ('review-photos', 'review-photos', true, 12582912, array['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif', 'image/avif']::text[]),
+  ('profile-photos', 'profile-photos', false, 8388608, array['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif', 'image/avif']::text[]),
+  ('review-photos', 'review-photos', false, 12582912, array['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif', 'image/avif']::text[]),
   ('social-post-media', 'social-post-media', false, 12582912, array['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif', 'image/avif']::text[]),
-  ('spot-photos', 'spot-photos', true, 15728640, array['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif', 'image/avif']::text[])
+  ('spot-photos', 'spot-photos', false, 15728640, array['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif', 'image/avif']::text[])
 on conflict (id) do update set
   name = excluded.name,
   public = excluded.public,

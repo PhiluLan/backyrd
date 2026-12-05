@@ -58,7 +58,7 @@ export function verifyEdgeDeployClosure(bundleRoot, slug = "decision-v13") {
     'supabase/functions/_shared/safety/moment-media.ts',
   ] : SAFETY_SLUGS.includes(slug) ? [
     'supabase/functions/_shared/safety/transport.ts',
-    ...(slug==='safety-text-worker'?[]:['supabase/functions/_shared/safety/orchestrator.ts','supabase/functions/_shared/safety/moment-media.ts','supabase/functions/_shared/safety/symbol-classifier.ts','supabase/functions/_shared/launch-cost-boundary.ts']),
+    ...(slug==='safety-text-worker'?[]:['supabase/functions/_shared/safety/orchestrator.ts','supabase/functions/_shared/safety/moment-media.ts','supabase/functions/_shared/safety/source-media.ts','packages/shared/src/protected-media.ts','supabase/functions/_shared/safety/symbol-classifier.ts','supabase/functions/_shared/launch-cost-boundary.ts']),
   ] : slug === "decision-internal-meaning-preview" ? [
     "packages/decision-vnext-core/dist/internal-meaning-preview.js",
     "packages/decision-vnext-core/dist/product-luna-provider.js",
