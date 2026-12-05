@@ -1,11 +1,12 @@
 import { BASEL_PROXIMITY_METERS, baselCityCentreEvidence, baselNeighborhoodAt, baselNeighborhoodNames, baselSearchAnchor, straightLineMeters, librarianDiscoveryLocalities, localityKey } from "./product-librarian-geography.js";
 import { eventVisitAvailability, eventFactMatch } from "./product-event-candidates.js";
+import { librarianTotalParticipantCount } from "./product-librarian-participants.js";
 import { compileLibrarianPlan, librarianDecisionProof, combineLibrarianDecisionProof, librarianFacilityIsVisit, librarianFacilityVisitAreaKinds, librarianDiagnosis, type LibrarianDiagnosis } from "./product-librarian-plan.js";
 import { bookingEvidence, takeawayEvidence, externalConsumptionEvidence, qualitativePriceEvidence, LIBRARIAN_KNOWLEDGE_POLICY, type DomainEvidence } from "./product-librarian-knowledge.js";
 import { librarianAllAgesSuitability, librarianRankingPreference, librarianMandatoryEvidenceSatisfied, librarianFactPropertySourceKeys, librarianFacilityConcept, librarianMealExtentConcept, librarianFactStrategy, librarianCelebrationConcept, librarianVisitPurpose } from "./product-librarian-language.js";
-import { assessLibrarianAccessibility, assessLegacyLibrarianFact, assessLibrarianPlaceType, requestedLibrarianPlaceType, LIBRARIAN_PLACE_TYPE_LANGUAGE, LIBRARIAN_WORLD_LANGUAGE_VERSION } from "./product-librarian-world-language.js";
+import { assessLibrarianAccessibility, assessLegacyLibrarianFact, assessLibrarianVenueBeverage, assessLibrarianVenueGroup, assessLibrarianPlaceType, requestedLibrarianPlaceType, LIBRARIAN_PLACE_TYPE_LANGUAGE, LIBRARIAN_WORLD_LANGUAGE_VERSION } from "./product-librarian-world-language.js";
 import { LibrarianSemanticIndex, parseAcceptedLibrarianMeaningRegistry } from "./product-librarian-semantics.js";
-import { librarianGlobalEligibility, librarianCompanionContext, librarianOfferOccasions } from "./product-librarian-eligibility.js";
+import { librarianGlobalEligibility, librarianCompanionContext, librarianOfferOccasions, librarianAudienceAccess } from "./product-librarian-eligibility.js";
 import { ACCEPTED_SOURCE_POLICY, experienceBookingMode, spotTypeSupports, experienceActivitySupports, declaredExperienceConcepts, parseExperienceProfile, hasOfferModule, SPOT_TYPE_CATALOG, OFFER_CATALOG, type ExperienceProfile, type ExperienceProperty, type ExperienceOffer, type ExperiencePrice } from "@backyrd/world-knowledge-core";
 import { contentHash, deepFreeze } from "./canonical.js";
 import { prepareLibrarianRequest, LUNA_LIBRARIAN_CONTRACT_VERSION, type LibrarianFact, type LibrarianRequest, type LunaExpression } from "./product-luna-librarian.js";
@@ -263,6 +264,11 @@ export function documentedExhibitionTheme(title: string, theme: string): boolean
     const caption = normalize(title);
     if (/\b(?:kein|keine|keinen|keiner|nicht|ohne|abgesagt|ehemalig(?:e|en|er|es)?)\b/u.test(caption)) return false;
     const target = normalize(theme);
+    // A scoped exhibition explicitly about art supports the broad art topic.
+    // It does not make another museum or a venue name an art exhibition.
+    if (["kunst", "art"].includes(target))
+        return /\bkunst\b|\b(?:kunstsammlung(?:en)?|gegenwartskunst)\b/u.test(caption)
+            && !/\bkunst des heilens\b/u.test(caption);
     // A documented civilisation is evidence for the broad historical topic.
     // The inverse would incorrectly make every ancient-cultures exhibit Egyptian.
     if (["alte kulturen", "antike kulturen", "antike zivilisationen"].includes(target)) {
@@ -277,6 +283,11 @@ function propertyTruth(property: ExperienceProperty, fact: LibrarianFact): Match
         return "UNKNOWN";
     if (fact.value.kind === "TEXT") {
         const desired = librarianConcept(fact.value.text);
+        if(fact.key==='participation.permission'&&fact.value.text==='public_access'&&property.key==='participation.audience'){
+            const access=librarianAudienceAccess(property.value);
+            const exclusive=typeof property.value==='string'&&/^(?:nur für |ausschliesslich gäste)/iu.test(property.value.trim());
+            return access==='PUBLIC'?'MET':access==='RESTRICTED'&&exclusive?'FAILED':'UNKNOWN';
+        }
         // Minimum stay is an offer restriction, never a fabricated availability
         // or price. A different unstructured requirement stays unknown.
         if (property.key === "stay.minimum_nights" && fact.key === "participation.requirement")
@@ -490,6 +501,8 @@ function atom(request: LibrarianRequest, fact: LibrarianFact, world: ProductWorl
         return report("UNKNOWN", "DEFERRED_TO_SELECTED_DISH_EXCLUSION");
     const scopedKind = profile && concept && offerDuty(fact)
         && profile.offers.some(offer => concept === "zoo" && offer.kind === "VISIT" || (OFFER_CONCEPTS[offer.kind] ?? []).includes(concept));
+    const group = assessLibrarianVenueGroup(preferenceOnly ? {...fact,modality:"PREFERRED"} : fact,world);
+    if (group) return report(group.state,group.reason,group.hashes.length ? [{evidenceHashes:group.hashes,offerIds:[],areaIds:[],assignments:{},conditionUnresolved:group.state === "UNKNOWN",chargeable:false}] : []);
     const placeType = !scopedKind && !librarianFacilityConcept(fact) ? assessLibrarianPlaceType(preferenceOnly ? { ...fact, modality: "PREFERRED" } : fact, world) : null;
     if (placeType) return report(placeType.state, placeType.reason, placeType.hashes.length ? [{ evidenceHashes: placeType.hashes, offerIds: [], areaIds: [], assignments: {}, conditionUnresolved: placeType.state === "UNKNOWN", chargeable: false }] : []);
     if (!profile || !profileHash) {
@@ -801,6 +814,7 @@ function atom(request: LibrarianRequest, fact: LibrarianFact, world: ProductWorl
     const observedKeys = new Set<string>();
     let knownValueChecks = 0, unknownValueChecks = 0, outsideConditionChecks = 0;
     let typedWorldLimitation: string | null = null;
+    let typedWorldUnknownHashes: readonly string[] = [];
     const inspect = (properties: readonly ExperienceProperty[], offer: ExperienceOffer | null, areaId: string | null, areaScoped = false) => {
         // Organising a celebration needs its own offering, not a theme or room.
         if (librarianCelebrationConcept(fact) && (!offer || areaScoped)) return;
@@ -872,6 +886,9 @@ function atom(request: LibrarianRequest, fact: LibrarianFact, world: ProductWorl
     if (["food.cuisine", "food.dish", "food.diet", "atmosphere.character"].includes(fact.key)) {
         const legacy = assessLegacyLibrarianFact(preferenceOnly ? {...fact, modality: "PREFERRED"} : fact, world, visit);
         if (legacy.reason === "LEGACY_TYPED_DISCOVERY_SUPPORT") typedWorldLimitation = "WORLD_SOURCE_NOT_AUTHORIZED_FOR_REQUIREMENT";
+        if (legacy.reason === "LEGACY_SOURCE_USE_NOT_AUTHORIZED") typedWorldLimitation = "WORLD_SOURCE_USE_NOT_AUTHORIZED";
+        if (legacy.reason === "LEGACY_CONDITIONS_OR_AREA_UNRESOLVED") typedWorldLimitation = "WORLD_SOURCE_CONDITIONS_OR_AREA_UNRESOLVED";
+        if (typedWorldLimitation) typedWorldUnknownHashes=legacy.hashes;
         const owns = (properties: readonly ExperienceProperty[]) => properties.some(p => keys.includes(p.key));
         if (legacy.state === "MET" && !owns(profile.properties)) {
             if (fact.key.startsWith("food.")) {
@@ -888,6 +905,32 @@ function atom(request: LibrarianRequest, fact: LibrarianFact, world: ProductWorl
                     add("MET", null, area.id, {typedWorldInheritance: fact.key}, false, legacy.hashes);
             }
         }
+    }
+    // Admin/Owner beverage groups describe the whole venue. Do not demand a
+    // duplicate named cafe offer for a standalone drink there. Scoped drink
+    // declarations (even unknown/conditional), activities, rooms and restricted
+    // audiences retain precedence; this never fabricates an offer or its price.
+    if (fact.key === "food.drink" && observedKeys.size === 0) {
+        const properties = [...profile.properties, ...profile.offers.flatMap(o => o.properties), ...profile.areas.flatMap(a => a.properties)];
+        const independentFoodVenue = world.facts.some(row => row.key === "classification.place_types"
+            && row.freshness === "CURRENT" && row.trust === "VERIFIED" && row.resolution === "KNOWN_VALUE"
+            && row.authorizedUseCases?.includes("DISCOVERY") && Array.isArray(row.value)
+            && row.value.length > 0 && row.value.every(token => SPOT_TYPE_CATALOG.some(type => type.kind === token
+                && ["COFFEE_DAYTIME", "EAT", "DRINKS"].includes(type.group))));
+        const standalone = !fact.subjectIds.some(id => request.entities.some(e => e.id === id && ["OFFER", "AREA"].includes(e.kind)))
+            && !request.facts.some(f => f.modality === "REQUIRED" && (
+            f.key.startsWith("food.") && f.key !== "food.drink"
+            || ["experience.activity", "condition.children", "offer.facility", "offer.feature", "offer.area", "location.setting", "condition.weather_protection"].includes(f.key)
+            || librarianCelebrationConcept(f)
+            || f.key === "offer.kind" && (f.value.kind !== "TEXT" || !["coffee", "drinks", "bar"].includes(librarianConcept(f.value.text) ?? ""))))
+            && request.bindings.every(b => b.kind === "SAME_PLACE");
+        const scopedBeverage = properties.some(p => keys.includes(p.key)
+            || p.key === "participation.audience" && (p.state !== "KNOWN" || p.value !== "Öffentlich zugänglich"));
+        const beverageSchedule = profile.offers.some(o => ["CAFE", "DRINKS", "APERITIF"].includes(o.kind)
+            && (o.schedule.length > 0 || o.validFrom !== null || o.validUntil !== null));
+        const presence = independentFoodVenue && standalone && !scopedBeverage && !beverageSchedule
+            ? assessLibrarianVenueBeverage(fact, world) : null;
+        if (presence) add("MET", null, null, {typedWorldInheritance: fact.key, scope: "SPOT_BEVERAGE"}, false, presence.hashes);
     }
     // Parking and WiFi are venue amenities, not a guarantee for every room.
     // An authored scoped value (including explicit unknown) remains authoritative.
@@ -916,20 +959,12 @@ function atom(request: LibrarianRequest, fact: LibrarianFact, world: ProductWorl
     const unresolvedReason = familySuitabilityMissing ? "FAMILY_ACTIVITY_SUITABILITY_NOT_DOCUMENTED" : steamBathNotImmersion ? "STEAM_BATH_NOT_IMMERSION_EVIDENCE" : !observedKeys.size && typedWorldLimitation ? typedWorldLimitation : !observedKeys.size ? "PROPERTY_FAMILY_NOT_RECORDED"
         : !knownValueChecks && outsideConditionChecks && !unknownValueChecks ? "PROPERTY_OUTSIDE_REQUESTED_CONDITIONS"
         : !knownValueChecks ? "PROPERTY_VALUE_NOT_KNOWN" : "PROPERTY_VALUE_NOT_PROVEN";
-    return report("UNKNOWN", uncertain.length ? partialVisitArea ? "VISIT_AREA_SCOPE_NOT_PROVEN" : "CONDITIONS_OR_AVAILABILITY_UNKNOWN" : unresolvedReason, unique(uncertain));
+    const sourceUnknown: Witness[] = typedWorldUnknownHashes.length && !observedKeys.size
+        ? [{evidenceHashes:typedWorldUnknownHashes,offerIds:[],areaIds:[],assignments:{},conditionUnresolved:true,chargeable:false}] : [];
+    return report("UNKNOWN", uncertain.length ? partialVisitArea ? "VISIT_AREA_SCOPE_NOT_PROVEN" : "CONDITIONS_OR_AVAILABILITY_UNKNOWN" : unresolvedReason, unique([...uncertain,...sourceUnknown]));
 }
 function countPeople(facts: readonly LibrarianFact[], request: LibrarianRequest): number | null {
-    const counts = facts.filter(f => f.key === "people.count" && !["EXCLUDED", "PREFERRED", "NOT_REQUIRED"].includes(f.modality) && f.value.kind === "COUNT" && f.value.operator === "EQ");
-    if (counts.length === 1 && counts[0]!.value.kind === "COUNT") {
-        const count = counts[0]!;
-        const named = count.subjectIds.flatMap(id => request.entities.find(e => e.id === id)?.members ?? []);
-        return named.length > counts[0]!.value.amount ? null : counts[0]!.value.amount;
-    }
-    if (counts.length > 1)
-        return null;
-    // Named members need not enumerate the full party. Only a count fact is
-    // authority for quantities, prices and capacity.
-    return null;
+    return librarianTotalParticipantCount(facts,request);
 }
 /** A party size is a minimum required offer capacity, not an exact capacity
  * and not proof of a bookable slot. Prices and unrelated rooms are no proof. */

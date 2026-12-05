@@ -1,4 +1,9 @@
 import { NuknukMeaningContractError } from "./product-failure-diagnostics.js";
+import { normalizeDescriptiveMoodPreferences } from "./nuknuk-mood-policy.js";
+import { protectLeadingVisitClock } from "./nuknuk-source-visit-clock.js";
+import { normalizeUnreferencedFactIds } from "./nuknuk-symbols.js";
+import { normalizeNuknukSourceRoles } from "./nuknuk-source-roles.js";
+import { normalizeExplicitRainArea } from "./nuknuk-rain-area.js";
 /** Local development/training boundary, deliberately not exported by Product.
  * Reuses Luna's current language and Bibliothekar; never a second live route. */
 import { nuknukTrainingVocabularyInstructions } from './nuknuk-training-vocabulary.js';
@@ -447,7 +452,9 @@ function protectWalkIn(query: string, meaning: LunaMeaningOutput) {
   const text = query.normalize('NFKC');
   const hard = /\b(?:nur|ausschliesslich|ausschließlich),?\s+(?:wenn\b[^.!?;]{0,65}\b)?ohne\s+(?:vorherige\s+)?(?:voranmeldung|anmeldung|(?:vorab\s+)?reserv(?:ation|ierung)|vorbuchung)\b|\b(?:nur|ausschliesslich|ausschließlich),?\s+wenn\b[^.!?;]{0,100}\bnicht\s+vorher\s+angemeldet\b|\b(?:muss|zwingend)\s+(?:auch\s+)?ohne\s+(?:vorherige\s+)?(?:voranmeldung|anmeldung|reserv(?:ation|ierung)|vorbuchung)\b|\b(?:voranmeldung|anmeldung|reserv(?:ation|ierung)|vorbuchung)\s+(?:ist\s+ausgeschlossen|kommt\s+[^.!?;]{0,25}nicht\s+infrage)\b/iu.test(text);
   const explicitWalkIn = /\b(?:ich möchte|möchte ich|wir möchten|möchten wir|ich will|will ich|wir wollen|wollen wir)\s+(?:einfach\s+)?vorbeigehen können\s*,?\s+ohne\s+(?:(?:dafür|vorher|vorab)\s+)*(?:ein Zeitfenster\s+zu reservieren|zu reservieren|mich anzumelden|uns anzumelden)\s*[.!?]?$/iu.test(text);
-  if (!hard && !explicitWalkIn) return { meaning, blocked: false };
+  const noReservationDuty = /\bohne\s+(?:vorher\s+)?reservieren\s+zu\s+müssen\b/iu.test(text)
+    && !/["„“«»]|\b(?:nicht|wahlweise|optional|egal|wäre|wenn|falls)\b/iu.test(text);
+  if (!hard && !explicitWalkIn && !noReservationDuty) return { meaning, blocked: false };
   const activities = meaning.entities.filter(entity => entity.kind === 'ACTIVITY');
   const booking = meaning.facts.filter(fact => ['participation.booking', 'participation.entry_mode'].includes(fact.key));
   const spontaneous = (fact: typeof booking[number]) => 'text' in fact.value
@@ -741,28 +748,67 @@ function protectPlaceAndTime(query: string, meaning: LunaMeaningOutput, dialogue
 function protectNamedWeekday(query: string, meaning: LunaMeaningOutput, reference: LibrarianReference): LunaMeaningOutput {
   // Repair an incompatible date only for a single visit and one explicitly
   // named upcoming day. Recurrence, alternatives and date changes stay with the dialogue.
-  if (meaning.logic || meaning.bindings.length || meaning.weatherConditions.length
+  const simpleLogic = !meaning.logic || meaning.logic.kind==='ALL' && meaning.logic.children.every(c=>c.kind==='FACT');
+  if (!simpleLogic || meaning.bindings.length || meaning.weatherConditions.length
     || meaning.entities.filter(entity => entity.kind === 'ACTIVITY' || entity.kind === 'OFFER').length > 1
-    || /\b(?:oder|alternativ|jeden|immer|regelmässig|nicht|heute|morgen|übermorgen|gestern|übernächsten|letzten)\b|\b\d{1,2}\.\s*(?:\d|[A-ZÄÖÜ][a-zäöü]{2,})/iu.test(query)) return meaning;
+    || /\b(?:oder|alternativ|jeden|immer|regelmässig|nicht|heute|morgen|übermorgen|gestern|übernächsten|letzten|wochen?\w*|monat\w*|jahr\w*|januar|februar|märz|april|mai|juni|juli|august|september|oktober|november|dezember)\b|\b\d{1,2}\.\s*(?:\d|[A-ZÄÖÜ][a-zäöü]{2,})|\b(?:19|20|21)\d{2}\b/iu.test(query)) return meaning;
   const names = ['montag', 'dienstag', 'mittwoch', 'donnerstag', 'freitag', 'samstag', 'sonntag'];
-  const namedDays = [...query.matchAll(/\b(?:Montag|Dienstag|Mittwoch|Donnerstag|Freitag|Samstag|Sonntag)\b/giu)];
+  const swissDays:Readonly<Record<string,number>>={mäntig:1,mändig:1,zischtig:2,mittwuch:3,dunnschtig:4,fritig:5,samschtig:6,sunntig:7,sunndig:7};
+  const namedDays = [...query.matchAll(/\b(?:Montag|Dienstag|Mittwoch|Donnerstag|Freitag|Samstag|Sonntag|Mäntig|Mändig|Zischtig|Mittwuch|Dunnschtig|Fritig|Samschtig|Sunntig|Sunndig)\b/giu)];
   if (namedDays.length !== 1) return meaning;
   const beforeDay = query.slice(0, namedDays[0]!.index);
   if (!/\b(?:kommenden|nächsten)\s*$/iu.test(beforeDay)
+    && !/^\s*am\s*$/iu.test(beforeDay)
     && !/\b(?:(?:ich|wir)\s+(?:kann|können|möchte|möchten|würde|würden)|(?:kann|können|könnte|könnten)\s+(?:ich|wir))\s+am\s*$/iu.test(beforeDay)) return meaning;
   const dates = meaning.facts.filter(fact => 'date' in fact.value);
   if (dates.length !== 1) return meaning;
   const date = dates[0]!;
   if (date.key !== 'time.date' || date.modality !== 'REQUIRED' || !('date' in date.value)
     || date.value.operator !== 'EQ' || date.value.timezone !== reference.timezone) return meaning;
-  const weekday = names.indexOf(namedDays[0]![0].toLowerCase()) + 1;
+  const weekday = swissDays[namedDays[0]![0].toLowerCase()] ?? names.indexOf(namedDays[0]![0].toLowerCase()) + 1;
   const today = librarianLocalDate(reference.now, reference.timezone);
-  const daysAhead = (weekday - visitWeekday(today) + 7) % 7;
-  if (!daysAhead || visitWeekday(date.value.date) === weekday) return meaning;
+  let daysAhead = (weekday - visitWeekday(today) + 7) % 7;
+  if(!daysAhead){
+    if(/\b(?:kommenden|nächsten)\s*$/iu.test(beforeDay))daysAhead=7;
+    else {
+      const clock=meaning.facts.filter(f=>f.key==='time.clock_start'&&f.modality==='REQUIRED'&&'time'in f.value&&f.value.operator==='EQ');
+      const literal=/^\s*am\s+\p{L}+\s+um\s+(\d{1,2})(?::([0-5]\d))?(?:\s*Uhr)?\b/iu.exec(query);
+      const nowClock=new Intl.DateTimeFormat('en-GB',{timeZone:reference.timezone,hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(reference.now));
+      const time=literal?`${literal[1]!.padStart(2,'0')}:${literal[2]??'00'}`:null;
+      if(!time||clock.length!==1||!('time'in clock[0]!.value)||clock[0]!.value.time!==time||time<nowClock)return meaning;
+    }
+  }
   const next = new Date(today + 'T12:00:00Z');
   next.setUTCDate(next.getUTCDate() + daysAhead);
   const corrected = { ...date, value: { ...date.value, date: next.toISOString().slice(0, 10) } };
   return { ...meaning, facts: meaning.facts.map(fact => fact.id === date.id ? corrected : fact) };
+}
+
+const sourceAgeWords: Readonly<Record<string,number>> = {ein:1,zwei:2,drei:3,vier:4,fünf:5,füüf:5,sechs:6,sieben:7,acht:8,neun:9,zehn:10,elf:11,zwölf:12,dreizehn:13,vierzehn:14,fünfzehn:15,sechzehn:16,siebzehn:17};
+function sourceCompanionAges(query: string) {
+  return [...query.matchAll(/\bmit\s+(?:(?:meiner|meinem|meinen|mim|minere|unserer|unserem|unseren|einer|einem|einen|der|dem|den)\s+)?(\d{1,3}|ein|zwei|drei|vier|fünf|füüf|sechs|sieben|acht|neun|zehn|elf|zwölf|dreizehn|vierzehn|fünfzehn|sechzehn|siebzehn)[ -]*jährige[nmrs]?\s+(tochter|sohn|kind(?:ern)?|freund(?:in)?|person)\b/giu)]
+    .filter(match=>! /\b(?:nicht|nie|keinesfalls)\s*$/iu.test(query.slice(0,match.index)))
+    .map(match=>({age:sourceAgeWords[match[1]!.toLocaleLowerCase('de-CH')]??Number(match[1]),label:match[2]!}));
+}
+/** Preserve one explicitly stated companion age and its PERSON owner. This
+ * finite source clause may restore an omitted literal number; it never infers
+ * age from kinship, attendee counts or attribution among multiple people. */
+function bindSingleCompanionAge(query: string, meaning: LunaMeaningOutput): LunaMeaningOutput {
+  const source=sourceCompanionAges(query), ages=meaning.facts.filter(f=>f.key==='people.age');
+  if(source.length!==1 || ages.length>1 || meaning.entities.some(e=>e.kind==='PERSON') || meaning.logic
+    || meaning.bindings.length || meaning.weatherConditions.length
+    || /["„“«»]|\b(?:wenn|falls|oder|früher|damals|sagte|wollte)\b/iu.test(query)
+    || [...query.matchAll(/jährig/giu)].length!==1
+    || [...query.matchAll(/\b(?:tochter|sohn|kind(?:er[n]?)?|freund(?:in|e[n]?)?|person(?:en)?|erwachsene[n]?)\b/giu)].length!==1) return meaning;
+  const age=ages[0];
+  if(age && (!('amount' in age.value) || !('unit' in age.value) || age.value.unit!=='YEARS' || age.value.operator!=='EQ' || age.value.amount!==source[0]!.age
+    || age.subjectIds.some(id=>meaning.entities.find(e=>e.id===id)?.kind!=='ACTIVITY'))) return meaning;
+  const occupied=new Set([...meaning.entities,...meaning.facts,...meaning.extensions,...meaning.weatherConditions].map(row=>row.id));
+  let id='sourceCompanion';while(occupied.has(id))id+='_';occupied.add(id);
+  let ageId='sourceCompanionAge';while(occupied.has(ageId))ageId+='_';
+  return {...meaning,entities:[...meaning.entities,{id,kind:'PERSON',label:source[0]!.label,members:[]}],
+    facts:age ? meaning.facts.map(f=>f.id===age.id ? {...f,modality:'CONTEXT',subjectIds:[id]} : f)
+      : [...meaning.facts,{id:ageId,key:'people.age',value:{amount:source[0]!.age,operator:'EQ',unit:'YEARS'},modality:'CONTEXT',basis:'EXPLICIT',subjectIds:[id]}]};
 }
 
 function discardUnstatedNumericAges(query: string, meaning: LunaMeaningOutput): LunaMeaningOutput {
@@ -1030,16 +1076,16 @@ function prepareNuknukSearch(value: unknown, input: { query: string; reference: 
   const placeMeaning = protectExhibitionSubject(userText, protectWaterCrossing(userText,
     normalizeOpenVenueRequest(userText, normalizeSourcePlaceExtension(userText, monthAndPlace))));
   const groundedVisit = protectGardenVisitWeek(userText,protectSoftVisitChanges(userText,placeMeaning),input.reference);
-  const sourceMeaning = protectPlaceAndTime(userText,keepMildDisinterestAsContext(userText,groundedVisit),input.query);
-  const protectedMeaning = userText === input.query && !/\b(?:Rückfrage|Antwort):/iu.test(input.query)
+  const sourceMeaning = protectLeadingVisitClock(userText, normalizeDescriptiveMoodPreferences(userText,
+    protectPlaceAndTime(userText,keepMildDisinterestAsContext(userText,groundedVisit),input.query)));
+  const protectedMeaning = bindSingleCompanionAge(userText, userText === input.query && !/\b(?:Rückfrage|Antwort):/iu.test(input.query)
     ? protectNamedWeekday(userText, sourceMeaning, input.reference)
-    : sourceMeaning;
+    : sourceMeaning);
   // Explicit numeric ages must not disappear into a generic indoor search.
   // This is a loss check, not an inferred age, group size or admission rule.
-  const companionAges = [...userText.matchAll(/\bmit\s+(?:(?:meiner|meinem|meinen|unserer|unserem|unseren|einer|einem|einen|der|dem|den)\s+)?(\d{1,3})[ -]*jährige[nmrs]?\s+(?:tochter|sohn|kind(?:ern)?|freund(?:in)?|person)\b/giu)]
-    .filter(match => !/\b(?:nicht|nie|keinesfalls)\s*$/iu.test(userText.slice(0, match.index)));
+  const companionAges = sourceCompanionAges(userText);
   const selfAges = [...userText.matchAll(/\bich bin\s+(\d{1,3})\s+Jahre? alt\b/giu)];
-  const statedAges = [...companionAges, ...selfAges].map(match => Number(match[1]));
+  const statedAges = [...companionAges.map(row=>row.age), ...selfAges.map(match=>Number(match[1]))];
   if (statedAges.some(age => !protectedMeaning.facts.some(fact => fact.key === 'people.age'
     && !['PREFERRED','EXCLUDED','NOT_REQUIRED'].includes(fact.modality)
     && 'amount' in fact.value && fact.value.amount === age && fact.value.unit === 'YEARS'
@@ -1049,7 +1095,7 @@ function prepareNuknukSearch(value: unknown, input: { query: string; reference: 
     .some(match => !/\b(?:nicht|nie|keinesfalls)\s*$/iu.test(userText.slice(0, match.index)));
   if (ownChildTogether && !protectedMeaning.facts.some(fact => fact.key === 'people.relationship'
     && ['CONTEXT','REQUIRED'].includes(fact.modality))) throw Error('nuknuk_source_companion_not_retained');
-  const halfHours: Readonly<Record<string,number>> = {eins:1,zwei:2,drei:3,vier:4,fünf:5,sechs:6,sieben:7,acht:8,neun:9,zehn:10,elf:11,zwölf:12};
+  const halfHours: Readonly<Record<string,number>> = {eins:1,zwei:2,drei:3,vier:4,fünf:5,füüf:5,sechs:6,sieben:7,acht:8,neun:9,zehn:10,elf:11,zwölf:12};
   const spokenHalf = [...userText.matchAll(/\b(?:ab|erst ab) halb (eins|zwei|drei|vier|fünf|sechs|sieben|acht|neun|zehn|elf|zwölf)\b/giu)];
   const spokenHour = spokenHalf.length === 1 ? halfHours[spokenHalf[0]![1]!.toLocaleLowerCase("de-CH")] : undefined;
   const eveningVisit = protectedMeaning.facts.some(fact => (fact.key === "food.meal" && fact.modality === "REQUIRED"
@@ -1081,8 +1127,16 @@ function prepareNuknukSearch(value: unknown, input: { query: string; reference: 
     && hardVisitActivities.length === 1 && mentionedMunicipalities.length === 1;
   const datedSource = input.query.replace(/\bam morgen\b/giu, "");
   const visitDateNamed = /(?:\b(?:heut\w*|morgen|übermorgen|jetzt|gleich|nachher|soeben|montag\w*|dienstag\w*|mittwoch\w*|donnerstag\w*|freitag\w*|samstag\w*|sonntag\w*|wochenende\w*|woche\w*|monat\w*|januar|februar|märz|april|mai|juni|juli|august|september|oktober|november|dezember|festtag\w*|feiertag\w*|weihnachten|silvester|ostern|auffahrt|pfingsten|spontan)\b|\b\d{1,4}[.\-/]\d{1,2}\b)/iu.test(datedSource);
+  const otherDateCue=/(?:^|[^\p{L}\p{M}])(?:übermorgen|übermorn|hüt|huet|morn|mäntig|mändig|zischtig|mittwuch|dunnschtig|fritig|samschtig|sunntig|sunndig|today|tomorrow|tonight|next|later|monday|tuesday|wednesday|thursday|friday|saturday|sunday|week|month|year|aujourd|demain|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|prochain\w*|semaine|mois|oggi|domani|dopodomani|lunedì|martedì|mercoledì|giovedì|venerdì|sabato|domenica|sommer\w*|winter\w*|herbst\w*|frühling\w*|ferien\w*|urlaub\w*|fasnacht|advent|geburtstag\w*|jahrestag\w*|hochzeitstag\w*|demnächst|bald|irgendwann|früher|damals)(?![\p{L}\p{M}])/iu.test(datedSource)
+    || /\b(?:am|zum|zur|ab|nach|vor|nächste\w*|kommende\w*)\s+\S|\bin\s+[^,;.!?]{1,30}\b(?:Minuten|Stunden|Tagen|Wochen|Monaten)\b/iu.test(datedSource);
   const dateCandidates = protectedMeaning.facts.flatMap(fact=>fact.key==="time.date" && "date" in fact.value
     && (fact.modality==="REQUIRED" || fact.modality==="CONTEXT") ? [{id:fact.id,value:fact.value}] : []);
+  const defaultDate=mayNormalizeVenueScope && conjunctiveVisit && !visitDateNamed && !otherDateCue
+    && !/\b(?:19|20|21)\d{2}\b/u.test(datedSource)
+    && dateCandidates.length===1 && dateCandidates[0]!.value.operator==='EQ'
+    && protectedMeaning.facts.some(f=>f.id===dateCandidates[0]!.id && f.modality==='REQUIRED')
+    && !protectedMeaning.facts.some(f=>f.key==='time.day_phase'||f.key==='time.date_start'||f.key==='time.date_end')
+    ? dateCandidates[0]!.id : null;
   const guessedDay = mayNormalizeVenueScope && !visitDateNamed && dateCandidates.length===1
     && dateCandidates[0]!.value.operator==="EQ"
     && protectedMeaning.facts.some(fact=>fact.key==="time.day_phase" && "phase" in fact.value
@@ -1136,6 +1190,10 @@ function prepareNuknukSearch(value: unknown, input: { query: string; reference: 
     ? [...factsWithDiscovery,{id:"sourceIndoorPool",key:"offer.area",modality:"REQUIRED",basis:"EXPLICIT",
         value:{text:"indoor"},subjectIds:[...poolVisit[0]!.subjectIds]} as const] : factsWithDiscovery;
   const searchMeaning = {...protectedMeaning, facts: factsForVisit.filter(fact=>fact.id!==guessedDay).map(fact => {
+    // An unrequested date is a Product default, never a fabricated tomorrow.
+    // Calendar/relative/ambiguous cues and richer visit scopes stay untouched.
+    if(fact.id===defaultDate && fact.key==='time.date')return {...fact,basis:'INFERRED' as const,
+      value:{date:librarianLocalDate(input.reference.now,input.reference.timezone),operator:'EQ' as const,timezone:input.reference.timezone}};
     // Wire compatibility: an explicitly represented step-free access need is
     // identical in these two schema families. Keep the original output for
     // provenance; only the search projection uses the executable family.
@@ -1310,7 +1368,8 @@ export function validateCompactTurn(raw: unknown, input: { query: string; refere
     || !object(raw.meaning) || (raw.singleActivity !== undefined && raw.singleActivity !== true)) {
     throw Error('nuknuk_compact_output_invalid');
   }
-  const meaning: Record<string, unknown> = { ...compactMeaningDefaults, ...raw.meaning };
+  const meaning: Record<string, unknown> = normalizeExplicitRainArea(userText, normalizeNuknukSourceRoles(userText,
+    normalizeUnreferencedFactIds({ ...compactMeaningDefaults, ...raw.meaning })));
   if (!Array.isArray(meaning.facts) || !Array.isArray(meaning.entities)) throw Error('nuknuk_compact_output_invalid');
   const entities = meaning.entities.map(entity => object(entity) ? { members: [], ...entity } : entity);
   let facts = meaning.facts;

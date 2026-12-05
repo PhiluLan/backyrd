@@ -1,19 +1,72 @@
-import { SPOT_TYPE_CATALOG, spotTypeSupports, experienceActivitySupports, PLACE_TYPE_AUTHORING_OPTIONS, librarianTerm, emptyExperienceConditions, WORLD_OFFER_CONCEPTS, WORLD_VALUE_LABELS, librarianConcept, sameLibrarianText, type AtmosphereContext, type ExperienceConditions } from "@backyrd/world-knowledge-core";
+import { SPOT_GROUPS, SPOT_TYPE_CATALOG, OFFER_CATALOG, OFFER_CONCEPTS, spotTypeSupports, experienceActivitySupports, PLACE_TYPE_AUTHORING_OPTIONS, librarianTerm, emptyExperienceConditions, WORLD_OFFER_CONCEPTS, WORLD_VALUE_LABELS, librarianConcept, sameLibrarianText, type AtmosphereContext, type ExperienceConditions } from "@backyrd/world-knowledge-core";
 import { contentHash, deepFreeze } from "./canonical.js";
 import { librarianFacilityConcept } from "./product-librarian-language.js";
 import type { LibrarianFact } from "./product-luna-librarian.js";
 import type { ProductWorldView } from "./product-world-resolver-binding.js";
 import { librarianConditions, type MatchTruth, type VisitWindow } from "./product-librarian-time.js";
-export const LIBRARIAN_WORLD_LANGUAGE_VERSION = "backyrd.decision-vnext.world-language@9" as const;
+export const LIBRARIAN_WORLD_LANGUAGE_VERSION = "backyrd.decision-vnext.world-language@11" as const;
 export type LegacyLanguageAssessment = {
     readonly state: MatchTruth;
     readonly reason: string;
     readonly hashes: readonly string[];
 };
+const beverageTokens = ["BEER", "CRAFT_BEER", "WINE", "NATURAL_WINE", "COCKTAILS", "NON_ALCOHOLIC_DRINKS", "COFFEE", "TEA", "SPIRITS"];
+/** Positive beverage discovery at the whole venue. Callers must establish an
+ * independent beverage visit; this does not identify an offer, area or price. */
+export function assessLibrarianVenueBeverage(fact: LibrarianFact, world: ProductWorldView): LegacyLanguageAssessment | null {
+    if (fact.key !== "food.drink" || fact.value.kind !== "TEXT" || !["REQUIRED", "PREFERRED"].includes(fact.modality)) return null;
+    const value = fact.value.text;
+    const rows = world.facts.filter(row => row.key === "offering.groups" && row.freshness === "CURRENT"
+        && row.trust === "VERIFIED" && row.resolution === "KNOWN_VALUE" && row.authorizedUseCases?.includes("DISCOVERY")
+        && Array.isArray(row.value) && row.value.some(token => typeof token === "string" && beverageTokens.includes(token)
+            && sameLibrarianText(WORLD_VALUE_LABELS[token] ?? token, value)));
+    if (!rows.length) return null;
+    return {state: "MET", reason: "VERIFIED_VENUE_BEVERAGE_PRESENCE", hashes: [...rows.map(row => row.entryHash),
+        contentHash({version: LIBRARIAN_WORLD_LANGUAGE_VERSION, source: "offering.groups", scope: "SPOT_BEVERAGE", value})].sort()};
+}
 /** Exact labels and tokens from the same taxonomy used by Admin and Owner.
  * This reads structured Luna values, never source prose or venue names. */
 const placeTypesByTerm = new Map(PLACE_TYPE_AUTHORING_OPTIONS.filter(option => option.state === "CANONICAL").flatMap(option =>
     [option.label, option.value, option.value.replaceAll("_", " "), ...(SPOT_TYPE_CATALOG.find(t=>t.kind===option.value)?.aliases??[])].map(label => [librarianTerm(label), option.value] as const)));
+const venueGroupsByTerm = new Map(SPOT_GROUPS.filter(group => group.id !== "OTHER").flatMap(group =>
+    [group.id,group.label].map(label => [librarianTerm(label),group.id] as const)));
+venueGroupsByTerm.set("accommodation","STAY");
+venueGroupsByTerm.set("unterkunft","STAY");
+venueGroupsByTerm.set("unterkünfte","STAY");
+/** Broad venue requests use the same category taxonomy as authoring. They do
+ * not establish a particular service, room, admission rule or bookable night. */
+export function requestedLibrarianVenueGroup(fact: LibrarianFact): string | null {
+    return fact.key === "offer.kind" && fact.value.kind === "TEXT" && librarianConcept(fact.value.text) === null
+        ? venueGroupsByTerm.get(librarianTerm(fact.value.text)) ?? null : null;
+}
+export function assessLibrarianVenueGroup(fact: LibrarianFact, world: ProductWorldView): LegacyLanguageAssessment | null {
+    const group=requestedLibrarianVenueGroup(fact);
+    if (!group) return null;
+    const rows=world.facts.filter(row=>row.freshness === "CURRENT" && row.trust === "VERIFIED" && row.resolution === "KNOWN_VALUE"
+        && row.authorizedUseCases?.includes(fact.modality === "EXCLUDED" ? "HARD_CONSTRAINTS" : "DISCOVERY")
+        && (row.key === "classification.primary_category" && row.value === group
+            || row.key === "classification.place_types" && Array.isArray(row.value)
+                && row.value.some(type=>SPOT_TYPE_CATALOG.some(entry=>entry.kind === type && entry.group === group))));
+    return {state:rows.length ? fact.modality === "EXCLUDED" ? "FAILED" : "MET" : "UNKNOWN",
+        reason:rows.length ? "VERIFIED_VENUE_CATEGORY" : "REQUESTED_VENUE_CATEGORY_NOT_PROVEN",hashes:rows.map(row=>row.entryHash)};
+}
+/** A primary-purpose signal for every canonical domain, not just gastronomy.
+ * Multiple independent goals must agree on a group; mixed visits keep their
+ * existing scope/ranking rather than inventing a dominant activity. */
+export function librarianPrimaryPurposeGroups(facts: readonly LibrarianFact[]): readonly string[] {
+    const goals=facts.filter(f=>f.modality === "REQUIRED" && ["experience.activity","offer.kind","food.meal","food.drink","condition.children"].includes(f.key));
+    if (!goals.length) return [];
+    let common: Set<string> | null=null;
+    for (const fact of goals) {
+        if (fact.value.kind !== "TEXT") return [];
+        const venueGroup=requestedLibrarianVenueGroup(fact), place=requestedLibrarianPlaceType(fact), concept=librarianConcept(fact.value.text);
+        const groups=venueGroup ? [venueGroup] : place ? SPOT_TYPE_CATALOG.filter(type=>type.kind===place).map(type=>type.group)
+            : concept ? OFFER_CATALOG.filter(offer=>(OFFER_CONCEPTS[offer.kind]??[]).includes(concept)).map(offer=>offer.group) : [];
+        if (!groups.length) return [];
+        common=common === null ? new Set<string>(groups) : new Set<string>(groups.filter(group=>common!.has(group)));
+    }
+    return [...(common??[])].sort();
+}
 // One-way category inclusion. A subtype proves its parent, never the reverse.
 const placeTypeChildren: Readonly<Record<string,readonly string[]>> = deepFreeze(Object.fromEntries(SPOT_TYPE_CATALOG.map(t=>[t.kind,SPOT_TYPE_CATALOG.filter(actual=>spotTypeSupports(actual.kind,t.kind)).map(actual=>actual.kind)])));
 export const LIBRARIAN_PLACE_TYPE_LANGUAGE = deepFreeze({
@@ -83,7 +136,7 @@ export function assessLegacyLibrarianFact(fact: LibrarianFact, world: ProductWor
                     continue;
                 if (["experience.activity", "offer.kind"].includes(fact.key) && concept && (WORLD_OFFER_CONCEPTS[token] ?? []).includes(concept))
                     add(row, { key: row.key, token, concept, scope: "SPOT" });
-                if (fact.key === "food.drink" && ["BEER", "CRAFT_BEER", "WINE", "NATURAL_WINE", "COCKTAILS", "NON_ALCOHOLIC_DRINKS", "COFFEE", "TEA", "SPIRITS"].includes(token) && sameLibrarianText(WORLD_VALUE_LABELS[token] ?? token, value))
+                if (fact.key === "food.drink" && beverageTokens.includes(token) && sameLibrarianText(WORLD_VALUE_LABELS[token] ?? token, value))
                     add(row, { key: row.key, token, scope: "SPOT" });
             }
         if (row.key === "offering.onsite" && Array.isArray(row.value))

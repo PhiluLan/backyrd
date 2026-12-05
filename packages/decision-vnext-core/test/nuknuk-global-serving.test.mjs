@@ -222,7 +222,7 @@ const diagnosticFaults=[
  ['truncated',()=>Response.json({model:options.model,choices:[{finish_reason:'length'}]}),502,'MODEL_OUTPUT','output_incomplete'],
  ['refusal',()=>Response.json({model:options.model,choices:[{finish_reason:'stop',message:{refusal:'private reason'}}]}),502,'MODEL_OUTPUT','model_refusal'],
  ['content-json',()=>Response.json({model:options.model,choices:[{finish_reason:'stop',message:{content:'private non-JSON response'}}]}),502,'MODEL_OUTPUT','model_json_invalid'],
- ['duplicate-id',()=>{const m=coffeeMeaning();m.meaning.facts[1].id='place';return reply(m);},502,'CONTRACT','duplicate_id'],
+ ['duplicate-id',()=>{const m=coffeeMeaning();m.meaning.facts[1].id='place';m.meaning.logic={kind:'FACT',factId:'place'};return reply(m);},502,'CONTRACT','duplicate_id'],
  ['invalid-shape',()=>reply({meaning:{}}),502,'CONTRACT','nuknuk_r12_output_invalid'],
 ];
 for(const [name,fetchImpl,status,category,reason,providerStatus=null,wish=coffeeWish,searchFailure=false,deadline=false]of diagnosticFaults) test(`injected ${name} retains its precise cause through HTTP and Admin activity without payloads`,async()=>{
