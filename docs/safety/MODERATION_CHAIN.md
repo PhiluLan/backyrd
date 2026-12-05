@@ -400,7 +400,7 @@ cutover. The actual receipt is supabase.moderationMediaCutoverRelease; SQL scope
 is archived and ordinary code-only authority restored with actual new Safety
 fingerprints. All earlier receipts and the global baseline are preserved.
 
-## Direct Review abuse before publication (candidate)
+## Direct Review abuse before publication
 
 The versioned `direct-personal-abuse-v1` rule holds unequivocal direct personal
 insults synchronously in the existing source registration transaction. It does
@@ -432,3 +432,37 @@ publication tests, Admin moderation-case browser journey, and the Product
 mobile journey's published/held/status-unavailable cases. No production UGC
 fixtures or external provider calls are required. Publish exact SQL then the
 certified clients, preserving other releases and deferred Booking migrations.
+
+## Actual direct Review abuse publication (2026-12-05)
+
+PR #888 passed Risk 47514712615. Canonical Main
+`8a1115d77833366de37b04fde9455f5b502f007d` passed Main Risk 47515484183
+and PRODUCT certification 47515509085. Production 47516360370 succeeded;
+manifest `80e10b335e454bee21ca8655cfab63dabe3705aebed9e5d249a1f3bb30b02ed7`,
+independently reproduced audit
+`7e8a4b314872b2bf2013d2a4c3f318a99995e7ca5fd9081f1e6afea8c1ff0d89`.
+Exactly migration 20261205104551 applied; zero Functions/Auth/Booking changes.
+All nine installed SQL bodies match the tested migration; both triggers are
+enabled. Original phrase and direct vocative detect true; ordinary criticism
+and reported abuse detect false in read-only production calls. Global policy
+stays shadow. All 32 Edge identities remain unchanged, including Decision311,
+Diagnostic107, Safety154/143/Text142, Media1 and Mail144. Context-v8 remains15s.
+
+Certified iOS runtime1.1.2 update `01a2460b-d811-7215-965b-0ae9129ff2ba`,
+group `73310225-1045-4837-8e0b-e9fb85e982e7`, is published. Its public
+Production manifest, 51 non-launch asset identities and actual served Hermes
+bytes match the Main IOS_OTA artifact (certification47515484183, manifest
+`9520b9a9fbb657ac8e715d0d06a56f7cc9f82412cfa2317c28a4119104f38e95`).
+The independent downloader uses the SDK's multipart extension asset headers;
+these short-lived credentials are never committed or printed. Anonymous status
+RPC returns401. No production UGC fixtures or provider test calls were created.
+
+The existing Admin human queue accepts held cases without a frontend upgrade.
+Vercel rejected both Main frontend deployments at its existing daily limit.
+The new Admin banner/list label and Web publication confirmation are therefore
+implemented/tested but not yet publicly delivered. No paid upgrade was made.
+Physical-device/authenticated production submission acceptance and whole-chain
+beta acceptance remain open. The actual SQL receipt is
+`supabase.reviewAbusePrepublicationRelease`; completed SQL authority is archived
+and the normal code-only scope restored. Historical receipts and the prior iOS
+update remain preserved.
