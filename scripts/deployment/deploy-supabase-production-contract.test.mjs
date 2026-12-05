@@ -99,7 +99,7 @@ test('all three moderation handlers deploy the exact sealed artifact',async()=>{
   const workflow=await readFile(new URL('../../.github/workflows/supabase-production.yml',import.meta.url),'utf8');
   const line=workflow.split('\n').find(line=>line.includes('.isolatedResearchScope.contractVersion | IN('));
   const condition=line.match(/if jq -e '(.*)' supabase-production-plan\.json/)[1];
-  for(const [scope,count,allowed] of [[MODERATION_MEDIA_SCOPE,3,true],[MODERATION_MEDIA_SCOPE,2,false],[MODERATION_MEDIA_SCOPE,4,false],[MODERATION_CHAIN_SCOPE,1,true],['unknown',3,false]]) {
+  for(const [scope,count,allowed] of [[MODERATION_MEDIA_SCOPE,3,true],[MODERATION_MEDIA_SCOPE,1,false],[MODERATION_MEDIA_SCOPE,2,false],[MODERATION_MEDIA_SCOPE,4,false],[MODERATION_CHAIN_SCOPE,1,true],['unknown',3,false]]) {
    const result=spawnSync('jq',['-e',condition],{input:JSON.stringify({isolatedResearchScope:{contractVersion:scope},pendingMigrations:Array(count).fill({})}),encoding:'utf8'});
    assert.equal(result.status,allowed?0:1,`${scope}/${count}: ${result.stderr}`);
   }
