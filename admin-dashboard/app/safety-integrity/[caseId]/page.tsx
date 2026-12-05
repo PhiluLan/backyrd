@@ -153,6 +153,16 @@ function IntegritySignalCard({signal}:{signal:R}) {
     </div>
     {metrics.length?<div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(170px,1fr))",gap:9,marginTop:14}}>{metrics.map(([key,value])=><div key={key} style={{padding:12,borderRadius:12,background:"rgba(0,0,0,.18)",border:"1px solid rgba(255,255,255,.06)"}}><div className="by-muted by-small">{INTEGRITY_METRIC[key]}</div><strong style={{display:"block",marginTop:4}}>{integrityMetricValue(key,value)}</strong></div>)}</div>:null}
     <div className="by-muted by-small" style={{marginTop:12}}>Quelle: Backyrd deterministic integrity rules · {date(signal.created_at)}</div>
+    <style jsx>{`
+      .moderation-summary { grid-template-columns:repeat(4,minmax(0,1fr)); }
+      .moderation-columns { grid-template-columns:minmax(0,1.45fr) minmax(340px,.72fr); }
+      .moderation-columns > :global(*) { min-width:0; }
+      @media(max-width:900px){
+        .moderation-summary { grid-template-columns:repeat(2,minmax(0,1fr)); }
+        .moderation-columns { grid-template-columns:minmax(0,1fr); }
+        .moderation-columns :global(div[style*="minmax(220px"]) { grid-template-columns:minmax(0,1fr)!important; }
+      }
+    `}</style>
   </div>;
 }
 function severity(v:unknown) {
@@ -245,11 +255,11 @@ export default function Page() {
     <header style={{margin:"24px 0"}}><div style={{color:"#ff4f8b",fontSize:13,fontWeight:850,textTransform:"uppercase",letterSpacing:".08em",marginBottom:10}}>{integrityCase?"Review Integrity Case":"Moderationsfall"}</div><h1 className="by-title" style={{margin:0,fontSize:"clamp(36px,4vw,54px)"}}>{body.split("\n")[0]||"Inhalt prüfen"}</h1><p className="by-muted" style={{margin:"12px 0 0",maxWidth:800}}>{integrityCase?"Prüfe die Bewertung, die erkannten Verhaltensmuster und den Kontext. Integrity-Signale sind Hinweise – die endgültige Entscheidung trifft ein Mensch.":"Prüfe den Inhalt im Zusammenhang und entscheide, ob er sichtbar bleiben darf."}</p></header>
     {error?<div className="by-card" style={{padding:16,marginBottom:18,color:"#ff8585"}}>{error}</div>:null}
 
-    <section className="by-card" style={{padding:22,marginBottom:18,display:"grid",gridTemplateColumns:"repeat(4,minmax(0,1fr))",gap:12,background:"linear-gradient(135deg,rgba(255,79,139,.08),rgba(255,255,255,.02))"}}>
+    <section className="by-card moderation-summary" style={{padding:22,marginBottom:18,display:"grid",gap:12,background:"linear-gradient(135deg,rgba(255,79,139,.08),rgba(255,255,255,.02))"}}>
       {(integrityCase?[["Status",dict(STATUS,c.case_status)],["Falltyp","Review Integrity"],["Integrity-Risiko",highRiskIntegrity?"Hohes Risiko":"Auffällig"],["Automatische Reaktion","Nur menschliche Prüfung"]]:[["Status",dict(STATUS,c.case_status)],["Dringlichkeit",sev.label],["Vermutetes Thema",cat],["System-Empfehlung",dict(ACTION,c.final_action)]]).map(([a,b])=><div key={a} style={{padding:15,borderRadius:15,background:"rgba(0,0,0,.2)",border:"1px solid rgba(255,255,255,.07)"}}><div className="by-muted by-small">{a}</div><strong style={{display:"block",marginTop:7,fontSize:17,lineHeight:1.35}}>{b}</strong></div>)}
     </section>
 
-    <div style={{display:"grid",gridTemplateColumns:"minmax(0,1.45fr) minmax(340px,.72fr)",gap:18,alignItems:"start"}}>
+    <div className="moderation-columns" style={{display:"grid",gap:18,alignItems:"start"}}>
       <main style={{display:"grid",gap:18}}>
         <Card title="Was wurde veröffentlicht?" subtitle="Das ist der Inhalt, den Nutzer in Backyrd sehen.">
           <div style={{padding:20,borderRadius:17,background:"rgba(0,0,0,.24)",border:"1px solid rgba(255,255,255,.07)",fontSize:18,lineHeight:1.65,whiteSpace:"pre-wrap"}}>{body}</div>
@@ -314,5 +324,15 @@ export default function Page() {
         <details className="by-card" style={{padding:18}}><summary style={{cursor:"pointer",fontWeight:800}}>Vollständige technische Falldaten</summary><pre style={{marginTop:14,whiteSpace:"pre-wrap",overflowWrap:"anywhere",fontSize:11,color:"#aeb4bf"}}>{pretty(detail)}</pre></details>
       </aside>
     </div>
+    <style jsx>{`
+      .moderation-summary { grid-template-columns:repeat(4,minmax(0,1fr)); }
+      .moderation-columns { grid-template-columns:minmax(0,1.45fr) minmax(340px,.72fr); }
+      .moderation-columns > :global(*) { min-width:0; }
+      @media(max-width:900px){
+        .moderation-summary { grid-template-columns:repeat(2,minmax(0,1fr)); }
+        .moderation-columns { grid-template-columns:minmax(0,1fr); }
+        .moderation-columns :global(div[style*="minmax(220px"]) { grid-template-columns:minmax(0,1fr)!important; }
+      }
+    `}</style>
   </div>;
 }

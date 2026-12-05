@@ -539,3 +539,49 @@ export function orchestrate(input: {
     reasonCodes: [...new Set(reasonCodes)],
   };
 }
+
+/** Reject incomplete classifier output rather than interpreting it as no match. */
+export function parseImageSymbolSignal(
+  value: unknown,
+): ImageSymbolSignal | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const v = value as Record<string, unknown>;
+  const categories = [
+    "none",
+    "extremist_symbol",
+    "hate_symbol",
+    "terrorist_symbol",
+    "prohibited_symbol",
+  ];
+  const contexts = [
+    "none",
+    "supportive",
+    "neutral",
+    "historical",
+    "educational",
+    "critical",
+    "satirical",
+    "unclear",
+  ];
+  if (
+    typeof v.matched !== "boolean" || typeof v.category !== "string" ||
+    !categories.includes(v.category) ||
+    typeof v.context !== "string" || !contexts.includes(v.context) ||
+    typeof v.confidence !== "number" || !Number.isFinite(v.confidence) ||
+    v.confidence < 0 || v.confidence > 1 ||
+    !Array.isArray(v.symbols) ||
+    !v.symbols.every((x) => typeof x === "string" && x.length <= 200) ||
+    !Array.isArray(v.reason_codes) ||
+    !v.reason_codes.every((x) => typeof x === "string" && x.length <= 100)
+  ) return null;
+  if (v.matched && v.category === "none") return null;
+  return {
+    checked: true,
+    matched: v.matched,
+    category: v.category as ImageSymbolSignal["category"],
+    confidence: v.confidence,
+    context: v.context as ImageSymbolSignal["context"],
+    symbols: v.symbols.slice(0, 10),
+    reasonCodes: v.reason_codes.slice(0, 20),
+  };
+}

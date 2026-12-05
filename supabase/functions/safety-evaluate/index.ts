@@ -11,6 +11,7 @@ import {
   isModerationResult,
   type OpenAIModerationResult,
   orchestrate,
+  parseImageSymbolSignal,
   SAFETY_ORCHESTRATOR_VERSION,
   type SafetyPolicy,
 } from "../_shared/safety/orchestrator.ts";
@@ -31,42 +32,30 @@ function json(body: unknown, status = 200) {
   });
 }
 
-function getResponseOutputText(raw: any): string {
-  if (typeof raw?.output_text === "string") {
-    return raw.output_text;
-  }
-
+function record(value: unknown): Record<string, unknown> {
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? value as Record<string, unknown>
+    : {};
+}
+function getResponseOutputText(value: unknown): string {
+  const raw = record(value);
+  if (typeof raw.output_text === "string") return raw.output_text;
   const chunks: string[] = [];
-
-  for (const output of raw?.output ?? []) {
-    for (const content of output?.content ?? []) {
-      if (
-        content?.type === "output_text" &&
-        typeof content?.text === "string"
-      ) {
-        chunks.push(content.text);
+  for (const output of Array.isArray(raw.output) ? raw.output : []) {
+    const row = record(output);
+    for (const content of Array.isArray(row.content) ? row.content : []) {
+      const part = record(content);
+      if (part.type === "output_text" && typeof part.text === "string") {
+        chunks.push(part.text);
       }
     }
   }
-
   return chunks.join("\n");
 }
-
-function safeJsonParse(value: string): any | null {
+function safeJsonParse(value: string): unknown {
   try {
     return JSON.parse(value);
   } catch {
-    const start = value.indexOf("{");
-    const end = value.lastIndexOf("}");
-
-    if (start >= 0 && end > start) {
-      try {
-        return JSON.parse(value.slice(start, end + 1));
-      } catch {
-        return null;
-      }
-    }
-
     return null;
   }
 }
@@ -146,7 +135,7 @@ async function evaluateProhibitedSymbols(input: {
     },
   );
 
-  const raw = await response.json().catch(() => null);
+  const raw = record(await response.json().catch(() => null));
   const latency = Date.now() - started;
 
   if (!response.ok) {
@@ -154,13 +143,12 @@ async function evaluateProhibitedSymbols(input: {
       signal: empty,
       raw,
       latency,
-      error: raw?.error?.code ??
-        "symbol_classifier_provider_error",
+      error: "symbol_classifier_provider_error",
     };
   }
 
-  const parsed = safeJsonParse(
-    getResponseOutputText(raw),
+  const parsed = parseImageSymbolSignal(
+    safeJsonParse(getResponseOutputText(raw)),
   );
 
   if (!parsed) {
@@ -172,54 +160,8 @@ async function evaluateProhibitedSymbols(input: {
     };
   }
 
-  const allowedCategories = new Set([
-    "none",
-    "extremist_symbol",
-    "hate_symbol",
-    "terrorist_symbol",
-    "prohibited_symbol",
-  ]);
-
-  const allowedContexts = new Set([
-    "none",
-    "supportive",
-    "neutral",
-    "historical",
-    "educational",
-    "critical",
-    "satirical",
-    "unclear",
-  ]);
-
-  const category = allowedCategories.has(parsed.category)
-    ? parsed.category
-    : "none";
-
-  const context = allowedContexts.has(parsed.context)
-    ? parsed.context
-    : "unclear";
-
-  const confidence = Math.max(
-    0,
-    Math.min(1, Number(parsed.confidence ?? 0)),
-  );
-
-  const signal: ImageSymbolSignal = {
-    checked: true,
-    matched: Boolean(parsed.matched),
-    category,
-    confidence,
-    symbols: Array.isArray(parsed.symbols)
-      ? parsed.symbols.map(String).slice(0, 10)
-      : [],
-    context,
-    reasonCodes: Array.isArray(parsed.reason_codes)
-      ? parsed.reason_codes.map(String).slice(0, 20)
-      : [],
-  };
-
   return {
-    signal,
+    signal: parsed,
     raw,
     latency,
     error: null,

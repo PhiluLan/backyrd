@@ -294,6 +294,7 @@ CREATE OR REPLACE FUNCTION "public"."safety_admin_decide_user_content_v1"("p_cas
     SET "search_path" TO 'public'
     AS $$
 declare
+  v_decision_event_id uuid;
   v_case public.safety_cases%rowtype;
   v_item public.safety_content_items%rowtype;
   v_lifecycle_status text;
@@ -431,7 +432,7 @@ begin
       'source_snapshot',to_jsonb(v_item)-'context'-'created_at'-'updated_at',
       'lifecycle_status', v_lifecycle_status
     )
-  );
+  ) returning id into v_decision_event_id;
 
   update public.safety_user_reports
   set
@@ -459,7 +460,7 @@ begin
     values(v_item.actor_user_id,p_case_id,'information',
       case p_action when 'remove' then 'Dein Inhalt wurde entfernt' when 'temporary_hide' then 'Dein Inhalt wurde vorübergehend ausgeblendet' else 'Die Sichtbarkeit deines Inhalts wurde eingeschränkt' end,
       btrim(p_public_explanation),'Entscheidung ansehen','/safety-center',
-      jsonb_build_object('source','human_moderation','action',p_action));
+      jsonb_build_object('source','human_moderation','action',p_action,'decision_event_id',v_decision_event_id));
   end if;
 
   return jsonb_build_object(
@@ -1003,6 +1004,7 @@ CREATE OR REPLACE FUNCTION "public"."safety_admin_decide_appeal_v1"("p_appeal_id
     SET "search_path" TO 'public'
     AS $$
 declare
+  v_decision_event_id uuid;
   v_appeal public.safety_appeals%rowtype;
   v_case public.safety_cases%rowtype;
   v_item public.safety_content_items%rowtype;
@@ -1178,10 +1180,10 @@ begin
       'lifecycle_status', v_lifecycle_status,
       'reviewer_user_id', auth.uid()
     )
-  );
+  ) returning id into v_decision_event_id;
 
   insert into public.safety_user_notices(user_id,case_id,notice_type,title,body,action_label,action_path,metadata)
-  values(v_appeal.appellant_user_id,v_case.id,'information','Dein Einspruch wurde geprüft',btrim(p_reviewer_note),'Entscheidung ansehen','/safety-center',jsonb_build_object('source','appeal_human','appeal_id',p_appeal_id,'outcome',p_outcome));
+  values(v_appeal.appellant_user_id,v_case.id,'information','Dein Einspruch wurde geprüft',btrim(p_reviewer_note),'Entscheidung ansehen','/safety-center',jsonb_build_object('source','appeal_human','appeal_id',p_appeal_id,'outcome',p_outcome,'decision_event_id',v_decision_event_id));
 
   return jsonb_build_object(
     'ok', true,
