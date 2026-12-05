@@ -6,7 +6,7 @@ import {supabase} from '@/lib/supabaseClient';
 import {parseInbox,taskKinds,taskLabels,taskTitle,taskNextStep,type Inbox,type InboxView,type TaskKind} from '@/lib/moderationInbox';
 import styles from '@/components/moderation/moderation.module.css';
 const names:Record<string,string>={review:'Review',moment:'Moment',profile:'Profil',comment:'Kommentar',spot:'Spot',owner_spot_profile:'Owner-Änderung',owner_spot_intelligence:'Owner-Angabe'};
-const actions:Record<string,string>={allow:'Freigegeben',allow_log:'Sichtbar gelassen',remove:'Entfernt',temporary_hide:'Ausgeblendet',limit:'Reichweite begrenzt',upheld:'Entscheidung bestätigt',overturned:'Einspruch angenommen',modified:'Maßnahme angepasst'};
+const actions:Record<string,string>={allow:'Freigegeben',allow_log:'Sichtbar gelassen',remove:'Entfernt',temporary_hide:'Ausgeblendet',limit:'Reichweite begrenzt',upheld:'Entscheidung bestätigt',overturned:'Einspruch angenommen',modified:'Maßnahme angepasst',block_submit:'Einreichung blockiert',escalate:'Weitergeleitet'};
 function Workspace(){
  const params=useSearchParams(),router=useRouter();const view:InboxView=params.get('view')==='history'?'history':'open';
  const raw=params.get('kind')??'all',kind:TaskKind|'all'=taskKinds.includes(raw as TaskKind)?raw as TaskKind:'all';
@@ -18,6 +18,12 @@ function Workspace(){
  useEffect(()=>{const controller=new AbortController();setLoading(true);setError(false);setData(null);
   void (async()=>{try{const r=await supabase.rpc('safety_admin_task_inbox_v1',{p_view:view,p_kind:kind,p_search:query,p_limit:25,p_offset:offset}).abortSignal(controller.signal);if(r.error)throw r.error;const d=parseInbox(r.data);if(!controller.signal.aborted)setData(d);}catch{if(!controller.signal.aborted)setError(true);}finally{if(!controller.signal.aborted)setLoading(false);}})();return()=>controller.abort();
  },[view,kind,query,offset,revision]);
+ useEffect(()=>{
+  const update=()=>{if(document.visibilityState==='visible')setRevision(x=>x+1);};
+  const interval=window.setInterval(update,45000);
+  window.addEventListener('focus',update);document.addEventListener('visibilitychange',update);window.addEventListener('backyrd:moderation-changed',update);
+  return()=>{clearInterval(interval);window.removeEventListener('focus',update);document.removeEventListener('visibilitychange',update);window.removeEventListener('backyrd:moderation-changed',update);};
+ },[]);
  const refresh=()=>setRevision(x=>x+1);
  return <div className={styles.page} data-moderation-workspace>
   <header className={styles.header}><div><span className={styles.eyebrow}>Moderation · Deine Arbeitsliste</span><h1>{view==='history'?'Erledigte Aufgaben':kind==='technical'?'Prüfprobleme klären':'Das braucht dich'}</h1><p className={styles.muted}>{view==='history'?'Entscheidungen und abgeschlossene Einsprüche nachvollziehen.':kind==='technical'?'Unvollständige automatische Prüfungen. Ein technischer Prüfstand ist kein belegter Regelverstoß.':'Inhalte und Einsprüche, die deine Entscheidung brauchen.'}</p></div><button className={styles.secondary} onClick={refresh} disabled={loading}>{loading?'Wird aktualisiert …':'Aktualisieren'}</button></header>
@@ -25,7 +31,7 @@ function Workspace(){
   <nav className={styles.filters} aria-label="Aufgaben filtern">{(['all','appeal','content','report','integrity'] as const).map(k=><Link key={k} className={styles.filter} href={href(view,k)} aria-current={kind===k?'page':undefined}>{k==='all'?'Alle Aufgaben':taskLabels[k]}{data&&view==='open'?<span className={styles.count}>{k==='all'?data.counts.open:data.counts[k]}</span>:null}</Link>)}</nav>
   <div className={styles.toolbar}><label className={styles.search}>Aufgaben durchsuchen<input type="search" placeholder="Name, Spot oder Inhalt" maxLength={160} value={search} onChange={e=>setSearch(e.target.value)}/></label><span className={styles.meta} aria-live="polite">{data?`${data.total} ${view==='history'?'erledigte':'offene'} ${data.total===1?'Aufgabe':'Aufgaben'} in dieser Ansicht`:loading?'Aufgaben werden geladen …':''}</span></div>
   {error?<div className={styles.error} role="alert"><strong>Die Arbeitsliste konnte nicht geladen werden.</strong><p>Ein fehlgeschlagener Abruf bedeutet nicht, dass keine Aufgaben offen sind.</p><button className={styles.secondary} onClick={refresh}>Erneut laden</button></div>:loading?<div className={styles.empty} role="status">Arbeitsliste wird geladen …</div>:data?.rows.length===0?<div className={styles.empty}><h2>{query?'Keine passenden Aufgaben':view==='history'?'Noch keine erledigten Aufgaben':'Hier ist nichts offen'}</h2><p>{query?'Passe deine Suche oder den Filter an.':'Neue Einsprüche und Inhalte mit Prüfbedarf erscheinen hier.'}</p></div>:<div className={styles.list} aria-label="Moderationsaufgaben">{data?.rows.map(t=><article key={`${t.entry_type}:${t.task_id}`} className={styles.card}>
-   <div><span className={styles.badge}>{view==='history'?(actions[t.action??'']??'Erledigt'):t.kind==='appeal'?'Einspruch offen':t.reason==='DIRECT_PERSONAL_ABUSE_PREPUBLICATION'?'Vorläufig zurückgehalten':taskLabels[t.kind]}</span><h2>{view==='history'?(t.kind==='appeal'?'Einspruch abgeschlossen':'Moderationsentscheidung'):taskTitle(t)}</h2>
+   <div><span className={styles.badge}>{view==='history'?(t.status==='withdrawn'?'Zurückgezogen':actions[t.action??'']??'Erledigt'):t.kind==='appeal'?'Einspruch offen':t.reason==='DIRECT_PERSONAL_ABUSE_PREPUBLICATION'?'Vorläufig zurückgehalten':taskLabels[t.kind]}</span><h2>{view==='history'?(t.kind==='appeal'?'Einspruch abgeschlossen':'Moderationsentscheidung'):taskTitle(t)}</h2>
     <div className={styles.meta}>{names[t.content_type]??'Beitrag'} · {t.actor_name}{t.spot_name?` · ${t.spot_name}`:''}<br/>{new Date(view==='history'?t.updated_at:t.created_at).toLocaleString('de-CH',{dateStyle:'medium',timeStyle:'short'})}</div>
     {t.preview?<blockquote className={styles.preview}>{t.preview}</blockquote>:<p className={styles.meta}>{t.kind==='integrity'?'Hinweise zur Bewertungsaktivität sind in der Fallakte hinterlegt.':'Bildbelege und Kontext findest du in der Fallakte.'}</p>}
     <p className={styles.muted}>{taskNextStep(t)}</p>
