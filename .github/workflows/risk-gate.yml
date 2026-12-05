@@ -370,7 +370,7 @@ jobs:
         run: |
           node scripts/ci/verify-edge-deploy-closure.mjs --bundle "$RUNNER_TEMP/product-release/bundle"
           node scripts/ci/verify-edge-deploy-closure.mjs --bundle "$RUNNER_TEMP/product-release/bundle" --slug decision-admin-diagnostic
-          for slug in safety-evaluate safety-image-worker safety-text-worker; do
+          for slug in content-media safety-evaluate safety-image-worker safety-text-worker; do
             if test -f "$RUNNER_TEMP/product-release/bundle/supabase/functions/$slug/index.ts"; then
               node scripts/ci/verify-edge-deploy-closure.mjs --bundle "$RUNNER_TEMP/product-release/bundle" --slug "$slug"
             fi
@@ -380,7 +380,7 @@ jobs:
           supabase --workdir "$RUNNER_TEMP/edge-bundle-harness" start -x gotrue,realtime,storage-api,imgproxy,mailpit,postgrest,postgres-meta,studio,logflare,vector,supavisor
           node scripts/ci/verify-edge-runtime-bundle.mjs --bundle "$RUNNER_TEMP/edge-bundle-harness"
           node scripts/ci/verify-edge-runtime-bundle.mjs --bundle "$RUNNER_TEMP/edge-bundle-harness" --slug decision-admin-diagnostic
-          for slug in safety-evaluate safety-image-worker safety-text-worker; do
+          for slug in content-media safety-evaluate safety-image-worker safety-text-worker; do
             if test -f "$RUNNER_TEMP/product-release/bundle/supabase/functions/$slug/index.ts"; then
               node scripts/ci/verify-edge-runtime-bundle.mjs --bundle "$RUNNER_TEMP/edge-bundle-harness" --slug "$slug"
             fi

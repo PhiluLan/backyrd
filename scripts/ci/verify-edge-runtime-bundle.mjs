@@ -10,7 +10,7 @@ export async function verifyEdgeRuntimeBundle(bundleRoot, { timeoutMilliseconds 
   const config = readFileSync(resolve(root, 'supabase/config.toml'), 'utf8');
   const port = Number(/^\[api\]\s*\nport\s*=\s*(\d+)/m.exec(config)?.[1] ?? 54321);
   if (!Number.isSafeInteger(port) || port < 1 || port > 65535) throw Error('edge_runtime_port_invalid');
-  if (!["decision-v13", "decision-engine-worker", "decision-admin-diagnostic", "weather-context", "safety-evaluate", "safety-image-worker", "safety-text-worker"].includes(slug)) throw new Error("edge_function_slug_invalid");
+  if (!["content-media", "decision-v13", "decision-engine-worker", "decision-admin-diagnostic", "weather-context", "safety-evaluate", "safety-image-worker", "safety-text-worker"].includes(slug)) throw new Error("edge_function_slug_invalid");
   const child = spawn("supabase", ["--workdir", root, "functions", "serve", slug, "--no-verify-jwt"], {
     stdio: ["ignore", "pipe", "pipe"],
   });
@@ -28,7 +28,7 @@ export async function verifyEdgeRuntimeBundle(bundleRoot, { timeoutMilliseconds 
         }).catch(() => null);
         if (response) {
           const body = await response.json().catch(() => null);
-          const safetyFailure={"safety-evaluate":[500,"missing_server_secret"],"safety-image-worker":[500,"worker_environment_missing"],"safety-text-worker":[503,"worker_environment_missing"]}[slug];
+          const safetyFailure={"content-media":[503,"media_configuration_unavailable"],"safety-evaluate":[500,"missing_server_secret"],"safety-image-worker":[500,"worker_environment_missing"],"safety-text-worker":[503,"worker_environment_missing"]}[slug];
           if(safetyFailure && response.status===safetyFailure[0] && body?.error===safetyFailure[1])return {status:"PASS",slug,httpStatus:response.status,configurationRequired:true};
           if (slug === "weather-context" && response.status === 401 && body?.error === "authentication_required") {
             return { status: "PASS", slug, httpStatus: 401, authenticationRequired: true };

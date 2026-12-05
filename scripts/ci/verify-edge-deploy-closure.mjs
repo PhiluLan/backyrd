@@ -7,6 +7,7 @@ import ts from "typescript";
 
 const SAFETY_SLUGS=['safety-evaluate','safety-image-worker','safety-text-worker'];
 const ENTRYPOINTS = Object.freeze({
+  "content-media":"supabase/functions/content-media/index.ts",
   ...Object.fromEntries(SAFETY_SLUGS.map(slug=>[slug,`supabase/functions/${slug}/index.ts`])),
   "decision-internal-meaning-preview": "supabase/functions/decision-internal-meaning-preview/index.ts",
   "decision-admin-diagnostic": "supabase/functions/decision-admin-diagnostic/index.ts",
@@ -20,7 +21,7 @@ export function verifyEdgeDeployClosure(bundleRoot, slug = "decision-v13") {
   const entrypoint = ENTRYPOINTS[slug];
   requireValue(entrypoint, "edge_function_slug_invalid");
   const configPath = resolve(root, `supabase/functions/${slug}/deno.json`);
-  const imports = slug !== "decision-engine-worker" && !SAFETY_SLUGS.includes(slug) ? (JSON.parse(readFileSync(configPath, "utf8")).imports ?? {}) : {};
+  const imports = slug !== "decision-engine-worker" && slug !== "content-media" && !SAFETY_SLUGS.includes(slug) ? (JSON.parse(readFileSync(configPath, "utf8")).imports ?? {}) : {};
   requireValue(typeof imports === "object" && !Array.isArray(imports), "edge_import_map_invalid");
   const visited = new Set();
   const queue = [resolve(root, entrypoint)];
@@ -48,7 +49,13 @@ export function verifyEdgeDeployClosure(bundleRoot, slug = "decision-v13") {
       queue.push(target);
     }
   }
-  const requiredModules = SAFETY_SLUGS.includes(slug) ? [
+  const requiredModules = slug==='content-media' ? [
+    'supabase/functions/_shared/media-capability.ts',
+    'supabase/functions/_shared/protected-media-handler.ts',
+    'packages/shared/src/protected-media.ts',
+    'supabase/functions/_shared/safety/transport.ts',
+    'supabase/functions/_shared/safety/moment-media.ts',
+  ] : SAFETY_SLUGS.includes(slug) ? [
     'supabase/functions/_shared/safety/transport.ts',
     ...(slug==='safety-text-worker'?[]:['supabase/functions/_shared/safety/orchestrator.ts','supabase/functions/_shared/safety/moment-media.ts','supabase/functions/_shared/safety/symbol-classifier.ts','supabase/functions/_shared/launch-cost-boundary.ts']),
   ] : slug === "decision-internal-meaning-preview" ? [

@@ -52,10 +52,12 @@ do $$declare n integer;begin
  get diagnostics n=row_count;perform pg_temp.mod_assert(n=0,'author replaced approved image bytes/metadata');
  -- Simulate the Storage API's metadata transaction on this synthetic-only key.
  -- Keep the actual RLS role and every policy enabled; never change this in production.
+ perform set_config('storage.operation','storage.object.delete_many',true);
  begin delete from storage.objects where bucket_id='social-post-media' and name='a5050000-0000-4000-8000-000000000002/immutable.jpg';raise exception 'Storage direct-delete guard missing';exception when insufficient_privilege then null;end;
  perform set_config('storage.allow_delete_query','true',true);
  delete from storage.objects where bucket_id='social-post-media' and name='a5050000-0000-4000-8000-000000000002/immutable.jpg';
  get diagnostics n=row_count;perform set_config('storage.allow_delete_query','false',true);perform pg_temp.mod_assert(n=1,'author cannot delete own stored image');
+ perform set_config('storage.operation','',true);
  begin insert into storage.objects(bucket_id,name,owner) values('social-post-media','a5050000-0000-4000-8000-000000000002/immutable.jpg','a5050000-0000-4000-8000-000000000002');raise exception 'old URL accepted new image bytes';exception when insufficient_privilege then null;end;
  begin perform public.safety_media_object_key_is_new_v1('social-post-media','a5050000-0000-4000-8000-000000000004/foreign.jpg');exception when others then raise exception 'key probe failed unexpectedly';end;
  perform pg_temp.mod_assert(not public.safety_media_object_key_is_new_v1('social-post-media','a5050000-0000-4000-8000-000000000004/foreign.jpg'),'key probe exposes another author namespace');

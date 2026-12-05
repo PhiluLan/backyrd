@@ -165,3 +165,15 @@ test('moderation release is bounded to one SQL and exactly the three safety func
  assert.deepEqual(moderationChainAppliedReceipt({supabase:{moderationChainRelease:receipt}},read,()=>true),receipt);
  assert.throws(()=>moderationChainAppliedReceipt({supabase:{moderationChainRelease:receipt}},read,()=>false),/applied_receipt_invalid/);
 });
+
+
+test('media preparation is limited to its exact two migrations and source-bound public gateway',async()=>{
+ const {MODERATION_MEDIA_SCOPE,MODERATION_MEDIA_MIGRATIONS,validateModerationFunctionBinding}=await import('./nuknuk-beta-feedback-release.mjs');
+ const candidate={...structuredClone(scope),contractVersion:MODERATION_MEDIA_SCOPE,migrations:MODERATION_MEDIA_MIGRATIONS,functions:['content-media'],functionSourceBindings:[{slug:'content-media',sourceSetHash:'a'.repeat(64),verifyJwt:false}]};
+ const input=()=>({scope:structuredClone(candidate),baseSha:scope.baseSha,pending:[...DEFERRED_BOOKING_MIGRATIONS,...MODERATION_MEDIA_MIGRATIONS],deployFunctions:['content-media'],authDeploy:false,retiredFunctions:[]});
+ assert.deepEqual(scopeBetaFeedbackMigrations(input()).pendingMigrations,MODERATION_MEDIA_MIGRATIONS);
+ const functions=[{slug:'content-media',sourceSetHash:'a'.repeat(64),verifyJwt:false,deploy:true}];
+ validateModerationFunctionBinding(candidate,functions);
+ for(const patch of [{verifyJwt:true},{sourceSetHash:'b'.repeat(64)},{slug:'another'}])assert.throws(()=>validateModerationFunctionBinding(candidate,[{...functions[0],...patch}]),/binding_invalid/);
+ for(const mutate of [v=>v.pending.push(BETA_FEEDBACK_MIGRATIONS[0]),v=>v.deployFunctions.push('decision-v13'),v=>v.authDeploy=true,v=>v.scope.restoreDrill={},v=>v.scope.executionAuthorized=true]){const value=input();mutate(value);assert.throws(()=>scopeBetaFeedbackMigrations(value),/delivery_scope_invalid/);}
+});

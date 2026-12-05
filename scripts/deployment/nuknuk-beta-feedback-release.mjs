@@ -19,6 +19,9 @@ export const CONTEXT_V8_TIMEOUT_SCOPE='backyrd.decision-context-v8-timeout-deliv
 export const CONTEXT_V8_TIMEOUT_MIGRATIONS=Object.freeze([
  Object.freeze({path:'supabase/migrations/20261205010631_decision_context_v8_timeout_budget_v1.sql',sha256:'32f51fa1752ab567b4b7f5c2f988c6947cbe01df129466c6298258ceb5c5ce83'}),
 ]);
+export const MODERATION_MEDIA_SCOPE='backyrd.moderation-media-preparation-scope@1.0';
+export const MODERATION_MEDIA_MIGRATIONS=Object.freeze([{"path": "supabase/migrations/20261205035556_protect_moderated_media_access_v1.sql", "sha256": "c4f19cc7c2e5e8379f0fe2fbbba5239669d5f74e8b81d0712717f8b7fadf234f"}, {"path": "supabase/migrations/20261205041354_enforce_public_moderation_eligibility_v1.sql", "sha256": "c2526927be0a674f58e4af6940ea5b190273b2b63835cd476c9db67042d58c34"}].map(Object.freeze));
+export const MODERATION_MEDIA_FUNCTIONS=Object.freeze(['content-media']);
 export const MODERATION_CHAIN_SCOPE='backyrd.moderation-chain-delivery-scope@1.0';
 export const MODERATION_CHAIN_MIGRATIONS=Object.freeze([Object.freeze({path:'supabase/migrations/20261205011234_harden_moderation_chain_v1.sql',sha256:'7d9969607467b59c161460eff6fdceb0474328fce1e034bc08155204a1a817fe'})]);
 export const MODERATION_CHAIN_FUNCTIONS=Object.freeze(['safety-evaluate','safety-image-worker','safety-text-worker']);
@@ -26,15 +29,18 @@ export const MODERATION_CHAIN_FUNCTIONS=Object.freeze(['safety-evaluate','safety
 /** Preserve the two existing secret-authenticated workers' observed gateway mode.
  * Every source identity is bound to the manually certified candidate. */
 export function validateModerationFunctionBinding(scope,functions){
- if(scope?.contractVersion!==MODERATION_CHAIN_SCOPE)return;
+ if(![MODERATION_CHAIN_SCOPE,MODERATION_MEDIA_SCOPE].includes(scope?.contractVersion))return;
+ const expected=scope.contractVersion===MODERATION_MEDIA_SCOPE?MODERATION_MEDIA_FUNCTIONS:MODERATION_CHAIN_FUNCTIONS;
  const bindings=scope.functionSourceBindings;
  const selected=functions.filter(f=>f.deploy).sort((a,b)=>a.slug.localeCompare(b.slug));
- if(!Array.isArray(bindings)||JSON.stringify(bindings.map(b=>b.slug).sort())!==JSON.stringify(MODERATION_CHAIN_FUNCTIONS)
-   ||JSON.stringify(selected.map(f=>f.slug))!==JSON.stringify(MODERATION_CHAIN_FUNCTIONS)
+ if(!Array.isArray(bindings)||JSON.stringify(bindings.map(b=>b.slug).sort())!==JSON.stringify(expected)
+   ||JSON.stringify(selected.map(f=>f.slug))!==JSON.stringify(expected)
    ||selected.some(f=>{const b=bindings.find(b=>b.slug===f.slug);return !/^[a-f0-9]{64}$/.test(b?.sourceSetHash??'')||b.sourceSetHash!==f.sourceSetHash||f.verifyJwt!==(f.slug==='safety-evaluate')||b.verifyJwt!==f.verifyJwt;}))throw Error('moderation_function_binding_invalid');
 }
 
-const batchDefinition=scope=>scope?.contractVersion===MODERATION_CHAIN_SCOPE
+const batchDefinition=scope=>scope?.contractVersion===MODERATION_MEDIA_SCOPE
+ ? {migrations:MODERATION_MEDIA_MIGRATIONS,functions:MODERATION_MEDIA_FUNCTIONS}
+ : scope?.contractVersion===MODERATION_CHAIN_SCOPE
  ? {migrations:MODERATION_CHAIN_MIGRATIONS,functions:MODERATION_CHAIN_FUNCTIONS}
  : scope?.contractVersion===CONTEXT_V8_TIMEOUT_SCOPE
  ? {migrations:CONTEXT_V8_TIMEOUT_MIGRATIONS,functions:[]}
