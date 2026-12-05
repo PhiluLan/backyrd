@@ -1,12 +1,11 @@
 #!/usr/bin/env node
-import{readFileSync,writeFileSync,mkdirSync,existsSync}from'node:fs';
+import{readFileSync,writeFileSync,mkdirSync}from'node:fs';
 import{homedir}from'node:os';
 import{resolve,join}from'node:path';
 import{fileURLToPath}from'node:url';
 import{execFileSync}from'node:child_process';
 import{createHash}from'node:crypto';
 import{assertGreenMain,assertGreenPreview,findBackendProof,verifyBackendReady}from'./release-proof-client.mjs';
-import{runtimeInput}from'./release-runtime-input.mjs';
 const hash=value=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
 export function webDeploymentRequest({config,surface,sourceSha,target='production'}){
  const project=config.projects[surface];

@@ -48,7 +48,7 @@ test('server-only changes do not publish iOS, but adding a real transitive consu
  const commit=()=>{git(['add','.']);git(['commit','-qm','fixture']);return git(['rev-parse','HEAD']);};
  try{
   git(['init','-qb','main']);git(['config','user.email','test@example.invalid']);git(['config','user.name','Test']);
-  write('mobile/package.json',JSON.stringify({dependencies:{'@backyrd/shared':'file:../packages/shared'}}));write('mobile/app.ts','import { a } from "../packages/shared/src/a";');
+  write('mobile/package.json',JSON.stringify({dependencies:{'shared-alias':'file:../packages/shared'}}));write('mobile/app.ts','import { a } from "shared-alias";');
   write('packages/shared/package.json',JSON.stringify({name:'@backyrd/shared'}));write('packages/shared/src/a.ts','export const a=1;');
   write('packages/server/package.json',JSON.stringify({name:'@backyrd/server'}));write('packages/server/src/a.ts','export const server=1;');
   const base=commit();write('packages/server/src/a.ts','export const server=2;');const server=commit();assert.equal(sameSurface(root,'ios',server,base),true);

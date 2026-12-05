@@ -23,14 +23,6 @@ export function runtimeInput(root, ref, paths) {
   }).sort();
   return createHash('sha256').update(JSON.stringify(rows)).digest('hex');
 }
-export function surfacePaths(surface) {
-  const common = ['package.json', 'package-lock.json', 'packages/'];
-  if (surface === 'admin') return [...common, 'admin-dashboard/'];
-  if (surface === 'web') return [...common, 'web/'];
-  if (surface === 'ios') return [...common, 'mobile/'];
-  throw Error('release_surface_unknown');
-}
-
 // Resolve actual workspace consumers rather than treating every server package
 // as an iPhone dependency. Read both revisions independently: adding/removing a
 // dependency changes the fingerprint even when the other package stays equal.
@@ -39,7 +31,7 @@ export function clientRuntimePaths(root, ref, surface) {
   if (!base) throw Error('release_surface_unknown');
   const git = args => execFileSync('git', args, { cwd: root, encoding: 'utf8', maxBuffer: 50 * 1024 * 1024 });
   const paths = git(['ls-tree', '-r', '--name-only', ref]).trim().split('\n');
-  const packageDirs = paths.filter(path => /^packages\/.+\/package\.json$/.test(path)).map(path => path.slice(0, -'package.json'.length));
+  const packageDirs = paths.filter(path => /^packages\/[^/]+\/package\.json$/.test(path)).map(path => path.slice(0, -'package.json'.length));
   const packageByName = new Map(packageDirs.map(dir => [JSON.parse(git(['show', `${ref}:${dir}package.json`])).name, dir]));
   const included = new Set([base]);
   const contents = new Map();
@@ -58,8 +50,9 @@ export function clientRuntimePaths(root, ref, surface) {
       for (const match of text.matchAll(/["']([^"'\n]+)["']/g)) {
         const specifier = match[1];
         add(packageByName.get(specifier.split('/').slice(0, 2).join('/')));
-        if (!specifier.startsWith('.')) continue;
-        const target = new URL(specifier, `file:///${path}`).pathname.slice(1);
+        const reference = specifier.startsWith('file:') ? specifier.slice(5) : specifier;
+        if (!reference.startsWith('.') && !reference.startsWith('packages/')) continue;
+        const target = reference.startsWith('packages/') ? reference : new URL(reference, `file:///${path}`).pathname.slice(1);
         add(packageDirs.find(dir => target === dir.slice(0, -1) || target.startsWith(dir)));
       }
       // Unknown dynamic workspace imports must over-include rather than omit
