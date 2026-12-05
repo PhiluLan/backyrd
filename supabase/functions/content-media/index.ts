@@ -38,7 +38,7 @@ Deno.serve(async request => {
       const timer = setTimeout(() => abort.abort(),12000);
       try {
         const response = await fetch(`${url}/storage/v1/object/authenticated/${reference.bucket}/${encoded}`, { headers: { Authorization: `Bearer ${key}`, apikey: key }, redirect: "error", signal: abort.signal });
-        return await readProtectedMedia(response,weight=>consume("media-mib-day","all",86400,2048,weight));
+        return await readProtectedMedia(response,weight=>consume("media-64kib-day","all",86400,32768,weight));
       } finally { clearTimeout(timer); abort.abort(); }
 
     },

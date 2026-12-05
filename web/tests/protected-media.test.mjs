@@ -99,7 +99,7 @@ test('exhausted byte quota cancels Storage before consuming image bytes',async()
  let reads=0,cancelled=false;
  const stream=new ReadableStream({pull(controller){reads++;controller.enqueue(new Uint8Array([1]));},cancel(){cancelled=true;}},{highWaterMark:0});
  const response=new Response(stream,{headers:{'content-type':'image/png','content-length':'1048577'}});
- await assert.rejects(readProtectedMedia(response,async weight=>{assert.equal(weight,2);assert.equal(reads,0);return false;}),/media_rate_limited/);
+ await assert.rejects(readProtectedMedia(response,async weight=>{assert.equal(weight,17);assert.equal(reads,0);return false;}),/media_rate_limited/);
  assert.equal(reads,0);assert.equal(cancelled,true);
 });
 test('download reservation bounds a lying size and invalid media never consumes quota',async()=>{

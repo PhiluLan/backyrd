@@ -144,7 +144,8 @@ a transport alias cannot reset a hash, verdict, or queue. Source-bound compatibi
 bindings are private and erased with their source.
 
 Limits: 20 references/POST, 64 KiB request, 15 MiB image, bounded transport time,
-120 requests/IP/minute, 4,000 global requests/hour and 2,048 MiB served/day. IP keys
+120 requests/IP/minute, 4,000 global requests/hour and 2,048 MiB served/day, reserved in 64 KiB units to avoid charging tiny thumbnails
+as full 1 MiB files. IP keys
 are daily HMACs, not raw IP addresses. These constrain this endpoint, not all project
 costs, and require monitoring before broad beta traffic. No provider is invoked.
 
