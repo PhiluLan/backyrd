@@ -5,6 +5,15 @@ import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabaseClient";
 
+function moderationDecisionError(message:string):string{
+ if(message.includes("content_changed_review_again"))return "Der Inhalt wurde inzwischen geändert. Lade den Fall neu und prüfe den aktuellen Stand.";
+ if(message.includes("moderation_category_required"))return "Wähle bitte einen Grund für die Maßnahme aus.";
+ if(message.includes("public_reason_required"))return "Bitte begründe die Maßnahme verständlich mit 10 bis 2000 Zeichen.";
+ if(message.includes("existing_decision_use_appeal")||message.includes("appeal_requires_review"))return "Für diesen Inhaltsstand liegt eine menschliche Entscheidung oder ein Einspruch vor. Bitte prüfe den zugehörigen Einspruch.";
+ if(message.includes("case_already_decided"))return "Der Fall wurde bereits menschlich entschieden. Eine erneute Prüfung erfolgt über den Einspruch.";
+ if(message.includes("safety_admin_decide_user_content_v2"))return "Die neue Moderationsfunktion wird gerade bereitgestellt. Bitte versuche es gleich erneut.";
+ return "Die Entscheidung konnte nicht gespeichert werden. Bitte lade den Fall neu und versuche es erneut.";
+}
 type R = Record<string, unknown>;
 type Detail = {
   case: R;
@@ -44,6 +53,7 @@ const ACTION: Record<string,string> = {
 };
 const CATEGORY: Record<string,string> = {
   none: "Kein Regelverstoß",
+  other: "Sonstiger Richtlinienverstoß",
   hate: "Hass oder Diskriminierung",
   harassment: "Belästigung oder Ausgrenzung",
   harassment_and_bullying: "Belästigung oder Ausgrenzung",
@@ -177,7 +187,9 @@ export default function Page() {
   const [savingPriority,setSavingPriority]=useState(false);
   const [decision,setDecision]=useState<Action|null>(null);
   const [decisionNote,setDecisionNote]=useState("");
+  const [decisionCategory,setDecisionCategory]=useState("");
   const [savingDecision,setSavingDecision]=useState(false);
+  const [needsReload,setNeedsReload]=useState(false);
   const [distribution,setDistribution]=useState<DistributionDetail|null>(null);
 
   async function load() {
@@ -191,6 +203,10 @@ export default function Page() {
         setDistribution(distributionResult.error?null:distributionResult.data as DistributionDetail);
       } else setDistribution(null);
     }
+    if(!error){
+      if(t(detail?.content.content_hash,"")!==t(data?.content?.content_hash,"")){setDecision(null);setDecisionCategory("");setDecisionNote("");}
+      setNeedsReload(false);
+    }
     setLoading(false);
   }
   useEffect(()=>{if(caseId) void load();},[caseId]);
@@ -201,12 +217,12 @@ export default function Page() {
     setSavingPriority(false); if(error){setError(error.message);return;} setPriorityNote(""); await load();
   }
   async function saveDecision(){
-    if(!detail||!decision||!decisionNote.trim()) return;
+    if(needsReload||!detail||!decision||decisionNote.trim().length<10||(decision!=="allow"&&!decisionCategory)) return;
     setSavingDecision(true);setError("");
-    const rpc=t(detail.content.entity_type,"")==="spot_owner_change"?"safety_admin_decide_v1":"safety_admin_decide_user_content_v1";
+    const rpc=t(detail.content.entity_type,"")==="spot_owner_change"?"safety_admin_decide_v1":"safety_admin_decide_user_content_v2";
     const integrityCase=detail.signals.some(isIntegritySignal) || t(detail.case.explanation_code,"")==="REVIEW_INTEGRITY_SIGNAL";
-    const {error}=await supabase.rpc(rpc,{p_case_id:caseId,p_action:decision,p_category:detail.case.final_category??null,p_severity:detail.case.final_severity??null,p_confidence:detail.case.final_confidence===null?null:Number(detail.case.final_confidence),p_public_explanation:decisionNote.trim(),p_internal_explanation:integrityCase?"Menschliche Entscheidung in der Backyrd Safety-Konsole. Review-Integrity-Signale wurden geprüft.":"Menschliche Entscheidung in der Backyrd Safety-Konsole.",p_reason_codes:["HUMAN_REVIEW",integrityCase?"REVIEW_INTEGRITY_HUMAN_REVIEW":"CONTENT_SAFETY_HUMAN_REVIEW",`HUMAN_ACTION_${decision.toUpperCase()}`]});
-    setSavingDecision(false); if(error){setError(error.message);return;} setDecision(null);setDecisionNote("");await load();
+    const {data:saved,error}=await supabase.rpc(rpc,{p_case_id:caseId,p_action:decision,...(rpc==="safety_admin_decide_user_content_v2"?{p_expected_content_hash:t(detail.content.content_hash,"")} : {}),p_category:decisionCategory||detail.case.final_category||null,p_severity:detail.case.final_severity??null,p_confidence:detail.case.final_confidence===null?null:Number(detail.case.final_confidence),p_public_explanation:decisionNote.trim(),p_internal_explanation:integrityCase?"Menschliche Entscheidung in der Backyrd Safety-Konsole. Review-Integrity-Signale wurden geprüft.":"Menschliche Entscheidung in der Backyrd Safety-Konsole.",p_reason_codes:["HUMAN_REVIEW",integrityCase?"REVIEW_INTEGRITY_HUMAN_REVIEW":"CONTENT_SAFETY_HUMAN_REVIEW",`HUMAN_ACTION_${decision.toUpperCase()}`]});
+    setSavingDecision(false); if(error||saved?.ok!==true||saved?.case_id!==caseId){if(error?.message?.includes("content_changed_review_again"))setNeedsReload(true);setError(error?moderationDecisionError(error.message):"Die Speicherung wurde nicht bestätigt. Bitte lade den Fall neu und prüfe den Stand.");return;} setDecision(null);setDecisionCategory("");setDecisionNote("");await load();
   }
 
   if(loading) return <div className="by-page"><div className="by-card by-section">Moderationsfall wird geladen …</div></div>;
@@ -251,7 +267,7 @@ export default function Page() {
             <div style={{padding:18,borderRadius:16,border:`1px solid ${sev.color}33`,background:`${sev.color}0d`}}><strong style={{display:"block",fontSize:19,color:sev.color,marginBottom:8}}>{sev.label}e Auffälligkeit</strong><div style={{lineHeight:1.6}}>{why}</div><div className="by-muted" style={{marginTop:10}}>{sev.text}</div></div>
             <div style={{padding:18,borderRadius:16,background:"rgba(255,255,255,.025)",border:"1px solid rgba(255,255,255,.07)"}}><div className="by-muted by-small">Sicherheit der Einschätzung</div><strong style={{display:"block",marginTop:7,fontSize:27}}>{Math.round(n(c.final_confidence)*100)}%</strong><div className="by-muted by-small" style={{marginTop:5}}>Das ist die Sicherheit der automatischen Einordnung, keine Schuldzuweisung.</div></div>
           </div>
-          {detail.signals.map((s,i)=><div key={t(s.id,`signal-${i}`)} style={{padding:15,borderRadius:14,border:"1px solid rgba(255,255,255,.07)",background:"rgba(255,255,255,.018)"}}><strong>{s.flagged===true?`Die Prüfung hat mögliche Hinweise auf ${dict(CATEGORY,s.category??s.policy_category,"einen Regelverstoß")} erkannt.`:"Die automatische Prüfung hat kein eindeutiges Verbot erkannt."}</strong><div className="by-muted by-small" style={{marginTop:6}}>Quelle: {dict(SOURCE,s.provider??s.signal_type,"Automatische Prüfung")}</div></div>)}</>}
+          {detail.signals.map((s,i)=><div key={t(s.id,`signal-${i}`)} style={{padding:15,borderRadius:14,border:"1px solid rgba(255,255,255,.07)",background:"rgba(255,255,255,.018)"}}><div className="by-muted by-small" style={{marginBottom:6}}>{s.source_content_hash===content.content_hash ? "Prüfung dieses Inhaltsstands" : s.source_content_hash ? "Prüfung eines früheren Inhaltsstands" : "Historische Prüfung · Inhaltsstand nicht nachweisbar"}</div><strong>{s.flagged===true?`Die Prüfung hat mögliche Hinweise auf ${dict(CATEGORY,s.category??s.policy_category,"einen Regelverstoß")} erkannt.`:"Die automatische Prüfung hat kein eindeutiges Verbot erkannt."}</strong><div className="by-muted by-small" style={{marginTop:6}}>Quelle: {dict(SOURCE,s.provider??s.signal_type,"Automatische Prüfung")}</div></div>)}</>}
         </Card>
 
         <Card title="Was wurde bisher entschieden?" subtitle="Frühere automatische und menschliche Entscheidungen.">
@@ -280,8 +296,10 @@ export default function Page() {
         </Card>
         <Card title="Deine Entscheidung" subtitle={integrityCase?"Entscheide anhand des Reviews, der Muster und des Kontexts. Ein Integrity-Signal ist keine automatische Verurteilung.":"Die automatische Empfehlung ist nur eine Hilfe. Entscheidend ist der sichtbare Zusammenhang."}>
           {(integrityCase?[["allow","Freigeben","Die Integritätshinweise reichen nach Prüfung nicht für eine Maßnahme."],["limit","Begrenzen","Die Bewertung bleibt sichtbar, wird aber wegen bestätigter Integritätsrisiken weniger stark verbreitet."],["temporary_hide","Vorübergehend ausblenden","Die Bewertung wird versteckt, bis der Integritätsfall geklärt ist."],["remove","Entfernen","Die Bewertung wird nach menschlicher Prüfung als manipulativ oder nicht authentisch entfernt."]]:[["allow","Freigeben","Der Inhalt ist im Kontext zulässig."],["limit","Begrenzen","Der Inhalt bleibt sichtbar, wird aber weniger stark verbreitet."],["temporary_hide","Vorübergehend ausblenden","Der Inhalt wird versteckt, bis der Fall geklärt ist."],["remove","Entfernen","Der Inhalt verstößt gegen die Richtlinien."]]).map(([value,title,desc])=><button key={value} type="button" onClick={()=>setDecision(value as Action)} style={{textAlign:"left",padding:15,borderRadius:14,border:decision===value?"1px solid rgba(255,79,139,.45)":"1px solid rgba(255,255,255,.08)",background:decision===value?"rgba(255,79,139,.1)":"rgba(255,255,255,.02)",color:"inherit",cursor:"pointer"}}><strong>{title}</strong><div className="by-muted by-small" style={{marginTop:5,lineHeight:1.45}}>{desc}</div></button>)}
-          <textarea rows={5} value={decisionNote} onChange={e=>setDecisionNote(e.target.value)} placeholder="Begründe deine Entscheidung in einem verständlichen Satz …" style={{width:"100%",borderRadius:13,border:"1px solid rgba(255,255,255,.1)",background:"rgba(255,255,255,.035)",color:"inherit",padding:13,font:"inherit"}}/>
-          <button className="by-btn by-btn-blue" disabled={savingDecision||!decision||!decisionNote.trim()} onClick={()=>void saveDecision()}>{savingDecision?"Wird gespeichert …":"Entscheidung speichern"}</button>
+          {decision&&decision!=="allow"?<label>Grund der Maßnahme<select aria-label="Grund der Maßnahme" value={decisionCategory} onChange={e=>setDecisionCategory(e.target.value)} style={{width:"100%",padding:12,marginTop:8,background:"#1d1d22",color:"inherit",borderRadius:12}}><option value="">Bitte auswählen …</option>{Object.entries(CATEGORY).filter(([key])=>key!=="none"&&key!=="harassment_and_bullying").map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>:null}
+          {needsReload?<button type="button" className="by-btn by-btn-soft" onClick={()=>void load()}>Aktuellen Stand laden</button>:null}
+          <textarea rows={5} value={decisionNote} onChange={e=>setDecisionNote(e.target.value)} maxLength={2000} placeholder="Begründe die Entscheidung für die betroffene Person (mindestens 10 Zeichen) …" style={{width:"100%",borderRadius:13,border:"1px solid rgba(255,255,255,.1)",background:"rgba(255,255,255,.035)",color:"inherit",padding:13,font:"inherit"}}/>
+          <button className="by-btn by-btn-blue" disabled={needsReload||savingDecision||!decision||decisionNote.trim().length<10||(decision!=="allow"&&!decisionCategory)} onClick={()=>void saveDecision()}>{savingDecision?"Wird gespeichert …":"Entscheidung speichern"}</button>
         </Card>
 
         <Card title="Priorität" subtitle="Steuert, wie weit oben der Fall in der Warteschlange erscheint.">

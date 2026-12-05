@@ -9,6 +9,7 @@ import { useSpotMoodCounts } from "../../lib/mood-catalog";
 import React, { useEffect, useRef, useState, useCallback, useMemo } from "react";
 import {
   View,
+  AppState,
   Image,
   Dimensions,
   useWindowDimensions,
@@ -428,7 +429,8 @@ export default function SpotDetailScreen() {
     useCallback(() => {
       loadOwnerCtx();
       void refreshVisibleReviews();
-      return () => { ++reviewGeneration.current; };
+      const foreground = AppState.addEventListener("change", state => { if (state === "active") void refreshVisibleReviews(); });
+      return () => { foreground.remove(); ++reviewGeneration.current; };
     }, [loadOwnerCtx, refreshVisibleReviews])
   );
 

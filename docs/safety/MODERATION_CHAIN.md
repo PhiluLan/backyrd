@@ -1,0 +1,65 @@
+# Moderation chain hardening
+
+Status: implementation candidate; not a production or beta-safety acceptance.
+Class: DATABASE_PR plus affected Admin, Mobile, Web and privileged Edge checks.
+
+## Canonical chain
+
+Source writes register actual content and attachments. The registry stamps an
+immutable hash of the current author, entity, text, images and locale. Queued
+workers claim bounded leases and record evidence only against that snapshot.
+Human decisions and appeals require the same snapshot displayed in Admin.
+A delayed worker cannot replace a human resolution. Source changes require new
+evaluation; they do not restore a hidden source by themselves.
+
+Provider decisions are signals. German personal abuse routes to human review,
+including when an external provider fails. Technical exhaustion also routes to
+human review, without asserting a violation. Content decisions retain the
+violation history but never automatically create account sanctions. Legitimate
+criticism remains allowed. Ambiguous quotations need context, not punishment.
+
+Public Review rows, attachments, mirror Moments, public Web definer functions
+and derived counters must obey the same visibility rule. Authors receive a
+public explanation and access to the existing Safety Center appeal path.
+Reporters cannot supply replacement source evidence or use a report to read
+later private/deleted edits. Admin-only evidence remains behind authorization.
+
+## Evidence and rollout
+
+- `web/tests/moderation-orchestrator.test.mjs`: false-negative reproduction,
+  normal criticism, obfuscation and precedence checks.
+- `web/tests/moderation-workers.test.mjs`: injected transport/format/commit and
+  lease failures; these tests make no real provider calls.
+- `web/tests/moment-media-safety.test.mjs`: canonical references and bounded
+  image reading.
+- `supabase/tests/moderation_chain_hardening_v1.sql`: isolated transactional
+  source visibility, RPC grants, actor ownership, snapshot, lease, human
+  override, notice and appeal acceptance. Must pass in canonical database CI.
+
+No historical batch is sent to providers by this migration. Hash backfill is
+bounded and does not fire new evaluation jobs. Current terminal failures are
+queued for a human without resubmitting paid evaluations. Historical signals
+without snapshot hashes remain explicitly historical, not fresh proof.
+
+Publish compatible SQL before Edge workers and Admin V2 consumers. Recheck all
+related RPC grants and exact changed Function bundles after application. Preserve
+existing release receipts, deferred Booking migrations and live Decision model.
+Coordinate the exact Main/production boundary with the separate Context-v8 fix.
+Do not merge or release while any selected gate is failing.
+
+## Still required before claiming the whole chain beta-ready
+
+- Actual canonical SQL execution and Admin browser acceptance, not static checks.
+- Source-aware media publication: public Review/profile buckets currently let
+  old raw URLs outlive a DB hide. Hiding metadata is not byte revocation.
+- Storage overwrite authorization and all active upload/read consumers must be
+  traced before a compatible private/quarantined media rollout is selected.
+- Owner-change moderation, private profile visibility and comments require
+  explicit end-to-end coverage; current candidate does not certify them all.
+- Policy remains in its observed shadow mode; automatic enforcement must not be
+  activated merely to conceal false negatives. Human-review routing and public
+  availability must be evaluated separately.
+- Live critical-path/foreground cache acceptance and operation/queue monitoring.
+
+Production data is not a fixture. Do not generate live Decisions, Reviews,
+Moments, notices or reports for acceptance without explicit fixture approval.

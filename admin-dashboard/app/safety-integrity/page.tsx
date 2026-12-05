@@ -128,6 +128,8 @@ type AppealDraft = {
   outcome: "upheld" | "overturned" | "modified";
   replacementAction: ModerationAction | "";
   reviewerNote: string;
+  contentHash: string;
+  evidenceText: string;
 } | null;
 
 const CASE_STATUS_OPTIONS: Array<{
@@ -689,13 +691,24 @@ export default function SafetyIntegrityPage() {
     await load();
   }
 
-  function openAppealModal(
+  async function openAppealModal(
     row: AppealRow,
     outcome: "upheld" | "overturned" | "modified",
   ) {
+    setWorkingId(row.appeal_id);
+    setError("");
+    const { data: detail, error: detailError } = await supabase.rpc("safety_admin_case_detail_v1", { p_case_id: row.case_id });
+    setWorkingId(null);
+    const content = detail?.content;
+    if (detailError || typeof content?.content_hash !== "string" || !content.content_hash) {
+      setError("Die aktuellen Belege konnten nicht geladen werden. Bitte öffne den Einspruch erneut.");
+      return;
+    }
     setAppealDraft({
       row,
       outcome,
+      contentHash: content.content_hash,
+      evidenceText: typeof content.text_content === "string" ? content.text_content : "Kein Text vorhanden. Öffne die Fallakte für Bildbelege.",
       replacementAction: outcome === "modified" ? "limit" : "",
       reviewerNote:
         outcome === "upheld"
@@ -719,10 +732,11 @@ export default function SafetyIntegrityPage() {
     setWorkingId(row.appeal_id);
     setError("");
 
-    const { error: appealError } = await supabase.rpc(
-      "safety_admin_decide_appeal_v1",
+    const { data: appealResult, error: appealError } = await supabase.rpc(
+      "safety_admin_decide_appeal_v2",
       {
         p_appeal_id: row.appeal_id,
+        p_expected_content_hash: appealDraft.contentHash,
         p_outcome: outcome,
         p_reviewer_note: reviewerNote.trim(),
         p_replacement_action:
@@ -730,8 +744,10 @@ export default function SafetyIntegrityPage() {
       },
     );
 
-    if (appealError) {
-      setError(appealError.message);
+    if (appealError || appealResult?.ok !== true || appealResult?.appeal_id !== row.appeal_id) {
+      setError(appealError?.message.includes("content_changed_review_again")
+        ? "Der Inhalt wurde inzwischen geändert. Schließe den Dialog und öffne den Einspruch erneut."
+        : "Der Einspruch konnte nicht gespeichert werden. Bitte prüfe die Fallakte und versuche es erneut.");
       setWorkingId(null);
       return;
     }
@@ -2437,6 +2453,9 @@ export default function SafetyIntegrityPage() {
                 }}
               >
                 {appealDraft.row.statement}
+                <p style={{ fontWeight: 700, marginTop: 16 }}>Aktueller Inhalt</p>
+                <p style={{ whiteSpace: "pre-wrap" }}>{appealDraft.evidenceText}</p>
+                <a href={`/safety-integrity/${appealDraft.row.case_id}`}>Fallakte mit allen Belegen öffnen →</a>
               </div>
             </div>
 
@@ -2541,7 +2560,7 @@ export default function SafetyIntegrityPage() {
                 onClick={() => void submitAppealDecision()}
                 disabled={
                   Boolean(workingId) ||
-                  !appealDraft.reviewerNote.trim() ||
+                  appealDraft.reviewerNote.trim().length < 10 || appealDraft.reviewerNote.trim().length > 2000 ||
                   (appealDraft.outcome === "modified" &&
                     !appealDraft.replacementAction)
                 }
