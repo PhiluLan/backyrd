@@ -7,6 +7,10 @@ import { fileURLToPath } from 'node:url';
 import { verifyCertificationRun } from './verify-certification-run.mjs';
 import { verifyProductReleaseManifest } from './product-release-manifest.mjs';
 
+export function selectBackendCertificationRun(successfulMainRuns, requestedRunId) {
+  if (!Array.isArray(successfulMainRuns) || !successfulMainRuns.length) throw new Error('backend_release_green_main_gate_required');
+  return requestedRunId ?? successfulMainRuns[0].databaseId;
+}
 export function backendDispatchArgs({ sourceSha, runId, manifestHash }) {
   if (!/^[a-f0-9]{40}$/.test(sourceSha ?? '') || !Number.isSafeInteger(Number(runId)) || Number(runId) <= 0 || !/^[a-f0-9]{64}$/.test(manifestHash ?? '')) throw new Error('backend_release_identity_invalid');
   return ['workflow', 'run', 'supabase-production.yml', '--repo', 'PhiluLan/backyrd', '--ref', 'main', '-f', `canonical_main_sha=${sourceSha}`, '-f', 'release_confirmation=DEPLOY_SUPABASE_PRODUCTION', '-f', `certification_run_id=${runId}`, '-f', `release_manifest_hash=${manifestHash}`];
@@ -23,7 +27,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     if (git(['rev-parse', 'HEAD']) !== sourceSha || git(['status', '--porcelain', '--untracked-files=no'])) throw new Error('backend_release_clean_exact_checkout_required');
     const gh = values => execFileSync('gh', values, { encoding: 'utf8', maxBuffer: 12 * 1024 * 1024 });
     const runs = JSON.parse(gh(['run', 'list', '--repo', 'PhiluLan/backyrd', '--workflow', 'risk-gate.yml', '--commit', sourceSha, '--event', 'push', '--status', 'success', '--json', 'databaseId', '--limit', '5']));
-    const runId = args.run ?? runs[0]?.databaseId;
+    const runId = selectBackendCertificationRun(runs, args.run);
     if (!runId) throw new Error('backend_release_green_main_certification_required');
     const api = path => JSON.parse(gh(['api', `repos/PhiluLan/backyrd/actions/runs/${runId}${path}`]));
     verifyCertificationRun({ run: api(''), jobs: api('/jobs?per_page=100').jobs, sourceSha, repository: 'PhiluLan/backyrd', canonicalManualSource: true });
