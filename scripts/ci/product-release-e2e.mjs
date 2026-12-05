@@ -613,7 +613,7 @@ try {
   const failureReport = page.waitForRequest(request => request.url().includes("/rpc/analytics_report_error_v1") && JSON.parse(request.postData() ?? "{}").p_error_type === "wohin_request_failed", {timeout:15000});
   await openWishEditor();
   await page.getByRole("button", { name:"Orte finden", exact: true }).click();
-  await page.getByText("NukNuk ist gerade nicht erreichbar. Dein Wunsch bleibt hier – versuch es später noch einmal.",{exact:true}).waitFor();
+  await page.getByText("Bei der Suche hat’s gerade gehakt. Dein Wunsch bleibt hier – versuchen wir’s noch einmal?",{exact:true}).waitFor();
   await page.getByText("Orte zum Entdecken", {exact:true}).waitFor();
   await page.getByRole("button", {name:/Katalogort Bern/}).waitFor();
   assert.equal(await page.getByTestId("wohin-result-card").count(), 0, "a general catalog spot is never presented as a Decision match");

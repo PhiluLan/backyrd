@@ -43,7 +43,7 @@ export function decisionFailureRecovery(error: unknown): DecisionFailureRecovery
   if (codes.has("decision_nuknuk_busy") || codes.has("decision_rate_limited")) return retry("Bei NukNuk ist gerade viel los. Warte einen Moment und versuch es noch einmal.");
   if (codes.has("decision_request_timeout") || codes.has("decision_request_transport_timeout")) return retry("NukNuk braucht gerade zu lange. Dein Wunsch bleibt hier – probieren wir’s noch einmal?");
   if (codes.has("decision_network_unavailable")) return retry("Die Verbindung ist gerade weg. Prüfe dein Netz und versuch es noch einmal.");
-  if (codes.has("decision_service_unavailable") || codes.has("decision_single_route_unavailable")) return retry("NukNuk ist gerade nicht erreichbar. Dein Wunsch bleibt hier – versuch es später noch einmal.");
+  if (codes.has("decision_service_unavailable") || codes.has("decision_single_route_unavailable")) return retry("Bei der Suche hat’s gerade gehakt. Dein Wunsch bleibt hier – versuchen wir’s noch einmal?");
   return null;
 }
 

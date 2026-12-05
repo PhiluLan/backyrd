@@ -117,3 +117,30 @@ test('active community release binds additive recovery to the identical migratio
  const stale=structuredClone(additive);stale.migrations=[{path:'supabase/migrations/previous.sql',sha256:'a'.repeat(64)}];
  assert.equal(verifiedBetaFeedbackRecovery({isolatedResearchScope:active,deployFunctions:[],authConfig:{deploy:false}},stale,stale.migrations),false);
 });
+
+test('Context v8 timeout scope ships only exact function configuration SQL and preserves all other scopes',async()=>{
+ const {CONTEXT_V8_TIMEOUT_SCOPE,CONTEXT_V8_TIMEOUT_MIGRATIONS,contextV8TimeoutAppliedReceipt}=await import('./nuknuk-beta-feedback-release.mjs');
+ const current=JSON.parse(readFileSync(new URL('../../delivery/product-authority-v1.json',import.meta.url)));
+ const active=current.decisionContextV8TimeoutDeliveryScope;
+ const value=adminInput();value.scope.contractVersion=CONTEXT_V8_TIMEOUT_SCOPE;value.scope.migrations=structuredClone(CONTEXT_V8_TIMEOUT_MIGRATIONS);value.pending=[...DEFERRED_BOOKING_MIGRATIONS,...CONTEXT_V8_TIMEOUT_MIGRATIONS];
+ const result=scopeBetaFeedbackMigrations(value);
+ assert.deepEqual(result.pendingMigrations,CONTEXT_V8_TIMEOUT_MIGRATIONS);
+ const read=path=>readFileSync(new URL('../../'+path,import.meta.url));
+ const sql=read(CONTEXT_V8_TIMEOUT_MIGRATIONS[0].path).toString().replace(/^--.*$/gm,'').trim();
+ assert.match(sql,/^alter function public\.backyrd_decision_vnext_product_context_v8\(uuid,text,text,text,text,text,text,bigint,boolean,boolean\)\s+set statement_timeout = '15s';\s+notify pgrst, 'reload schema';$/);
+ const output=mkdtempSync(join(tmpdir(),'context-v8-timeout-install-'));
+ prepareResearchMigrationWorkspace({...result,baseSha:value.baseSha,deployFunctions:[],authConfig:{deploy:false},retiredFunctions:[]},new URL('../..',import.meta.url).pathname,output);
+ assert.equal(createHash('sha256').update(readFileSync(join(output,CONTEXT_V8_TIMEOUT_MIGRATIONS[0].path))).digest('hex'),CONTEXT_V8_TIMEOUT_MIGRATIONS[0].sha256);
+ for(const m of DEFERRED_BOOKING_MIGRATIONS)assert.equal(existsSync(join(output,m.path)),false);
+ for(const mutate of [v=>v.pending.push(ADMIN_PROFILE_MIGRATIONS[0]),v=>v.scope.migrations[0].sha256='0'.repeat(64),v=>v.deployFunctions.push('decision-v13'),v=>v.authDeploy=true,v=>v.scope.backupRunId=0,v=>v.scope.restoreDrill={},v=>v.scope.executionAuthorized=true]){const bad=structuredClone(value);mutate(bad);assert.throws(()=>scopeBetaFeedbackMigrations(bad),/delivery_scope_invalid/);}
+ const receipt={status:'APPLIED_AND_VERIFIED',migrations:CONTEXT_V8_TIMEOUT_MIGRATIONS,sourceSha:'a'.repeat(40),deploymentRunId:1,manifestHash:'b'.repeat(64)};
+ assert.deepEqual(contextV8TimeoutAppliedReceipt({supabase:{decisionContextV8TimeoutRelease:receipt}},read,()=>true),receipt);
+ assert.throws(()=>contextV8TimeoutAppliedReceipt({supabase:{decisionContextV8TimeoutRelease:receipt}},read,()=>false),/applied_receipt_invalid/);
+ assert.throws(()=>contextV8TimeoutAppliedReceipt({supabase:{decisionContextV8TimeoutRelease:receipt}},()=>Buffer.from('drift'),()=>true),/applied_receipt_invalid/);
+ if(active){
+  assert.deepEqual(current.additiveProductMigrationScope.migrations,active.migrations);
+  assert.equal(verifiedBetaFeedbackRecovery({isolatedResearchScope:active,deployFunctions:[],authConfig:{deploy:false}},current.additiveProductMigrationScope,active.migrations),true);
+  const stale={...current.additiveProductMigrationScope,migrations:ADMIN_PROFILE_MIGRATIONS};
+  assert.equal(verifiedBetaFeedbackRecovery({isolatedResearchScope:active,deployFunctions:[],authConfig:{deploy:false}},stale,stale.migrations),false);
+ }
+});
