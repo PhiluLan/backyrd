@@ -30,7 +30,10 @@ and coordination. The pipeline alone does not explain all of it.
 2. Read classification. Run only affected gates, preserving shared-dependency
    invalidation and fail-closed unknown paths. Do not add historical lab suites.
 3. Fix a failing reproducer; reuse only input-bound successful gate evidence.
-   Routing/control changes invalidate reuse; do not repeatedly cancel useful
+   PR publication-only fixes may retain an actually executed green runtime test
+   job; they never relabel its artifact as a new SHA. Main always certifies its
+   own exact tree. Runtime/lockfile/policy and routing changes invalidate reuse.
+   Do not repeatedly cancel useful
    runs or restart complete suites for unrelated evidence edits.
 4. Merge after the actual required Risk gate succeeds. For a backend-only
    release, the Main run now produces the deployable PRODUCT/BACKEND artifact.
@@ -81,7 +84,7 @@ backend scopes and mobile channel publication instead.
 | Proven evidence-only receipt | Full Product export/E2E/runtime rebuild | 1–3 min |
 | Pure Admin UI | Triple shared preparation; unrelated Product work stays absent | 4–8 min |
 | Backend-only | Mobile install/web export/browser journey/iOS export; duplicate manual build | 8–15 min after candidate is ready |
-| Compatible iOS OTA | Publication-time rebuild; manual artifact copying | 8–15 min after candidate is ready |
+| Compatible iOS OTA | Publication-time rebuild; manual artifact copying | 15–25 min while both PR/Main FULL certification are required |
 
 Measure Actions queue time separately from job execution and actual production
 application. Report implementation/debugging separately. Never promise these

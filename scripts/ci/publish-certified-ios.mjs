@@ -5,6 +5,12 @@ import { fileURLToPath } from 'node:url';
 import { verifyProductReleaseManifest } from './product-release-manifest.mjs';
 import { verifyIosOtaExport } from '../../mobile/scripts/verify-ios-ota-export.mjs';
 
+export function resolveIosRuntime(config) {
+  const runtime = config.ios?.runtimeVersion ?? config.runtimeVersion;
+  if (typeof runtime === 'string') return runtime;
+  if (runtime?.policy === 'appVersion' && typeof config.version === 'string') return config.version;
+  throw new Error('ios_publish_runtime_policy_unresolved');
+}
 export function certifiedIosPublishArgs({ artifactDir, message }) {
   if (!message?.trim()) throw new Error('ios_publish_message_required');
   return ['update', '--skip-bundler', '--input-dir', resolve(artifactDir, 'bundle/mobile-update'), '--environment', 'production', '--channel', 'production', '--platform', 'ios', '--non-interactive', '--message', message];
@@ -21,9 +27,9 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     if ((manifest.certificationProfile ?? 'FULL') !== 'FULL') throw new Error('ios_publish_full_certification_required');
     execFileSync(process.execPath, [resolve(root, 'scripts/ci/verify-certification-run.mjs'), 'PhiluLan/backyrd', args.run, args.source], { cwd: root, stdio: 'inherit' });
     verifyIosOtaExport(resolve(artifactDir, 'bundle/mobile-update'), process.env.EXPO_PUBLIC_SUPABASE_URL, process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY);
-    const env = { ...process.env, APP_VARIANT: 'prod', BACKYRD_RELEASE_BUILD: '1', BACKYRD_IOS_OTA_RUNTIME: args.runtime === '1.1.0' ? '1.1.0' : '' };
+    const env = { ...process.env, APP_VARIANT: 'prod', BACKYRD_RELEASE_BUILD: '1', BACKYRD_IOS_OTA_RUNTIME: '' };
     const config = JSON.parse(execFileSync(resolve(root, 'mobile/node_modules/.bin/expo'), ['config', '--type', 'public', '--json'], { cwd: resolve(root, 'mobile'), env, encoding: 'utf8' }));
-    if ((config.ios?.runtimeVersion ?? config.runtimeVersion) !== args.runtime) throw new Error('ios_publish_runtime_mismatch');
+    if (resolveIosRuntime(config) !== args.runtime) throw new Error('ios_publish_runtime_mismatch');
     const command = certifiedIosPublishArgs({ artifactDir, message: args.message });
     if (args.publish !== 'YES') console.log(JSON.stringify({ status: 'VERIFIED_NOT_PUBLISHED', sourceSha: manifest.sourceSha, runtime: args.runtime, command }));
     else execFileSync(resolve(root, 'node_modules/.bin/eas'), command, { cwd: resolve(root, 'mobile'), env, stdio: 'inherit' });

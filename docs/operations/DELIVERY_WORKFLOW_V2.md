@@ -377,6 +377,12 @@ authorization, moderation, consent, migration or recovery boundary.
   artifact digest, plan and all deployed bytes are verified. PR candidates are
   never production authority. Manual certification remains a fallback for an
   additional delivery target or an expired artifact.
+- **PR-only publication fixes:** unchanged runtime test results may be reused
+  from an actual successful Product job for explicitly listed publication-only
+  files. An aggregate green status alone is insufficient. This creates no new
+  artifact and authorizes no production release. Mixed runtime/lockfile/policy
+  changes, test deletion and routing changes invalidate that reuse. Main still
+  certifies its own exact tree before production.
 - **Immutable Main:** an exact canonical Main ancestor may be certified and
   deployed; unrelated Main work need not be frozen for the entire operation.
   Serialize conflicting production scopes and preserve current remote-state

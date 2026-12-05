@@ -347,6 +347,17 @@ export function classifyChange({ root, context, policy }) {
   };
 }
 
+// Reuse PR runtime *test* results for known publication-only edits. This does
+// not relabel an artifact or authorize production. Main always seals its own
+// exact tree, and production independently requires a real Main certificate.
+const publicationOnlyPrDelta = (plan) => !plan.flags?.testDeletion
+  && plan.changedFiles.length > 0
+  && plan.changedFiles.every(path => /^docs\/operations\/.*\.md$/.test(path)
+    || [".github/workflows/manual-product-artifact-certification.yml",
+      "scripts/ci/release-process-optimization.test.mjs",
+      "scripts/ci/publish-certified-ios.mjs", "scripts/ci/publish-certified-ios.test.mjs",
+      "scripts/ci/release-backend.mjs", "scripts/ci/release-backend.test.mjs"].includes(path));
+
 export function applyVerifiedGateResume({ fullPlan, deltaPlan, resume }) {
   if (!resume?.eligible) return fullPlan;
   if (resume.baseSha !== fullPlan.context.baseSha || resume.headSha !== fullPlan.context.headSha
@@ -355,17 +366,19 @@ export function applyVerifiedGateResume({ fullPlan, deltaPlan, resume }) {
   }
   const prior = new Set(resume.successfulGates ?? []);
   const delta = new Set(deltaPlan.requiredGates);
-  // The Product artifact and manifest bind the exact source commit and tree.
-  // A successful certification for an ancestor cannot certify a new head,
-  // even when the incremental files do not affect Product runtime bytes.
-  const identityBoundGates = new Set(["repository-security", "release-certification"]);
+  const candidateTestReuse = fullPlan.context.eventName === "pull_request"
+    && publicationOnlyPrDelta(deltaPlan)
+    && resume.actualSuccessfulGates?.includes("release-certification");
+  // Exact-Main artifacts never inherit a prior source identity. Only an actual
+  // successful PR certification job can cover unchanged PR runtime test inputs.
+  const identityBoundGates = new Set(["repository-security", ...(candidateTestReuse ? [] : ["release-certification"])]);
   // An ancestor's aggregate green result covers only its old routing rules.
   // Re-evaluate every selected gate when the rules themselves change.
   const routingControlChanged = deltaPlan.changedFiles.some(path => [
     "delivery/change-policy.json", "scripts/ci/classify-change.mjs",
     "scripts/ci/resolve-prior-gates.mjs", "scripts/ci/release-receipt-change.mjs", "scripts/ci/release-certification-scope.mjs", ".github/workflows/risk-gate.yml",
   ].includes(path));
-  const reusable = routingControlChanged ? [] : fullPlan.requiredGates.filter((gate) => !identityBoundGates.has(gate) && !delta.has(gate) && prior.has(gate));
+  const reusable = routingControlChanged ? [] : fullPlan.requiredGates.filter((gate) => !identityBoundGates.has(gate) && (!delta.has(gate) || (gate === "release-certification" && candidateTestReuse)) && prior.has(gate));
   const reused = new Set(reusable);
   return {
     ...fullPlan,
@@ -378,6 +391,8 @@ export function applyVerifiedGateResume({ fullPlan, deltaPlan, resume }) {
       deltaRequiredGates: deltaPlan.requiredGates,
       priorSuccessfulGates: [...prior].sort(),
       reusedGates: reusable,
+      candidateCertificationTestReuse: reusable.includes("release-certification")
+        ? { kind: "PR_TEST_RESULTS_ONLY", productionArtifactAuthorized: false, freshMainCertificationRequired: true } : null,
     },
   };
 }

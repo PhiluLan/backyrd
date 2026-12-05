@@ -4,7 +4,7 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { resolvePriorGates, successfulPriorGates, validateResumeLineage } from "./resolve-prior-gates.mjs";
+import { actualSuccessfulPriorGates, resolvePriorGates, successfulPriorGates, validateResumeLineage } from "./resolve-prior-gates.mjs";
 
 const git = (root, args) => execFileSync("git", args, { cwd: root, encoding: "utf8" }).trim();
 const fixture = () => {
@@ -78,4 +78,11 @@ test("a cancelled immediate head may inherit the nearest green ancestor receipt"
   assert.equal(result.reason, "verified_ancestor_gate_receipt");
   assert.equal(result.previousHeadSha, x.prior);
   assert.ok(result.successfulGates.includes("database"));
+});
+
+test('aggregate success cannot impersonate a real executed Product certification job', () => {
+  const aggregate = { name: 'Risk-based merge gate', status: 'completed', conclusion: 'success', app: { slug: 'github-actions' }, details_url: 'https://github.com/PhiluLan/backyrd/actions/runs/123' };
+  assert.deepEqual(actualSuccessfulPriorGates([aggregate]), []);
+  assert.deepEqual(actualSuccessfulPriorGates([{ ...aggregate, name: 'Product release certification' }]), ['release-certification']);
+  assert.deepEqual(actualSuccessfulPriorGates([{ ...aggregate, name: 'Product release certification', conclusion: 'skipped' }]), []);
 });
