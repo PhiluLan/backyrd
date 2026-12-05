@@ -40,6 +40,12 @@ reset role;
 select pg_temp.abuse_assert(public.safety_record_automated_evaluation_v2(current_setting('test.abuse.case')::uuid,current_setting('test.abuse.hash'),
  '[{"signal_type":"specialized_moderation","provider":"openai","model":"synthetic-no-provider-call","flagged":false,"categories":{},"scores":{}}]',
  '{"caseStatus":"decided","finalAction":"allow","category":"none","severity":0,"confidence":0,"reasonCodes":[]}')->>'reason'='prepublication_hold_requires_human_review','worker bypassed human hold');
+-- The immediate image endpoint first sets evaluating before recording results;
+-- that preparatory write must not pull a held case out of the human queue.
+update public.safety_cases set case_status='evaluating' where id=current_setting('test.abuse.case')::uuid;
+select pg_temp.abuse_assert((select case_status='needs_review' and final_action='temporary_hide' from public.safety_cases where id=current_setting('test.abuse.case')::uuid),'image endpoint displaced human queue');
+update public.safety_cases set case_status='decided',final_action='allow',explanation_code='AUTOMATED_CLEAN' where id=current_setting('test.abuse.case')::uuid;
+select pg_temp.abuse_assert((select case_status='needs_review' and final_action='temporary_hide' and explanation_code='DIRECT_PERSONAL_ABUSE_PREPUBLICATION' from public.safety_cases where id=current_setting('test.abuse.case')::uuid),'automated direct case write released hold');
 -- Replay is a saved review, not an error or a duplicate submission.
 select public.finalize_review_without_media_v1('a5100000-0000-4000-8000-000000000020','a5100000-0000-4000-8000-000000000010','Ihr seit alles arschlöcher',null,null,false);
 select pg_temp.abuse_assert((select count(*)=1 from public.safety_user_notices where user_id='a5100000-0000-4000-8000-000000000002' and title='Dein Beitrag wird geprüft'),'replay duplicated author notice');
@@ -54,6 +60,7 @@ insert into public.review_photos(id,review_id,url,uploaded_by) values
  ('a5100000-0000-4000-8000-000000000070','a5100000-0000-4000-8000-000000000021','https://media.example.invalid/held.jpg','a5100000-0000-4000-8000-000000000002');
 select pg_temp.abuse_assert((select lifecycle_status='hidden' and cardinality(image_urls)=1 from public.safety_content_items where entity_type='review' and entity_id='a5100000-0000-4000-8000-000000000021'),'attachment bypassed hold');
 select pg_temp.abuse_assert((select count(*)=1 from public.safety_user_notices where metadata->>'review_id'='a5100000-0000-4000-8000-000000000021' and title='Dein Beitrag wird geprüft'),'attachment duplicated notice');
+select pg_temp.abuse_assert((public.safety_register_content_snapshot_v1('review','a5100000-0000-4000-8000-000000000021','review')->>'analysis_required')::boolean=false,'held review requested another provider evaluation');
 select pg_temp.abuse_assert(not exists(select 1 from public.safety_claim_evaluation_jobs_v2('image','abuse-fixture-worker',5) j where j->>'content_item_id'=(select id::text from public.safety_content_items where entity_type='review' and entity_id='a5100000-0000-4000-8000-000000000021')),'held image job claimed');
 update public.reviews set text='Der Service war schlecht.' where id='a5100000-0000-4000-8000-000000000021';
 select pg_temp.abuse_assert(public.safety_review_publication_status_v1('a5100000-0000-4000-8000-000000000021')->>'status'='PENDING_REVIEW','clean edit self-released hold');

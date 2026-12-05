@@ -413,7 +413,10 @@ guarantee of catching every formulation.
 A held Review and its linked Moment obey the existing visibility controls. The
 case enters the Admin human queue with a snapshot-bound signal and provisional
 reason; no automatic account sanction is imposed. Workers cannot release the
-hold, including after a clean author edit. A human can approve or remove the
+hold, including after a clean author edit. A database case-update guard also
+preserves the human queue against an immediate image endpoint's preparatory
+`evaluating` write. Snapshot registration suppresses an additional provider pass
+for held Reviews. A human can approve or remove the
 current snapshot; the existing notice/appeal path remains authoritative.
 
 The existing owner-only Safety Center action list also includes provisional

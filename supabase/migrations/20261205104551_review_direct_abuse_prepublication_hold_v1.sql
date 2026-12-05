@@ -77,6 +77,27 @@ revoke all on function public.safety_hold_review_direct_abuse_v1() from public,a
 create trigger trg_zz_review_direct_abuse_hold_v1 after insert or update on public.safety_content_items
  for each row execute function public.safety_hold_review_direct_abuse_v1();
 
+-- All automated writers, including the immediate image endpoint, must retain
+-- the provisional human queue. A human decision remains authoritative.
+create or replace function public.safety_preserve_review_abuse_hold_v1()
+returns trigger language plpgsql security definer set search_path=pg_catalog,public as $$
+begin
+ if old.explanation_code='DIRECT_PERSONAL_ABUSE_PREPUBLICATION' and old.case_status='needs_review'
+  and exists(select 1 from public.safety_content_items i where i.id=old.content_item_id and i.lifecycle_status='hidden')
+  and not(coalesce(new.decision_source,'') in ('human','human_admin','appeal_human') and new.decided_by is not null) then
+  new.case_status:='needs_review';new.final_action:='temporary_hide';
+  new.policy_version_id:=old.policy_version_id;new.final_category:=old.final_category;
+  new.final_severity:=old.final_severity;new.final_confidence:=old.final_confidence;
+  new.decision_source:=old.decision_source;new.explanation_code:=old.explanation_code;
+  new.explanation_public:=old.explanation_public;new.explanation_internal:=old.explanation_internal;
+  new.decided_at:=old.decided_at;new.decided_by:=old.decided_by;
+ end if;
+ return new;
+end;$$;
+revoke all on function public.safety_preserve_review_abuse_hold_v1() from public,anon,authenticated,service_role;
+create trigger trg_preserve_review_abuse_hold_v1 before update on public.safety_cases
+ for each row execute function public.safety_preserve_review_abuse_hold_v1();
+
 create or replace function public.safety_review_publication_status_v1(p_review_id uuid)
 returns jsonb language plpgsql stable security definer set search_path=pg_catalog,public as $$
 declare v_item public.safety_content_items%rowtype;v_case public.safety_cases%rowtype;v_status text;v_reason text;
@@ -266,5 +287,33 @@ begin
   );
 end;
 $$;
+
+-- No additional client-triggered provider pass while a human hold is pending.
+create or replace function public.safety_register_content_snapshot_v1(
+ p_entity_type text,p_entity_id uuid,p_content_type text,p_actor_user_id uuid default null,p_spot_id uuid default null,
+ p_text_content text default null,p_image_urls text[] default '{}',p_source_surface text default null,p_source_context jsonb default '{}'
+) returns jsonb language plpgsql security definer set search_path=pg_catalog,public as $$
+declare v_owner uuid;v_item public.safety_content_items%rowtype;v_case public.safety_cases%rowtype;
+begin
+ if auth.uid() is null then raise exception 'not_authenticated' using errcode='42501';end if;
+ case p_entity_type
+  when 'review' then select user_id into v_owner from public.reviews where id=p_entity_id;
+  when 'social_post' then
+   if public.social_post_is_visible_v1(p_entity_id) is not true then raise exception 'content_not_available' using errcode='42501';end if;
+   select user_id into v_owner from public.social_posts where id=p_entity_id;
+  when 'profile' then select id into v_owner from public.profiles where id=p_entity_id;
+  else raise exception 'unsupported_safety_source' using errcode='22023';
+ end case;
+ if v_owner is null then raise exception 'content_not_found' using errcode='P0002';end if;
+ if v_owner<>auth.uid() and public.safety_is_admin_v1() is not true then raise exception 'source_owner_required' using errcode='42501';end if;
+ select * into v_item from public.safety_content_items where entity_type=p_entity_type and entity_id=p_entity_id order by created_at limit 1;
+ if not found then raise exception 'safety_registry_unavailable';end if;
+ -- Do not overwrite canonical text, photos, author, location or lifecycle from request fields.
+ select * into v_case from public.safety_cases where content_item_id=v_item.id order by created_at desc,id desc limit 1;
+ if not found then raise exception 'safety_case_unavailable';end if;
+ return jsonb_build_object('ok',true,'content_item_id',v_item.id,'case_id',v_case.id,
+  'analysis_required',cardinality(coalesce(v_item.image_urls,'{}'::text[]))>0 and v_case.case_status in ('queued','evaluating','needs_review','failed') and v_item.lifecycle_status not in ('removed','deleted') and not (v_item.lifecycle_status='hidden' and v_case.explanation_code='DIRECT_PERSONAL_ABUSE_PREPUBLICATION'),
+  'media_count',cardinality(coalesce(v_item.image_urls,'{}'::text[])));
+end;$$;
 
 notify pgrst,'reload schema';
