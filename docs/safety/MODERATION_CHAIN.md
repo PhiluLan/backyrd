@@ -92,3 +92,12 @@ do not run the unchanged SQL again. Fresh backup 47469831184 succeeded. Exact
 release certification and actual production publication are still pending.
 The old fixed Storage policy count was updated together with explicit role/
 operation checks and real metadata-only allow/deny acceptance.
+
+The final artifact seal initially rejected the two workers' existing JWT-off
+modes. The seal now permits only those two exact source-bound moderation workers,
+not arbitrary anonymous Functions. The three handlers use the canonical pinned
+Supabase SDK 2.112.4. The existing Edge closure/runtime gate now includes all
+three selected safety handlers and requires their missing-configuration failure
+states in an isolated runtime; it makes no provider call. This change modifies
+protected artifact-control inputs, so the affected artifact certification runs
+again. The database inputs remain byte-identical and its execution is reused.

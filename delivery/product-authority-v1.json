@@ -2276,17 +2276,17 @@
     "functionSourceBindings": [
       {
         "slug": "safety-evaluate",
-        "sourceSetHash": "b88c9bf6e630686e4fc44333108c4ae8468a082ebd97aff92a6411c2fe42f3cf",
+        "sourceSetHash": "963c3788604333c5b1541bf1d2dbfa8e5c571c7e37773c7dbdf33e57d5cf4d3c",
         "verifyJwt": true
       },
       {
         "slug": "safety-image-worker",
-        "sourceSetHash": "6dc967d588676e110b2fac5e267c9edd7be2c48876eaf29de0fb9247852dc207",
+        "sourceSetHash": "5ab6020fe629a59204f8a44b28e9476a9ba2a5874f624449d27d9a0181102535",
         "verifyJwt": false
       },
       {
         "slug": "safety-text-worker",
-        "sourceSetHash": "422d92772100ec2eebf154bdfbc5276bc8c7b0d1c543c0287d36c072ae6d4eb4",
+        "sourceSetHash": "2c4168cb52feee17cac2ccc1c483fa9b5bb8c0e41e5b3981adae265d95d7718e",
         "verifyJwt": false
       }
     ],
