@@ -416,7 +416,9 @@ reason; no automatic account sanction is imposed. Workers cannot release the
 hold, including after a clean author edit. A human can approve or remove the
 current snapshot; the existing notice/appeal path remains authoritative.
 
-The author-only `safety_review_publication_status_v1` RPC exposes status and a
+The existing owner-only Safety Center action list also includes provisional
+holds, labeled as in review rather than decided; appeals remain available after
+a human decision. The author-only `safety_review_publication_status_v1` RPC exposes status and a
 public reason, never another author's private content. Mobile and Web confirm
 publication only after a confirmed published result. A saved but held Review
 explains the automatic flag and human review. An unavailable status read says

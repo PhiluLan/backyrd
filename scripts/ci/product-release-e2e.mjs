@@ -51,7 +51,7 @@ const encode = (value) => Buffer.from(JSON.stringify(value)).toString("base64url
 const token = `${encode({ alg: "none", typ: "JWT" })}.${encode({ sub: subject, exp: now + 3600, role: "authenticated", aud: "authenticated" })}.synthetic-only`;
 const user = { id: subject, aud: "authenticated", role: "authenticated", is_anonymous: false, user_metadata: {}, app_metadata: {}, created_at: new Date(now * 1000).toISOString() };
 const session = { access_token: token, refresh_token: "synthetic-refresh", expires_in: 3600, expires_at: now + 3600, token_type: "bearer", user };
-const state = { modelOutputFailure: false, legalUnavailable: false, locked: false, favoriteFail: false, visibilityFail: false, placeUnavailable: false, favoriteWrites: 0, reviewCountsFail: false, visitTimeUnknown: false, consent: false, unavailable: false, allowSyntheticMoment: false, publicationStatus: "PUBLISHED", publicationReadFail: false, worldName: "Café Vorher", worldVersion: 1, decisions: [], interactions: [], unexpectedRemote: [] };
+const state = { modelOutputFailure: false, legalUnavailable: false, locked: false, favoriteFail: false, visibilityFail: false, placeUnavailable: false, favoriteWrites: 0, reviewCountsFail: false, visitTimeUnknown: false, consent: false, unavailable: false, allowSyntheticMoment: false, publicationStatus: "PUBLISHED", publicationReadFail: false, savedReviewId: null, worldName: "Café Vorher", worldVersion: 1, decisions: [], interactions: [], unexpectedRemote: [] };
 const spots = [
   { spotId: "22222222-2222-4222-a222-000000000001", name: () => state.worldName, rank: 1 },
   { spotId: "22222222-2222-4222-a222-000000000002", name: () => "Café Alternative", rank: 2 },
@@ -155,6 +155,9 @@ try {
         ? {version:"backyrd.weather@1",state:"UNKNOWN",reason:"UNAVAILABLE"}
         : {version:"backyrd.weather@1",state:"KNOWN",provider:"apple-weather",city:body.city,targetTime:stamp,fetchedAt:stamp,sourceUpdatedAt:stamp,validUntil:new Date(Date.now()+300000).toISOString(),observation:{kind:"current",time:stamp,temperatureC:12,condition:"Cloudy",precipitationChance:null,windKph:4},attribution:{name:"Apple Weather",logoUrl:"https://weatherkit.apple.com/fixture-weather-logo.png",legalUrl:"https://developer.apple.com/weatherkit/data-source-attribution/"}})});
     }
+    if (path === "/rest/v1/rpc/safety_my_actions_v1") {
+      return route.fulfill({json:state.publicationStatus === "PENDING_REVIEW" ? [{case_id:"a5100000-0000-4000-8000-000000000040",entity_id:state.savedReviewId,content_type:"review",lifecycle_status:"hidden",final_action:"temporary_hide",explanation_code:"DIRECT_PERSONAL_ABUSE_PREPUBLICATION",explanation_public:"Unser Team prüft den Text.",text_content:"Synthetischer zurückgehaltener Beitrag",image_urls:[],decided_at:null,appeal_status:null}] : []});
+    }
     if (path === "/rest/v1/rpc/safety_review_publication_status_v1") {
       if (state.publicationReadFail) return route.fulfill({status:503,json:{message:"synthetic status outage"}});
       return route.fulfill({json:{reviewId:request.postDataJSON().p_review_id,status:state.publicationStatus,reason:state.publicationStatus === "PENDING_REVIEW" ? "POSSIBLE_PERSONAL_ABUSE" : null}});
@@ -164,6 +167,7 @@ try {
       if (state.allowSyntheticMoment && path.endsWith("/finalize_review_without_media_v1")) {
         const body=JSON.parse(request.postData()??"{}");
         assert.equal(body.p_mood_a,"Gemütlich");
+        state.savedReviewId=body.p_review_id;
         return route.fulfill({status:200,contentType:"application/json",body:JSON.stringify(body.p_review_id)});
       }
       return route.abort("blockedbyclient");
@@ -797,7 +801,13 @@ try {
     assert.equal(await page.getByText("Dein Moment ist geteilt.",{exact:true}).count(),0);
     await page.getByRole("button",{name:status === "PENDING_REVIEW" ? "Prüfung ansehen" : "Safety Center öffnen",exact:true}).waitFor();
     assert.equal(momentPublishes,before+1,"status failure must not duplicate the committed review");
-    await page.getByRole("button",{name:"Zur Startseite",exact:true}).click();
+    if (status === "PENDING_REVIEW") {
+      await page.getByRole("button",{name:"Prüfung ansehen",exact:true}).click();
+      await page.getByText("In Prüfung",{exact:true}).waitFor();
+      await page.getByText("Noch nicht öffentlich · menschliche Prüfung steht aus",{exact:true}).waitFor();
+      assert.equal(await page.getByText("Entschieden",{exact:true}).count(),0);
+      await page.goto(appUrl,{waitUntil:"domcontentloaded"});
+    } else await page.getByRole("button",{name:"Zur Startseite",exact:true}).click();
     await page.getByRole("textbox",{name:"Was willst du machen?",exact:true}).waitFor();
   }
   state.publicationStatus="PUBLISHED";state.publicationReadFail=false;
@@ -1087,7 +1097,7 @@ try {
   assert.equal(await page.getByRole("textbox", { name: "Dein Suchwunsch", exact: true }).inputValue(), cancelledWish);
   assert.equal(await page.getByTestId("wohin-result-card").count(), 0, "a cancelled response never replaces the edited wish");
 
-  process.stdout.write(`${JSON.stringify({ suite: "product-wohin-web-bundle", canonicalRiveLoading: true, staticReduceMotion: true, animationAbortCleanup: true, status: "PASS", realExistingApp: true, localSyntheticTransport: true, passwordLogin: true, authenticatedSession: true, guestDiscovery: true, cameraFirstDraft: true, manualPlaceWithoutLocation: true, moodsPreservedOnPlaceChoice: true, noAutomaticMomentPublishing: true, explicitMomentConfirmation: true, connectedMomentDiscovery: true, groundedPlaceContext: true, directPlaceHasNoPersonalClaim: true, homeSafetyVisibility: true, protectedDraftDiscard: true, favoriteWriteRecovery: true, placeSafetyFailClosed: true, unavailablePlaceRetry: true, forwardedPlaceSearch: true, passwordVisibility: true, safetyLockPreserved: true, passwordRecoverySmallLarge: true, cancelledEventActions: true, chatLoadRecovery: true, chatDraftFailureRecovery: true, chatRetryIdempotency: true, chatPendingEditPreserved: true, decisionRequests: state.decisions.length, fiveServerRankedCandidates: true, verticalSpotList: true, fullScreenSwipe: true, touchSwipeVerified: true, viewPreferencePersists: true, resultFavoriteRecovery: true, currentOpeningAndVisitTimeSeparate: true, preciseModelFailureRecovery: true, manualRetryOnly: true, persistentConversation: true, requestHistory: true, requestReuseRequiresSend: true, requestDeletionPersists: true, composerGrowsAndShrinks: true, compactViewport: true, offscreenImpressionsSuppressed: true, noGuidedIntentLeak: true, consentTransition: true, reload: true, worldReaderVisibilityFixture: true, unavailableShowsCatalogWithoutDecisionMatch: true, utilityAppearanceSmallLarge: true, wholeUtilityTitleWords: true, stableMomentHeader: true, profileFeedback: true, feedbackRetryPreservesCorrection: true, explicitTrainingPermission: true, feedbackWithdrawal: true, historyOptIn: true, historyWithdrawal: true, productionActions: 0 })}\n`);
+  process.stdout.write(`${JSON.stringify({ suite: "product-wohin-web-bundle", canonicalRiveLoading: true, staticReduceMotion: true, animationAbortCleanup: true, status: "PASS", realExistingApp: true, localSyntheticTransport: true, passwordLogin: true, authenticatedSession: true, guestDiscovery: true, cameraFirstDraft: true, manualPlaceWithoutLocation: true, moodsPreservedOnPlaceChoice: true, noAutomaticMomentPublishing: true, explicitMomentConfirmation: true, heldPublicationAndStatusOutage: true, pendingHumanReviewInSafetyCenter: true, connectedMomentDiscovery: true, groundedPlaceContext: true, directPlaceHasNoPersonalClaim: true, homeSafetyVisibility: true, protectedDraftDiscard: true, favoriteWriteRecovery: true, placeSafetyFailClosed: true, unavailablePlaceRetry: true, forwardedPlaceSearch: true, passwordVisibility: true, safetyLockPreserved: true, passwordRecoverySmallLarge: true, cancelledEventActions: true, chatLoadRecovery: true, chatDraftFailureRecovery: true, chatRetryIdempotency: true, chatPendingEditPreserved: true, decisionRequests: state.decisions.length, fiveServerRankedCandidates: true, verticalSpotList: true, fullScreenSwipe: true, touchSwipeVerified: true, viewPreferencePersists: true, resultFavoriteRecovery: true, currentOpeningAndVisitTimeSeparate: true, preciseModelFailureRecovery: true, manualRetryOnly: true, persistentConversation: true, requestHistory: true, requestReuseRequiresSend: true, requestDeletionPersists: true, composerGrowsAndShrinks: true, compactViewport: true, offscreenImpressionsSuppressed: true, noGuidedIntentLeak: true, consentTransition: true, reload: true, worldReaderVisibilityFixture: true, unavailableShowsCatalogWithoutDecisionMatch: true, utilityAppearanceSmallLarge: true, wholeUtilityTitleWords: true, stableMomentHeader: true, profileFeedback: true, feedbackRetryPreservesCorrection: true, explicitTrainingPermission: true, feedbackWithdrawal: true, historyOptIn: true, historyWithdrawal: true, productionActions: 0 })}\n`);
 } catch (error) {
   process.stderr.write(`${error instanceof Error ? error.stack : String(error)}\n`);
   if (process.env.BACKYRD_PRODUCT_SCREENSHOT_DIR) {

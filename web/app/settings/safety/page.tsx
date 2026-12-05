@@ -53,6 +53,14 @@ export default function SafetyPage() {
                 : "Keine aktiven Maßnahmen sichtbar."}
             </div>
           </section>
+          {actions.map((action) => {
+            const pending = action.explanation_code === "DIRECT_PERSONAL_ABUSE_PREPUBLICATION" && action.lifecycle_status === "hidden";
+            return <section className="b-surface" style={{padding:20,marginTop:16}} key={String(action.case_id)}>
+              <h2>{pending ? "Dein Beitrag wird geprüft" : "Moderationsentscheidung"}</h2>
+              <p>{typeof action.explanation_public === "string" ? action.explanation_public : "Weitere Hinweise findest du in deinen Mitteilungen."}</p>
+              {pending ? <p className="b-muted">Noch nicht öffentlich. Unser Team prüft den Zusammenhang. Das ist keine endgültige Entscheidung und keine Kontosanktion.</p> : null}
+            </section>;
+          })}
           <section>
             <h2 className="b-section-title">Deine Meldungen</h2>
             {reports.length ? (

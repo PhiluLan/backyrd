@@ -34,6 +34,7 @@ select pg_temp.abuse_assert((select count(*)=0 from public.reviews where id='a51
 select pg_temp.abuse_assert((select count(*)=0 from public.social_posts where review_id='a5100000-0000-4000-8000-000000000020'),'RLS exposed mirror');
 select pg_temp.abuse_assert(public.safety_review_publication_status_v1('a5100000-0000-4000-8000-000000000020')->>'status'='PENDING_REVIEW','author cannot read truthful status');
 select pg_temp.abuse_assert(public.safety_review_publication_status_v1('a5100000-0000-4000-8000-000000000020')->>'reason'='POSSIBLE_PERSONAL_ABUSE','author cannot read reason');
+select pg_temp.abuse_assert(exists(select 1 from public.safety_my_actions_v1(100) where entity_id='a5100000-0000-4000-8000-000000000020' and explanation_code='DIRECT_PERSONAL_ABUSE_PREPUBLICATION'),'pending hold missing from author Safety Center');
 reset role;
 -- Even a clean/late automated result cannot release the hold or close the queue.
 select pg_temp.abuse_assert(public.safety_record_automated_evaluation_v2(current_setting('test.abuse.case')::uuid,current_setting('test.abuse.hash'),

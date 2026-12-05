@@ -199,4 +199,70 @@ revoke all on function public.safety_finish_evaluation_job_v2(text,uuid,text,boo
 grant execute on function public.safety_finish_evaluation_job_v2(text,uuid,text,boolean,jsonb,text) to service_role;
 
 
+-- Existing owner-only Safety Center also lists the provisional hold.
+CREATE OR REPLACE FUNCTION "public"."safety_my_actions_v1"("p_limit" integer DEFAULT 100) RETURNS TABLE("case_id" "uuid", "content_item_id" "uuid", "content_type" "text", "entity_type" "text", "entity_id" "uuid", "spot_id" "uuid", "text_content" "text", "image_urls" "text"[], "lifecycle_status" "text", "final_action" "text", "final_category" "text", "final_severity" integer, "explanation_public" "text", "explanation_code" "text", "decided_at" timestamp with time zone, "appeal_id" "uuid", "appeal_status" "text", "appeal_outcome" "text", "appeal_reason" "text", "appeal_statement" "text", "appeal_submitted_at" timestamp with time zone)
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+begin
+  if auth.uid() is null then
+    raise exception 'not_authenticated';
+  end if;
+
+  return query
+  select
+    c.id,
+    i.id,
+    i.content_type,
+    i.entity_type,
+    i.entity_id,
+    i.spot_id,
+    i.text_content,
+    i.image_urls,
+    i.lifecycle_status,
+    c.final_action,
+    c.final_category,
+    c.final_severity,
+    c.explanation_public,
+    c.explanation_code,
+    c.decided_at,
+    a.id,
+    a.status,
+    a.outcome,
+    a.appeal_reason,
+    a.statement,
+    a.submitted_at
+  from public.safety_cases c
+  join public.safety_content_items i
+    on i.id = c.content_item_id
+  left join lateral (
+    select appeal.*
+    from public.safety_appeals appeal
+    where appeal.case_id = c.id
+      and appeal.appellant_user_id = auth.uid()
+    order by appeal.submitted_at desc
+    limit 1
+  ) a on true
+  where i.actor_user_id = auth.uid()
+    and (c.case_status = 'decided' or (c.case_status='needs_review' and c.explanation_code='DIRECT_PERSONAL_ABUSE_PREPUBLICATION' and i.lifecycle_status='hidden'))
+    and (
+      c.final_action in (
+        'limit',
+        'temporary_hide',
+        'remove'
+      )
+      or a.id is not null
+    )
+  order by greatest(
+    coalesce(a.reviewed_at, '-infinity'::timestamptz),
+    coalesce(a.submitted_at, '-infinity'::timestamptz),
+    coalesce(c.decided_at, c.updated_at, '-infinity'::timestamptz)
+  ) desc
+  limit greatest(
+    1,
+    least(coalesce(p_limit, 100), 500)
+  );
+end;
+$$;
+
 notify pgrst,'reload schema';
