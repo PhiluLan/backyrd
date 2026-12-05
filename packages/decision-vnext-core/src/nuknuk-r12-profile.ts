@@ -3,6 +3,7 @@ import { buildNuknukR10SearchRequest } from './nuknuk-r10-profile.js';
 import { materializeNuknukTimeIntents, type NuknukTimeIntent } from './nuknuk-temporal.js';
 import { validateNuknukCompactSearch } from './nuknuk-understanding.js';
 import type { LibrarianReference } from './product-luna-librarian.js';
+import { normalizeUnreferencedFactIds } from './nuknuk-symbols.js';
 
 export const NUKNUK_R12_PROFILE = 'nuknuk.visit-time-fact@1' as const;
 const key = 'time.visit_intent';
@@ -38,6 +39,9 @@ export function r12TimeOperation(value:unknown):NuknukTimeIntent {
  */
 export function resolveNuknukR12Search(raw:unknown,input:{query:string;reference:LibrarianReference}) {
   if(!obj(raw)||!obj(raw.meaning)||!Array.isArray(raw.meaning.facts)||'timeIntents'in raw)return fail('output_invalid');
+  const normalized=normalizeUnreferencedFactIds(raw.meaning);
+  raw={...raw,meaning:normalized};
+  if(!obj(raw)||!obj(raw.meaning)||!Array.isArray(raw.meaning.facts))return fail('output_invalid');
   const selected=new Map<string,NuknukTimeIntent>();
   for(const row of raw.meaning.facts){
     if(!obj(row)||row.key!==key)continue;

@@ -287,12 +287,20 @@ export function librarianOfferAvailability(offer: ExperienceOffer, world: Produc
     }
     const inherited = offer.schedule.length === 0;
     const today = day ? offer.schedule.filter(s => s.weekday === visitWeekday(day)) : [];
+    const previousWeekday = day ? (visitWeekday(day) + 5) % 7 + 1 : null;
+    const carry = previousWeekday === null ? [] : offer.schedule.filter(s => s.weekday === previousWeekday
+        && minute(s.end) > 0 && minute(s.end) < minute(s.start));
+    // A Sunday 22:00–02:00 service also operates on Monday 00:00–02:00.
+    // Carry only the explicitly documented tail, never the whole next day.
+    const scopedIntervals: readonly (readonly [number, number])[] = [
+        ...today.map(s => [minute(s.start), minute(s.end) <= minute(s.start) ? 1440 : minute(s.end)] as const),
+        ...carry.map(s => [0, minute(s.end)] as const),
+    ];
     // Evaluate documented contradictions before returning an unrelated missing
     // timetable. Unknown venue hours cannot hide an offer's actual time limit.
-    if (visit.complete && day && today.length && !today.some(slot => {
-        const start = minute(slot.start), end = minute(slot.end) <= start ? 1440 : minute(slot.end);
+    if (visit.complete && day && scopedIntervals.length && !scopedIntervals.some(([start, end]) => {
         return visit.exact ? start <= visit.start && visit.end <= end : Math.max(start, visit.start) < Math.min(end, visit.end);
-    })) return {state: "FAILED", hashes: [contentHash({offerId: offer.id, schedule: today})], reason: "OFFER_NOT_AVAILABLE_AT_REQUESTED_TIME"};
+    })) return {state: "FAILED", hashes: [contentHash({offerId: offer.id, schedule: [...today,...carry]})], reason: "OFFER_NOT_AVAILABLE_AT_REQUESTED_TIME"};
     const kitchen = (OFFER_CONCEPTS[offer.kind] ?? []).includes("meal") ? librarianKitchenAvailability(world, visit) : null;
     if (kitchen?.state === "FAILED") return kitchen;
     const venue = librarianVenueAvailability(world, visit);
@@ -300,9 +308,18 @@ export function librarianOfferAvailability(offer: ExperienceOffer, world: Produc
     if (!day) return { state: "UNKNOWN", hashes: venue.hashes, reason: "VISIT_DATE_UNKNOWN" };
     // Only an absent calendar inherits. An existing offer calendar must not be
     // extended to an unlisted weekday by the venue's more permissive hours.
-    if (!inherited && !today.length)
+    if (!inherited && !scopedIntervals.length)
         return { state: "UNKNOWN", hashes: venue.hashes, reason: "OFFER_WEEKDAY_UNKNOWN" };
-    const scheduleIntervals = inherited ? venue.intervals : today.map(s => [minute(s.start), minute(s.end) <= minute(s.start) ? 1440 : minute(s.end)] as const);
+    const checkIns = offer.kind === "OVERNIGHT_STAY" ? offer.properties.filter(p=>p.key==="stay.check_in"
+        && p.state==="KNOWN" && typeof p.value==="string" && librarianConditions(p.conditions,visit)!=="FAILED") : [];
+    if(checkIns.some(p=>librarianConditions(p.conditions,visit)!=="MET")
+        || new Set(checkIns.map(p=>p.value)).size>1)
+        return {state:"UNKNOWN",hashes:checkIns.map(p=>contentHash(p)),reason:"CHECK_IN_RULE_UNRESOLVED"};
+    const checkIn = checkIns.length ? minute(checkIns[0]!.value as string) : 0;
+    // This is an arrival restriction. Check-out belongs to the departure day
+    // and must never truncate the same day's check-in window.
+    const scheduleIntervals = (inherited ? venue.intervals : scopedIntervals)
+        .map(([from,to])=>[Math.max(from,checkIn),to] as const).filter(([from,to])=>from<to);
     const activityIntervals: readonly (readonly [number, number])[] = activities.length ? activities.flatMap(p => {
         if (librarianConditions({...p.conditions, event: null, dayparts: []}, visit) === "FAILED") return [];
         return p.conditions.dayparts.length ? p.conditions.dayparts.map(phase => DAYPART_RANGES[phase]!) : [[0, 1440] as const];

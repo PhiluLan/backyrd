@@ -1,5 +1,60 @@
 # Lossless Luna and Spot matching boundary
 
+## Cross-domain selection hardening (2026-12-05, candidate)
+
+Task class: PRODUCT_RELEASE, backend only. Owned runtime: the canonical
+Decision core and the two existing Decision/diagnostic adapters. No migration,
+client contract, model weights, training, Auth or booking activation is included.
+Matching 77, world-language 11, ranking 11 and evaluation release 18 are code
+identities; they are not a claim that this candidate is deployed or beta accepted.
+
+The acceptance matrix exercises all 57 authored offer kinds through matching
+and the active HTTP composition. It checks correct domain selection, unrelated
+domain rejection, unknown-price handling, closed venues and primary venue
+purpose before incidental services. Food, accommodation, culture, activities,
+sport, outdoor, shopping and wellness use the same scope and evidence rules.
+These controlled tests do not establish the completeness of the live catalog.
+
+Boundary policies preserve explicit source meaning before matching:
+
+- Descriptive moods are preferences. Strict, negative, functional, conditional
+  and ambiguous mood language stays strict. The typed Bibliothekar continues
+  to obey REQUIRED facts; it does not independently reinterpret prose.
+- Opaque duplicate fact IDs are canonicalized only without references. No
+  fact is deleted, no ambiguous graph is guessed, and entity scopes survive.
+- Finite source clauses retain explicit companion ages, a single visit clock,
+  an upcoming named weekday, independent rather than guided visits, and
+  mandatory reservation freedom. Conditional rain branches remain conditional.
+  Unknown formulations are not declared understood by these narrow policies.
+- Exact company counts remain context for prices and known capacity limits;
+  explicitly shared physical units still require capacity evidence. Nested
+  subgroups do not replace an explicit whole-party total.
+- An undated simple visit defaults to today only where no calendar cue is
+  present. Relative dates, dialogue scope and ambiguous references are protected.
+
+Selected offers retain their restrictions. Hotel amenities do not inherit
+public access from hotel opening hours. Explicit guest/member restrictions
+remain unresolved without access proof. Check-in limits apply to arrival;
+next-day check-out does not truncate check-in. Scoped schedules retain their
+documented previous-weekday tail after midnight, never an extra whole day.
+Known closures, kitchen restrictions, budgets, children/age rules and the
+45-minute quick / 30-minute lead plus 90-minute planned meal policy still apply.
+
+Evidence diagnostics distinguish missing data, unauthorized source use,
+unresolved conditions and actual contradictions. Historical explanation-only
+atmosphere claims are not promoted to discovery or hard-constraint authority.
+Consent-bound personal preferences and community moods rank eligible candidates;
+they cannot rescue an unsuitable or unproven mandatory condition.
+
+Release acceptance must additionally record actual catalog before/after results,
+independent new model calls and authenticated App observations. A 200 response,
+more candidates or passing fixtures is not a relevance score. Missing park
+calendars, room occupancy and external availability remain data/capability gaps;
+the engine must not fabricate opening, capacity, prices or bookable inventory.
+Genuine R14 output fixtures are regressions only, never automatic training labels.
+The existing bounded one-repair provider path shares the original deadline;
+it does not create an unbounded retry or another product route.
+
 ## Venue beverage selection and selection audit (2026-12-05)
 
 Matching revision 76 consumes the existing verified `offering.groups` beverage

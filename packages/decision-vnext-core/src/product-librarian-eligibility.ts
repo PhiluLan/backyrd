@@ -1,6 +1,7 @@
 import type { LibrarianFact, LibrarianRequest } from "./product-luna-librarian.js";
+import { librarianTotalParticipantCount } from "./product-librarian-participants.js";
 import type { ProductWorldView } from "./product-world-resolver-binding.js";
-import { hasOfferModule, librarianConcept, librarianTerm, type ExperienceProfile, type ExperienceOffer } from "@backyrd/world-knowledge-core";
+import { hasOfferModule, librarianConcept, librarianTerm, declaredExperienceConcepts, SPOT_TYPE_CATALOG, type ExperienceProfile, type ExperienceOffer } from "@backyrd/world-knowledge-core";
 import { librarianConditions, visitWeekday, type MatchTruth, type VisitWindow } from "./product-librarian-time.js";
 import { contentHash } from "./canonical.js";
 import { librarianAllAgesSuitability, librarianCelebrationConcept } from "./product-librarian-language.js";
@@ -102,8 +103,7 @@ export function librarianGlobalEligibility(input: {
     const ageFacts = facts.filter(f => f.key === "people.age" && !["EXCLUDED", "PREFERRED", "NOT_REQUIRED"].includes(f.modality) && f.subjectIds.length === 1);
     const companions = librarianCompanionContext(request, facts);
     const { selfIds, adultAccompaniment, unaccompanied, companionFacts } = companions;
-    const counts = facts.filter(f => f.key === "people.count" && !["EXCLUDED", "PREFERRED", "NOT_REQUIRED"].includes(f.modality) && f.value.kind === "COUNT" && f.value.operator === "EQ");
-    const count = counts.length === 1 && counts[0]!.value.kind === "COUNT" ? counts[0]!.value.amount : null;
+    const count = librarianTotalParticipantCount(facts,request);
     const participantIds = [...new Set([...ageFacts.flatMap(f => f.subjectIds), ...facts.filter(f => !["EXCLUDED", "PREFERRED", "NOT_REQUIRED"].includes(f.modality))
         .flatMap(f => f.subjectIds).filter(id => request.entities.some(e => e.id === id && e.kind === "PERSON")), ...activeGroups.flatMap(group => group.members)])];
     // A globally mentioned child still participates even if the model emitted
@@ -129,6 +129,19 @@ export function librarianGlobalEligibility(input: {
     const profileRow = world.facts.find(r => r.key === "experience.profile" && r.trust === "VERIFIED"
         && r.freshness === "CURRENT" && r.authorizedUseCases?.includes("HARD_CONSTRAINTS"));
     if (input.profile && profileRow) for (const offer of input.profile.offers.filter(o => input.offerIds.includes(o.id))) {
+        // Participant experience is context; a documented prerequisite belongs
+        // to this selected offer. Neither another course nor missing metadata
+        // may establish compatibility with an explicit advanced-only level.
+        const novice=facts.some(f=>f.key === "people.experience" && f.modality === "CONTEXT" && f.value.kind === "TEXT"
+            && librarianConcept(f.value.text) === "beginner" && (!f.subjectIds.length
+                || f.subjectIds.some(id=>(input.offerParticipants[offer.id]??[]).includes(id) || (input.offerSubjects[offer.id]??[]).includes(id))));
+        if(novice) for(const level of offer.properties.filter(p=>["participation.prerequisite","sport.level"].includes(p.key)
+            && p.state === "KNOWN" && typeof p.value === "string")) {
+            const concepts=declaredExperienceConcepts(level.value as string,"ITEM_LIST");
+            const condition=librarianConditions(level.conditions,visit);
+            if(condition !== "FAILED" && concepts.includes("advanced") && !concepts.some(c=>["beginner","all_levels"].includes(c)))
+                results.push({state:condition === "MET" ? "FAILED" : "UNKNOWN",reason:condition === "MET" ? "OFFER_REQUIRES_ADVANCED_EXPERIENCE" : "PARTICIPANT_EXPERIENCE_RULE_UNRESOLVED",hashes:[profileRow.entryHash,contentHash(level)],offerIds:[offer.id]});
+        }
         const occasions = librarianOfferOccasions(offer);
         if (occasions.length) {
             const subjects = input.offerSubjects[offer.id] ?? [];
@@ -148,8 +161,22 @@ export function librarianGlobalEligibility(input: {
             results.push({state:"UNKNOWN",reason:"BOOKING_PERSON_AGE_NOT_VERIFIED",hashes:[profileRow.entryHash],offerIds:[offer.id]});
         const audience = offer.properties.filter(p=>p.key==="participation.audience" && p.state==="KNOWN"
             && librarianConditions(p.conditions,visit)!=="FAILED");
-        if(audience.some(p=>p.value==="Nur für Hotelgäste" || p.value==="Nur für Mitglieder"))
+        const publicAudience = audience.some(p=>typeof p.value === "string"
+            && ["öffentlich zugänglich","hotelgäste und externe gäste","offen für hotelgäste und einheimische"].includes(librarianTerm(p.value))
+            && librarianConditions(p.conditions,visit)==="MET");
+        const restrictedAudience = audience.some(p=>typeof p.value === "string"
+            && (/^(?:nur für |für )?hotelgäste(?:\b|;)/iu.test(p.value.trim())
+                || /^(?:nur für (?:mitglieder|club-room)|ausschliesslich gäste)/iu.test(p.value.trim()))
+            && !["hotelgäste und externe gäste"].includes(librarianTerm(p.value)));
+        if(restrictedAudience)
             results.push({state:"UNKNOWN",reason:"RESTRICTED_OFFER_ACCESS_NOT_PROVEN",hashes:[profileRow.entryHash],offerIds:[offer.id]});
+        const stayVenue = world.facts.some(row=>row.trust==="VERIFIED" && row.freshness==="CURRENT"
+            && (row.key==="classification.primary_category" && row.value==="STAY"
+                || row.key==="classification.place_types" && Array.isArray(row.value)
+                    && row.value.some(type=>SPOT_TYPE_CATALOG.some(entry=>entry.kind===type && entry.group==="STAY"))));
+        const includesStay = input.profile.offers.some(selected=>input.offerIds.includes(selected.id) && selected.kind==="OVERNIGHT_STAY");
+        if(stayVenue && offer.kind!=="OVERNIGHT_STAY" && !includesStay && !publicAudience && !restrictedAudience)
+            results.push({state:"UNKNOWN",reason:"SECONDARY_HOTEL_SERVICE_PUBLIC_ACCESS_NOT_PROVEN",hashes:[profileRow.entryHash],offerIds:[offer.id]});
 
         // Companion headcount is context, but a documented physical offer
         // limit still applies. Missing capacity is not proof of a full venue.

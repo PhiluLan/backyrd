@@ -1,9 +1,10 @@
 import { BASEL_PROXIMITY_METERS, baselCityCentreEvidence, baselNeighborhoodAt, baselNeighborhoodNames, baselSearchAnchor, straightLineMeters, librarianDiscoveryLocalities, localityKey } from "./product-librarian-geography.js";
 import { eventVisitAvailability, eventFactMatch } from "./product-event-candidates.js";
+import { librarianTotalParticipantCount } from "./product-librarian-participants.js";
 import { compileLibrarianPlan, librarianDecisionProof, combineLibrarianDecisionProof, librarianFacilityIsVisit, librarianFacilityVisitAreaKinds, librarianDiagnosis, type LibrarianDiagnosis } from "./product-librarian-plan.js";
 import { bookingEvidence, takeawayEvidence, externalConsumptionEvidence, qualitativePriceEvidence, LIBRARIAN_KNOWLEDGE_POLICY, type DomainEvidence } from "./product-librarian-knowledge.js";
 import { librarianAllAgesSuitability, librarianRankingPreference, librarianMandatoryEvidenceSatisfied, librarianFactPropertySourceKeys, librarianFacilityConcept, librarianMealExtentConcept, librarianFactStrategy, librarianCelebrationConcept, librarianVisitPurpose } from "./product-librarian-language.js";
-import { assessLibrarianAccessibility, assessLegacyLibrarianFact, assessLibrarianVenueBeverage, assessLibrarianPlaceType, requestedLibrarianPlaceType, LIBRARIAN_PLACE_TYPE_LANGUAGE, LIBRARIAN_WORLD_LANGUAGE_VERSION } from "./product-librarian-world-language.js";
+import { assessLibrarianAccessibility, assessLegacyLibrarianFact, assessLibrarianVenueBeverage, assessLibrarianVenueGroup, assessLibrarianPlaceType, requestedLibrarianPlaceType, LIBRARIAN_PLACE_TYPE_LANGUAGE, LIBRARIAN_WORLD_LANGUAGE_VERSION } from "./product-librarian-world-language.js";
 import { LibrarianSemanticIndex, parseAcceptedLibrarianMeaningRegistry } from "./product-librarian-semantics.js";
 import { librarianGlobalEligibility, librarianCompanionContext, librarianOfferOccasions } from "./product-librarian-eligibility.js";
 import { ACCEPTED_SOURCE_POLICY, experienceBookingMode, spotTypeSupports, experienceActivitySupports, declaredExperienceConcepts, parseExperienceProfile, hasOfferModule, SPOT_TYPE_CATALOG, OFFER_CATALOG, type ExperienceProfile, type ExperienceProperty, type ExperienceOffer, type ExperiencePrice } from "@backyrd/world-knowledge-core";
@@ -490,6 +491,8 @@ function atom(request: LibrarianRequest, fact: LibrarianFact, world: ProductWorl
         return report("UNKNOWN", "DEFERRED_TO_SELECTED_DISH_EXCLUSION");
     const scopedKind = profile && concept && offerDuty(fact)
         && profile.offers.some(offer => concept === "zoo" && offer.kind === "VISIT" || (OFFER_CONCEPTS[offer.kind] ?? []).includes(concept));
+    const group = assessLibrarianVenueGroup(preferenceOnly ? {...fact,modality:"PREFERRED"} : fact,world);
+    if (group) return report(group.state,group.reason,group.hashes.length ? [{evidenceHashes:group.hashes,offerIds:[],areaIds:[],assignments:{},conditionUnresolved:group.state === "UNKNOWN",chargeable:false}] : []);
     const placeType = !scopedKind && !librarianFacilityConcept(fact) ? assessLibrarianPlaceType(preferenceOnly ? { ...fact, modality: "PREFERRED" } : fact, world) : null;
     if (placeType) return report(placeType.state, placeType.reason, placeType.hashes.length ? [{ evidenceHashes: placeType.hashes, offerIds: [], areaIds: [], assignments: {}, conditionUnresolved: placeType.state === "UNKNOWN", chargeable: false }] : []);
     if (!profile || !profileHash) {
@@ -801,6 +804,7 @@ function atom(request: LibrarianRequest, fact: LibrarianFact, world: ProductWorl
     const observedKeys = new Set<string>();
     let knownValueChecks = 0, unknownValueChecks = 0, outsideConditionChecks = 0;
     let typedWorldLimitation: string | null = null;
+    let typedWorldUnknownHashes: readonly string[] = [];
     const inspect = (properties: readonly ExperienceProperty[], offer: ExperienceOffer | null, areaId: string | null, areaScoped = false) => {
         // Organising a celebration needs its own offering, not a theme or room.
         if (librarianCelebrationConcept(fact) && (!offer || areaScoped)) return;
@@ -872,6 +876,9 @@ function atom(request: LibrarianRequest, fact: LibrarianFact, world: ProductWorl
     if (["food.cuisine", "food.dish", "food.diet", "atmosphere.character"].includes(fact.key)) {
         const legacy = assessLegacyLibrarianFact(preferenceOnly ? {...fact, modality: "PREFERRED"} : fact, world, visit);
         if (legacy.reason === "LEGACY_TYPED_DISCOVERY_SUPPORT") typedWorldLimitation = "WORLD_SOURCE_NOT_AUTHORIZED_FOR_REQUIREMENT";
+        if (legacy.reason === "LEGACY_SOURCE_USE_NOT_AUTHORIZED") typedWorldLimitation = "WORLD_SOURCE_USE_NOT_AUTHORIZED";
+        if (legacy.reason === "LEGACY_CONDITIONS_OR_AREA_UNRESOLVED") typedWorldLimitation = "WORLD_SOURCE_CONDITIONS_OR_AREA_UNRESOLVED";
+        if (typedWorldLimitation) typedWorldUnknownHashes=legacy.hashes;
         const owns = (properties: readonly ExperienceProperty[]) => properties.some(p => keys.includes(p.key));
         if (legacy.state === "MET" && !owns(profile.properties)) {
             if (fact.key.startsWith("food.")) {
@@ -942,20 +949,12 @@ function atom(request: LibrarianRequest, fact: LibrarianFact, world: ProductWorl
     const unresolvedReason = familySuitabilityMissing ? "FAMILY_ACTIVITY_SUITABILITY_NOT_DOCUMENTED" : steamBathNotImmersion ? "STEAM_BATH_NOT_IMMERSION_EVIDENCE" : !observedKeys.size && typedWorldLimitation ? typedWorldLimitation : !observedKeys.size ? "PROPERTY_FAMILY_NOT_RECORDED"
         : !knownValueChecks && outsideConditionChecks && !unknownValueChecks ? "PROPERTY_OUTSIDE_REQUESTED_CONDITIONS"
         : !knownValueChecks ? "PROPERTY_VALUE_NOT_KNOWN" : "PROPERTY_VALUE_NOT_PROVEN";
-    return report("UNKNOWN", uncertain.length ? partialVisitArea ? "VISIT_AREA_SCOPE_NOT_PROVEN" : "CONDITIONS_OR_AVAILABILITY_UNKNOWN" : unresolvedReason, unique(uncertain));
+    const sourceUnknown: Witness[] = typedWorldUnknownHashes.length && !observedKeys.size
+        ? [{evidenceHashes:typedWorldUnknownHashes,offerIds:[],areaIds:[],assignments:{},conditionUnresolved:true,chargeable:false}] : [];
+    return report("UNKNOWN", uncertain.length ? partialVisitArea ? "VISIT_AREA_SCOPE_NOT_PROVEN" : "CONDITIONS_OR_AVAILABILITY_UNKNOWN" : unresolvedReason, unique([...uncertain,...sourceUnknown]));
 }
 function countPeople(facts: readonly LibrarianFact[], request: LibrarianRequest): number | null {
-    const counts = facts.filter(f => f.key === "people.count" && !["EXCLUDED", "PREFERRED", "NOT_REQUIRED"].includes(f.modality) && f.value.kind === "COUNT" && f.value.operator === "EQ");
-    if (counts.length === 1 && counts[0]!.value.kind === "COUNT") {
-        const count = counts[0]!;
-        const named = count.subjectIds.flatMap(id => request.entities.find(e => e.id === id)?.members ?? []);
-        return named.length > counts[0]!.value.amount ? null : counts[0]!.value.amount;
-    }
-    if (counts.length > 1)
-        return null;
-    // Named members need not enumerate the full party. Only a count fact is
-    // authority for quantities, prices and capacity.
-    return null;
+    return librarianTotalParticipantCount(facts,request);
 }
 /** A party size is a minimum required offer capacity, not an exact capacity
  * and not proof of a bookable slot. Prices and unrelated rooms are no proof. */

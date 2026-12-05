@@ -1,0 +1,914 @@
+{
+  "note": "Genuine synthetic independent R14 calls captured before fixes; now regression cases, not training labels or a post-fix held-out score. No production user data.",
+  "rows": [
+    {
+      "id": "holdout-coffee",
+      "query": "Am Montag um 08:30 Uhr möchten wir in Basel entspannt einen Kaffee trinken.",
+      "reference": {
+        "now": "2026-12-05T17:16:38.329Z",
+        "timezone": "Europe/Zurich"
+      },
+      "raw": {
+        "meaning": {
+          "facts": [
+            {
+              "id": "place",
+              "modality": "REQUIRED",
+              "basis": "EXPLICIT",
+              "subjectIds": [],
+              "key": "location.destination",
+              "value": {
+                "text": "Basel"
+              }
+            },
+            {
+              "id": "goal",
+              "modality": "REQUIRED",
+              "basis": "EXPLICIT",
+              "subjectIds": [],
+              "key": "food.drink",
+              "value": {
+                "text": "coffee"
+              }
+            },
+            {
+              "id": "when",
+              "modality": "REQUIRED",
+              "basis": "EXPLICIT",
+              "subjectIds": [],
+              "key": "time.date",
+              "value": {
+                "date": "2026-12-07",
+                "operator": "EQ",
+                "timezone": "Europe/Zurich"
+              }
+            },
+            {
+              "id": "goal_time",
+              "modality": "REQUIRED",
+              "basis": "EXPLICIT",
+              "subjectIds": [],
+              "key": "time.clock_start",
+              "value": {
+                "time": "08:30",
+                "operator": "EQ",
+                "timezone": "Europe/Zurich"
+              }
+            },
+            {
+              "id": "atmosphere",
+              "modality": "REQUIRED",
+              "basis": "EXPLICIT",
+              "subjectIds": [],
+              "key": "atmosphere.character",
+              "value": {
+                "text": "relaxed"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "holdout-dinner",
+      "query": "Am Dienstag um 19:45 Uhr möchten wir in Basel zu Abend essen. Unser Hund muss mit ins Restaurant dürfen.",
+      "reference": {
+        "now": "2026-12-05T17:16:38.329Z",
+        "timezone": "Europe/Zurich"
+      },
+      "raw": {
+        "meaning": {
+          "facts": [
+            {
+              "id": "place",
+              "modality": "REQUIRED",
+              "basis": "EXPLICIT",
+              "subjectIds": [],
+              "key": "location.destination",
+              "value": {
+                "text": "Basel"
+              }
+            },
+            {
+              "id": "goal",
+              "modality": "REQUIRED",
+              "basis": "EXPLICIT",
+              "subjectIds": [],
+              "key": "food.meal",
+              "value": {
+                "text": "dinner"
+              }
+            },
+            {
+              "id": "when",
+              "modality": "REQUIRED",
+              "basis": "EXPLICIT",
+              "subjectIds": [],
+              "key": "time.date",
+              "value": {
+                "date": "2026-12-09",
+                "operator": "EQ",
+                "timezone": "Europe/Zurich"
+              }
+            },
+            {
+              "id": "goal_time",
+              "modality": "REQUIRED",
+              "basis": "EXPLICIT",
+              "subjectIds": [],
+              "key": "time.clock_start",
+              "value": {
+                "time": "19:45",
+                "operator": "EQ",
+                "timezone": "Europe/Zurich"
+              }
+            },
+            {
+              "id": "hound",
+              "modality": "REQUIRED",
+              "basis": "EXPLICIT",
+              "subjectIds": [],
+              "key": "participation.permission",
+              "value": {
+                "text": "hounds_allowed"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "holdout-diet-budget",
+      "query": "Am Freitag um 20 Uhr suche ich in Basel veganes Abendessen für höchstens 40 Franken pro Person.",
+      "reference": {
+        "now": "2026-12-05T17:16:38.329Z",
+        "timezone": "Europe/Zurich"
+      },
+      "raw": {
+        "meaning": {
+          "facts": [
+            {
+              "id": "place",
+              "modality": "REQUIRED",
+              "basis": "EXPLICIT",
+              "subjectIds": [],
+              "key": "location.destination",
+              "value": {
+                "text": "Basel"
+              }
+            },
+            {
+              "id": "when",
+              "modality": "REQUIRED",
+              "basis": "EXPLICIT",
+              "subjectIds": [],
+              "key": "time.date",
+              "value": {
+                "date": "2026-12-11",
+                "operator": "EQ",
+                "timezone": "Europe/Zurich"
+              }
+            },
+            {
+              "id": "goal",
+              "modality": "REQUIRED",
+              "basis": "EXPLICIT",
+              "subjectIds": [],
+              "key": "food.meal",
+              "value": {
+                "text": "dinner"
+              }
+            },
+            {
+              "id": "diet",
+              "modality": "REQUIRED",
+              "basis": "EXPLICIT",
+              "subjectIds": [],
+              "key": "food.diet",
+              "value": {
+                "text": "vegan"
+              }
+            },
+            {
+              "id": "budget",
+              "modality": "REQUIRED",
+              "basis": "EXPLICIT",
+              "subjectIds": [],
+              "key": "budget.maximum",
+              "value": {
+                "amount": 40,
+                "operator": "LTE",
+                "currency": "CHF"
+              }
+            },
+            {
+              "id": "budgetScope",
+              "modality": "CONTEXT",
+              "basis": "EXPLICIT",
+              "subjectIds": [],
+              "key": "budget.scope",
+              "value": {
+                "scope": "PER_PERSON"
+              }
+            },
+            {
+              "id": "clock",
+              "modality": "REQUIRED",
+              "basis": "EXPLICIT",
+              "subjectIds": [],
+              "key": "time.clock_start",
+              "value": {
+                "time": "20:00",
+                "operator": "EQ",
+                "timezone": "Europe/Zurich"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "holdout-family",
+      "query": "Am Sonntag um 14 Uhr möchte ich mit meinem fünfjährigen Sohn in Basel ein Museum besuchen, ohne Führung.",
+      "reference": {
+        "now": "2026-12-05T17:16:38.329Z",
+        "timezone": "Europe/Zurich"
+      },
+      "raw": {
+        "meaning": {
+          "entities": [
+            {
+              "id": "a1",
+              "kind": "ACTIVITY",
+              "label": "a1"
+            },
+            {
+              "id": "p0",
+              "kind": "PERSON",
+              "label": "p0"
+            },
+            {
+              "id": "p1",
+              "kind": "PERSON",
+              "label": "p1"
+            }
+          ],
+          "facts": [
+            {
+              "id": "f1",
+              "modality": "REQUIRED",
+              "basis": "EXPLICIT",
+              "subjectIds": [
+                "a1"
+              ],
+              "key": "offer.kind",
+              "value": {
+                "text": "MUSEUM"
+              }
+            },
+            {
+              "id": "f2",
+              "modality": "REQUIRED",
+              "basis": "EXPLICIT",
+              "subjectIds": [
+                "a1"
+              ],
+              "key": "location.destination",
+              "value": {
+                "text": "Basel"
+              }
+            },
+            {
+              "id": "f3",
+              "modality": "REQUIRED",
+              "basis": "EXPLICIT",
+              "subjectIds": [
+                "a1"
+              ],
+              "key": "time.date",
+              "value": {
+                "date": "2026-12-06",
+                "operator": "EQ",
+                "timezone": "Europe/Zurich"
+              }
+            },
+            {
+              "id": "f4",
+              "modality": "REQUIRED",
+              "basis": "EXPLICIT",
+              "subjectIds": [
+                "a1"
+              ],
+              "key": "time.clock_start",
+              "value": {
+                "time": "14:00",
+                "operator": "EQ",
+                "timezone": "Europe/Zurich"
+              }
+            },
+            {
+              "id": "f5",
+              "modality": "CONTEXT",
+              "basis": "EXPLICIT",
+              "subjectIds": [
+                "p0"
+              ],
+              "key": "people.role",
+              "value": {
+                "text": "self"
+              }
+            },
+            {
+              "id": "f6",
+              "modality": "CONTEXT",
+              "basis": "EXPLICIT",
+              "subjectIds": [
+                "p1"
+              ],
+              "key": "people.relationship",
+              "value": {
+                "text": "son"
+              }
+            },
+            {
+              "id": "f7",
+              "modality": "CONTEXT",
+              "basis": "EXPLICIT",
+              "subjectIds": [
+                "p1"
+              ],
+              "key": "people.age",
+              "value": {
+                "amount": 5,
+                "operator": "EQ",
+                "unit": "YEARS"
+              }
+            },
+            {
+              "id": "f8",
+              "modality": "CONTEXT",
+              "basis": "INFERRED",
+              "subjectIds": [],
+              "key": "people.relationship",
+              "value": {
+                "text": "adult_accompanied"
+              }
+            },
+            {
+              "id": "f9",
+              "modality": "REQUIRED",
+              "basis": "EXPLICIT",
+              "subjectIds": [
+                "a1"
+              ],
+              "key": "participation.format",
+              "value": {
+                "text": "guided"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "holdout-wellness",
+      "query": "Am Montag um 16 Uhr möchte ich in Basel eine Sauna besuchen, die auch für externe Gäste zugänglich ist.",
+      "reference": {
+        "now": "2026-12-05T17:16:38.329Z",
+        "timezone": "Europe/Zurich"
+      },
+      "raw": {
+        "meaning": {
+          "facts": [
+            {
+              "id": "place",
+              "modality": "REQUIRED",
+              "basis": "EXPLICIT",
+              "subjectIds": [],
+              "key": "location.destination",
+              "value": {
+                "text": "Basel"
+              }
+            },
+            {
+              "id": "goal",
+              "modality": "REQUIRED",
+              "basis": "EXPLICIT",
+              "subjectIds": [],
+              "key": "experience.activity",
+              "value": {
+                "text": "sauna"
+              }
+            },
+            {
+              "id": "when",
+              "modality": "REQUIRED",
+              "basis": "EXPLICIT",
+              "subjectIds": [],
+              "key": "time.visit_intent",
+              "value": {
+                "kind": "DAYS_FROM_TODAY",
+                "days": 1
+              }
+            },
+            {
+              "id": "goal_time",
+              "modality": "REQUIRED",
+              "basis": "EXPLICIT",
+              "subjectIds": [],
+              "key": "time.clock_start",
+              "value": {
+                "time": "16:00",
+                "operator": "EQ",
+                "timezone": "Europe/Zurich"
+              }
+            },
+            {
+              "id": "access",
+              "modality": "REQUIRED",
+              "basis": "EXPLICIT",
+              "subjectIds": [],
+              "key": "participation.permission",
+              "value": {
+                "text": "public_access"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "holdout-shopping",
+      "query": "Am Mittwoch um 10 Uhr möchte ich in Basel in Geschäften stöbern.",
+      "reference": {
+        "now": "2026-12-05T17:16:38.329Z",
+        "timezone": "Europe/Zurich"
+      },
+      "raw": {
+        "meaning": {
+          "facts": [
+            {
+              "id": "place",
+              "modality": "REQUIRED",
+              "basis": "EXPLICIT",
+              "subjectIds": [],
+              "key": "location.destination",
+              "value": {
+                "text": "Basel"
+              }
+            },
+            {
+              "id": "goal",
+              "modality": "REQUIRED",
+              "basis": "EXPLICIT",
+              "subjectIds": [],
+              "key": "experience.activity",
+              "value": {
+                "text": "shopping"
+              }
+            },
+            {
+              "id": "when",
+              "modality": "REQUIRED",
+              "basis": "EXPLICIT",
+              "subjectIds": [],
+              "key": "time.visit_intent",
+              "value": {
+                "kind": "DAYS_FROM_TODAY",
+                "days": 2
+              }
+            },
+            {
+              "id": "goal_time",
+              "modality": "REQUIRED",
+              "basis": "EXPLICIT",
+              "subjectIds": [],
+              "key": "time.clock_start",
+              "value": {
+                "time": "10:00",
+                "operator": "EQ",
+                "timezone": "Europe/Zurich"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "holdout-work",
+      "query": "Am Dienstag um 13 Uhr suche ich in Basel einen Platz zum Arbeiten mit dem Laptop. WLAN ist erforderlich.",
+      "reference": {
+        "now": "2026-12-05T17:16:38.329Z",
+        "timezone": "Europe/Zurich"
+      },
+      "raw": {
+        "meaning": {
+          "facts": [
+            {
+              "id": "place",
+              "modality": "REQUIRED",
+              "basis": "EXPLICIT",
+              "subjectIds": [],
+              "key": "location.destination",
+              "value": {
+                "text": "Basel"
+              }
+            },
+            {
+              "id": "goal",
+              "modality": "REQUIRED",
+              "basis": "EXPLICIT",
+              "subjectIds": [],
+              "key": "experience.activity",
+              "value": {
+                "text": "working"
+              }
+            },
+            {
+              "id": "tech",
+              "modality": "REQUIRED",
+              "basis": "EXPLICIT",
+              "subjectIds": [],
+              "key": "participation.permission",
+              "value": {
+                "text": "wifi"
+              }
+            },
+            {
+              "id": "when",
+              "modality": "REQUIRED",
+              "basis": "EXPLICIT",
+              "subjectIds": [],
+              "key": "time.visit_intent",
+              "value": {
+                "kind": "DAYS_FROM_TODAY",
+                "days": 2
+              }
+            },
+            {
+              "id": "clock",
+              "modality": "REQUIRED",
+              "basis": "EXPLICIT",
+              "subjectIds": [],
+              "key": "time.clock_start",
+              "value": {
+                "time": "13:00",
+                "operator": "EQ",
+                "timezone": "Europe/Zurich"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "holdout-night",
+      "query": "Am Samstag um 23:30 Uhr möchten wir in Basel tanzen gehen.",
+      "reference": {
+        "now": "2026-12-05T17:16:38.329Z",
+        "timezone": "Europe/Zurich"
+      },
+      "raw": {
+        "meaning": {
+          "facts": [
+            {
+              "id": "place",
+              "modality": "REQUIRED",
+              "basis": "EXPLICIT",
+              "subjectIds": [],
+              "key": "location.destination",
+              "value": {
+                "text": "Basel"
+              }
+            },
+            {
+              "id": "goal",
+              "modality": "REQUIRED",
+              "basis": "EXPLICIT",
+              "subjectIds": [],
+              "key": "experience.activity",
+              "value": {
+                "text": "dancing"
+              }
+            },
+            {
+              "id": "when",
+              "modality": "REQUIRED",
+              "basis": "EXPLICIT",
+              "subjectIds": [],
+              "key": "time.date",
+              "value": {
+                "date": "2026-12-06",
+                "operator": "EQ",
+                "timezone": "Europe/Zurich"
+              }
+            },
+            {
+              "id": "goal_time",
+              "modality": "REQUIRED",
+              "basis": "EXPLICIT",
+              "subjectIds": [],
+              "key": "time.clock_start",
+              "value": {
+                "time": "23:30",
+                "operator": "EQ",
+                "timezone": "Europe/Zurich"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "holdout-stay",
+      "query": "Ich suche in Basel für morgen ein Hotelzimmer für zwei Erwachsene. Ankunft ist um 16 Uhr.",
+      "reference": {
+        "now": "2026-12-05T17:16:38.329Z",
+        "timezone": "Europe/Zurich"
+      },
+      "raw": {
+        "meaning": {
+          "facts": [
+            {
+              "id": "place",
+              "modality": "REQUIRED",
+              "basis": "EXPLICIT",
+              "subjectIds": [],
+              "key": "location.destination",
+              "value": {
+                "text": "Basel"
+              }
+            },
+            {
+              "id": "goal",
+              "modality": "REQUIRED",
+              "basis": "EXPLICIT",
+              "subjectIds": [],
+              "key": "offer.kind",
+              "value": {
+                "text": "HOTEL"
+              }
+            },
+            {
+              "id": "when",
+              "modality": "REQUIRED",
+              "basis": "EXPLICIT",
+              "subjectIds": [],
+              "key": "time.visit_intent",
+              "value": {
+                "kind": "DAYS_FROM_TODAY",
+                "days": 1
+              }
+            },
+            {
+              "id": "people",
+              "modality": "REQUIRED",
+              "basis": "EXPLICIT",
+              "subjectIds": [],
+              "key": "people.count",
+              "value": {
+                "amount": 2,
+                "operator": "EQ",
+                "unit": "PEOPLE"
+              }
+            },
+            {
+              "id": "goal",
+              "modality": "REQUIRED",
+              "basis": "EXPLICIT",
+              "subjectIds": [],
+              "key": "people.participation",
+              "value": {
+                "text": "adult"
+              }
+            },
+            {
+              "id": "goal",
+              "modality": "REQUIRED",
+              "basis": "EXPLICIT",
+              "subjectIds": [],
+              "key": "participation.format",
+              "value": {
+                "text": "private_room"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "holdout-outdoor",
+      "query": "Morgen um 15 Uhr möchte ich in Basel einen entspannten Spaziergang draussen machen.",
+      "reference": {
+        "now": "2026-12-05T17:16:38.329Z",
+        "timezone": "Europe/Zurich"
+      },
+      "raw": {
+        "meaning": {
+          "facts": [
+            {
+              "id": "place",
+              "modality": "REQUIRED",
+              "basis": "EXPLICIT",
+              "subjectIds": [],
+              "key": "location.destination",
+              "value": {
+                "text": "Basel"
+              }
+            },
+            {
+              "id": "goal",
+              "modality": "REQUIRED",
+              "basis": "EXPLICIT",
+              "subjectIds": [],
+              "key": "experience.activity",
+              "value": {
+                "text": "walking"
+              }
+            },
+            {
+              "id": "when",
+              "modality": "REQUIRED",
+              "basis": "EXPLICIT",
+              "subjectIds": [],
+              "key": "time.visit_intent",
+              "value": {
+                "kind": "DAYS_FROM_TODAY",
+                "days": 1
+              }
+            },
+            {
+              "id": "clock",
+              "modality": "REQUIRED",
+              "basis": "EXPLICIT",
+              "subjectIds": [],
+              "key": "time.clock_start",
+              "value": {
+                "time": "15:00",
+                "operator": "EQ",
+                "timezone": "Europe/Zurich"
+              }
+            },
+            {
+              "id": "area",
+              "modality": "REQUIRED",
+              "basis": "EXPLICIT",
+              "subjectIds": [],
+              "key": "offer.area",
+              "value": {
+                "text": "outdoor"
+              }
+            },
+            {
+              "id": "atmosphere",
+              "modality": "PREFERRED",
+              "basis": "EXPLICIT",
+              "subjectIds": [],
+              "key": "atmosphere.character",
+              "value": {
+                "text": "relaxed"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "holdout-play",
+      "query": "Am Donnerstag um 18 Uhr möchten wir zu viert in Basel Bowling spielen.",
+      "reference": {
+        "now": "2026-12-05T17:16:38.329Z",
+        "timezone": "Europe/Zurich"
+      },
+      "raw": {
+        "meaning": {
+          "facts": [
+            {
+              "id": "place",
+              "modality": "REQUIRED",
+              "basis": "EXPLICIT",
+              "subjectIds": [],
+              "key": "location.destination",
+              "value": {
+                "text": "Basel"
+              }
+            },
+            {
+              "id": "goal",
+              "modality": "REQUIRED",
+              "basis": "EXPLICIT",
+              "subjectIds": [],
+              "key": "experience.activity",
+              "value": {
+                "text": "bowling"
+              }
+            },
+            {
+              "id": "when",
+              "modality": "REQUIRED",
+              "basis": "EXPLICIT",
+              "subjectIds": [],
+              "key": "time.date",
+              "value": {
+                "date": "2026-12-07",
+                "operator": "EQ",
+                "timezone": "Europe/Zurich"
+              }
+            },
+            {
+              "id": "goal_time",
+              "modality": "REQUIRED",
+              "basis": "EXPLICIT",
+              "subjectIds": [],
+              "key": "time.clock_start",
+              "value": {
+                "time": "18:00",
+                "operator": "EQ",
+                "timezone": "Europe/Zurich"
+              }
+            },
+            {
+              "id": "people",
+              "modality": "REQUIRED",
+              "basis": "EXPLICIT",
+              "subjectIds": [],
+              "key": "people.count",
+              "value": {
+                "amount": 4,
+                "operator": "EQ",
+                "unit": "PEOPLE"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "holdout-swiss",
+      "query": "Am Zischtig am zwöi am Namittag wott ich mit mim füüfjährige Sohn z Basel öppis dinne undernäh.",
+      "reference": {
+        "now": "2026-12-05T17:16:38.329Z",
+        "timezone": "Europe/Zurich"
+      },
+      "raw": {
+        "meaning": {
+          "facts": [
+            {
+              "id": "place",
+              "modality": "REQUIRED",
+              "basis": "EXPLICIT",
+              "subjectIds": [],
+              "key": "location.destination",
+              "value": {
+                "text": "Basel"
+              }
+            },
+            {
+              "id": "when",
+              "modality": "REQUIRED",
+              "basis": "EXPLICIT",
+              "subjectIds": [],
+              "key": "time.visit_intent",
+              "value": {
+                "kind": "DAYS_FROM_TODAY",
+                "days": 2
+              }
+            },
+            {
+              "id": "goal",
+              "modality": "REQUIRED",
+              "basis": "EXPLICIT",
+              "subjectIds": [],
+              "key": "experience.activity",
+              "value": {
+                "text": "indoor_activity"
+              }
+            },
+            {
+              "id": "children",
+              "modality": "CONTEXT",
+              "basis": "EXPLICIT",
+              "subjectIds": [],
+              "key": "people.relationship",
+              "value": {
+                "text": "son"
+              }
+            },
+            {
+              "id": "age",
+              "modality": "CONTEXT",
+              "basis": "EXPLICIT",
+              "subjectIds": [],
+              "key": "people.age",
+              "value": {
+                "amount": 5,
+                "operator": "EQ",
+                "unit": "YEARS"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ]
+}
