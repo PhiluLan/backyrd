@@ -107,7 +107,7 @@
       },
       {
         "path": "supabase/migrations/20261205041354_enforce_public_moderation_eligibility_v1.sql",
-        "sha256": "c2526927be0a674f58e4af6940ea5b190273b2b63835cd476c9db67042d58c34"
+        "sha256": "16a44c067f80c4d5ec8fca48823ff5ad37e2de50a5098e983a1991f8e76de32f"
       }
     ],
     "executionAuthorized": false,
@@ -2557,7 +2557,7 @@
       },
       {
         "path": "supabase/migrations/20261205041354_enforce_public_moderation_eligibility_v1.sql",
-        "sha256": "c2526927be0a674f58e4af6940ea5b190273b2b63835cd476c9db67042d58c34"
+        "sha256": "16a44c067f80c4d5ec8fca48823ff5ad37e2de50a5098e983a1991f8e76de32f"
       }
     ]
   },

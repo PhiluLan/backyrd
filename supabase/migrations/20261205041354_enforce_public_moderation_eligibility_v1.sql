@@ -8,53 +8,29 @@ $$;
 revoke all on function public.safety_public_entity_visible_v2(text,uuid) from public;
 grant execute on function public.safety_public_entity_visible_v2(text,uuid) to anon,authenticated,service_role;
 
-create or replace function public.distribution_trust_filter_entities_v1(
-  p_entity_type text,
-  p_entity_ids uuid[],
-  p_surface text default 'discovery'
-) returns table(entity_id uuid, eligible boolean, distribution_priority integer)
-language plpgsql
-stable
-security definer
-set search_path = pg_catalog, public
-as $$
+create or replace function public.distribution_trust_filter_entities_v1(p_entity_type text,p_entity_ids uuid[],p_surface text default 'discovery')
+returns table(entity_id uuid,eligible boolean,distribution_priority integer)
+language plpgsql stable security definer set search_path=public,pg_catalog as $$
 begin
-  if p_entity_type not in ('spot','review','social_post','moment','profile') then
-    raise exception 'distribution_entity_type_invalid' using errcode='22023';
-  end if;
-  if p_surface not in ('decision','search','discovery','feed','maps','owner','admin','internal') then
-    raise exception 'distribution_surface_invalid' using errcode='22023';
-  end if;
-
-  return query
-  with requested as (
-    select distinct id
-    from unnest(coalesce(p_entity_ids,array[]::uuid[])) id
-    where id is not null
-  ), resolved as (
-    select r.id,
-      coalesce(s.effective_state,'normal') as effective_state,
-      public.safety_public_entity_visible_v2(case when p_entity_type='moment' then 'social_post' else p_entity_type end,r.id) as content_visible
-    from requested r
-    left join public.safety_content_items i
-      on i.entity_type = case when p_entity_type='moment' then 'social_post' else p_entity_type end
-     and i.entity_id = r.id
-    left join public.distribution_trust_states s on s.content_item_id=i.id
-  )
-  select r.id,
-    case
-      when p_surface in ('owner','admin','internal') then true
-      else r.content_visible and r.effective_state in ('normal','reduced')
-    end,
-    case r.effective_state
-      when 'normal' then 100
-      when 'reduced' then 50
-      when 'quarantined' then 10
-      else 0
-    end
-  from resolved r;
-end;
-$$;
+ if p_entity_type not in ('spot','review','social_post','moment','profile') then raise exception 'distribution_entity_type_invalid' using errcode='22023'; end if;
+ if p_surface not in ('decision','search','discovery','feed','maps','owner','admin','internal') then raise exception 'distribution_surface_invalid' using errcode='22023'; end if;
+ return query with requested as (
+  select distinct id from unnest(coalesce(p_entity_ids,array[]::uuid[])) id where id is not null
+ ), resolved as (
+  select r.id,coalesce(st.effective_state,'normal') effective_state,
+   case when p_entity_type='spot' then coalesce(sp.data_origin,'LEGACY')
+        when p_entity_type='review' then coalesce(rv.data_origin,'LEGACY') else 'REAL' end data_origin
+  from requested r left join public.safety_content_items i on i.entity_type=case when p_entity_type='moment' then 'social_post' else p_entity_type end and i.entity_id=r.id
+  left join public.distribution_trust_states st on st.content_item_id=i.id
+  left join public.spots sp on p_entity_type='spot' and sp.id=r.id
+  left join public.reviews rv on p_entity_type='review' and rv.id=r.id
+ ) select r.id,case when p_surface in ('owner','admin','internal') then true
+      else public.safety_public_entity_visible_v2(case when p_entity_type='moment' then 'social_post' else p_entity_type end,r.id)
+       and r.effective_state in ('normal','reduced') and r.data_origin not in ('FIXTURE','TEST') end,
+    case when r.data_origin in ('FIXTURE','TEST') and p_surface not in ('owner','admin','internal') then 0
+      when r.effective_state='normal' then 100 when r.effective_state='reduced' then 50 when r.effective_state='quarantined' then 10 else 0 end
+ from resolved r;
+end $$;
 
 -- Explicitly authorized management keeps access to its own hidden source.
 -- Public projections/Decision context below never inherit that management bypass.
