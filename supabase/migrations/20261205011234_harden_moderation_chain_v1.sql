@@ -33,6 +33,8 @@ returns boolean language sql stable security definer set search_path=pg_catalog,
  select case when coalesce(public.safety_is_admin_v1(),false) then true
   when p_entity_type='review' then p_entity_id=any(public.safety_visible_entity_ids_v1('review',array[p_entity_id]))
   when p_entity_type='social_post' then p_entity_id=any(public.safety_visible_social_post_ids_v1(array[p_entity_id]))
+  when p_entity_type='review_comment' then auth.uid() is not null and p_entity_id=any(public.safety_visible_entity_ids_v1('review_comment',array[p_entity_id])) and exists(select 1 from public.review_comments c where c.id=p_entity_id and c.review_id=any(public.safety_visible_entity_ids_v1('review',array[c.review_id])))
+  when p_entity_type='social_comment' then auth.uid() is not null and p_entity_id=any(public.safety_visible_entity_ids_v1('social_comment',array[p_entity_id])) and exists(select 1 from public.social_comments c where c.id=p_entity_id and public.social_post_is_visible_v1(c.post_id))
   else false end;
 $$;
 revoke all on function public.safety_content_is_readable_v1(text,uuid) from public;
@@ -285,6 +287,9 @@ begin
    explanation_code=case when v_preserved then 'CASE_REVIEW_PRESERVED' else p_decision->'reasonCodes'->>0 end,
    explanation_public=case when v_status='needs_review' then 'Der Inhalt wird vorsorglich geprüft.' else null end,
    explanation_internal=left(p_metadata::text,4000),updated_at=now() where id=p_case_id returning * into v_case;
+  if v_policy.status='active' and v_case.final_action='temporary_hide' then
+   update public.safety_content_items set lifecycle_status='hidden' where id=v_item.id and lifecycle_status in ('live','limited');
+  end if;
   insert into public.safety_decision_events(case_id,action,category,severity,confidence,source,policy_snapshot,reason_codes,metadata)
   values(p_case_id,v_case.final_action,v_case.final_category,v_case.final_severity,v_case.final_confidence,v_case.decision_source,
    jsonb_build_object('id',v_policy.id,'version',v_policy.version,'status',v_policy.status,'policy',v_policy.policy),
@@ -835,6 +840,16 @@ create trigger trg_safety_registry_review_media_v1 after insert or update or del
  for each row execute function public.safety_refresh_review_registry_media_v1();
 
 
+-- Views execute function privilege checks as their caller. Expose only this
+-- bounded moderation-visibility predicate, not the legacy generic ID endpoint.
+create or replace function public.safety_public_entity_visible_v2(p_entity_type text,p_entity_id uuid)
+returns boolean language sql stable security definer set search_path=pg_catalog,public as $$
+ select case when p_entity_type in ('review','review_comment','profile','spot_photo')
+ then p_entity_id=any(public.safety_visible_entity_ids_v1(p_entity_type,array[p_entity_id])) else false end;
+$$;
+revoke all on function public.safety_public_entity_visible_v2(text,uuid) from public;
+grant execute on function public.safety_public_entity_visible_v2(text,uuid) to anon,authenticated,service_role;
+
 -- Prevent definer views from bypassing moderation or the Admin boundary.
 CREATE OR REPLACE VIEW "public"."admin_user_overview_v1" AS
  SELECT "id" AS "user_id",
@@ -865,13 +880,13 @@ CREATE OR REPLACE VIEW "public"."spot_moods_agg_reviews_v1" AS
             "r"."spot_id",
             "r"."mood_a_id" AS "mood_id"
            FROM "public"."reviews" "r"
-          WHERE ("r"."mood_a_id" IS NOT NULL) AND "r"."id"=any(public.safety_visible_entity_ids_v1('review',array["r"."id"]))
+          WHERE ("r"."mood_a_id" IS NOT NULL) AND public.safety_public_entity_visible_v2('review',"r"."id")
         UNION ALL
          SELECT "r"."id" AS "review_id",
             "r"."spot_id",
             "r"."mood_b_id" AS "mood_id"
            FROM "public"."reviews" "r"
-          WHERE ("r"."mood_b_id" IS NOT NULL) AND "r"."id"=any(public.safety_visible_entity_ids_v1('review',array["r"."id"]))
+          WHERE ("r"."mood_b_id" IS NOT NULL) AND public.safety_public_entity_visible_v2('review',"r"."id")
         ), "dedup" AS (
          SELECT DISTINCT "mood_rows"."review_id",
             "mood_rows"."spot_id",
@@ -893,7 +908,7 @@ CREATE OR REPLACE VIEW "public"."review_stats" AS
           WHERE ("rl"."review_id" = "r"."id")) "lc" ON (true))
      LEFT JOIN LATERAL ( SELECT "count"(*) AS "cnt"
            FROM "public"."review_comments" "rc"
-          WHERE ("rc"."review_id" = "r"."id") AND "rc"."id"=any(public.safety_visible_entity_ids_v1('review_comment',array["rc"."id"]))) "cc" ON (true)) WHERE "r"."id"=any(public.safety_visible_entity_ids_v1('review',array["r"."id"]));
+          WHERE ("rc"."review_id" = "r"."id") AND public.safety_public_entity_visible_v2('review_comment',"rc"."id")) "cc" ON (true)) WHERE public.safety_public_entity_visible_v2('review',"r"."id");
 create or replace function public.backyrd_web_top_moments_v1(p_limit integer default 5)
 returns table(
   review_id uuid,spot_id uuid,spot_name text,city text,first_name text,text text,
@@ -1744,9 +1759,9 @@ end;
 $$;
 
 create policy social_comments_safety_visibility_v2 on public.social_comments as restrictive for select to anon,authenticated
- using(public.safety_is_admin_v1() or (id=any(public.safety_visible_entity_ids_v1('social_comment',array[id])) and post_id=any(public.safety_visible_social_post_ids_v1(array[post_id]))));
+ using(public.safety_content_is_readable_v1('social_comment',id));
 create policy review_comments_safety_visibility_v2 on public.review_comments as restrictive for select to anon,authenticated
- using(public.safety_is_admin_v1() or (id=any(public.safety_visible_entity_ids_v1('review_comment',array[id])) and public.safety_content_is_readable_v1('review',review_id)));
+ using(public.safety_content_is_readable_v1('review_comment',id));
 notify pgrst, 'reload schema';
 
 -- A source hash names immutable bytes: clients upload new keys, never overwrite

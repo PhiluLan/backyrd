@@ -92,12 +92,12 @@ set local role anon;
 select pg_temp.mod_assert(not exists(select 1 from public.reviews where id='a5050000-0000-4000-8000-000000000020'),'hidden review leaks through direct REST');
 select pg_temp.mod_assert(not exists(select 1 from public.review_photos where review_id='a5050000-0000-4000-8000-000000000020'),'hidden Review photo metadata leaks');
 select pg_temp.mod_assert(not exists(select 1 from public.review_stats where review_id='a5050000-0000-4000-8000-000000000020'),'definer stats leaks hidden Review');
-select pg_temp.mod_assert(not ('a5050000-0000-4000-8000-000000000020'::uuid=any(public.safety_visible_entity_ids_v1('review',array['a5050000-0000-4000-8000-000000000020'::uuid]))),'hidden review eligible');
-select pg_temp.mod_assert(not (current_setting('test.mod_mirror')::uuid=any(public.safety_visible_entity_ids_v1('social_post',array[current_setting('test.mod_mirror')::uuid]))),'legacy visibility loses parent Review moderation');
 select pg_temp.mod_assert(not coalesce(public.backyrd_web_spot_detail_v1('a5050000-0000-4000-8000-000000000010')->'reviews' @> '[{"id":"a5050000-0000-4000-8000-000000000020"}]',false),'definer Public Web leaks hidden review');
 reset role;
 set local role authenticated;
 select set_config('request.jwt.claim.sub','a5050000-0000-4000-8000-000000000002',true);
+select pg_temp.mod_assert(not ('a5050000-0000-4000-8000-000000000020'::uuid=any(public.safety_visible_entity_ids_v1('review',array['a5050000-0000-4000-8000-000000000020'::uuid]))),'hidden review eligible');
+select pg_temp.mod_assert(not (current_setting('test.mod_mirror')::uuid=any(public.safety_visible_entity_ids_v1('social_post',array[current_setting('test.mod_mirror')::uuid]))),'legacy visibility loses parent Review moderation');
 select pg_temp.mod_assert(not exists(select 1 from public.reviews where id='a5050000-0000-4000-8000-000000000020'),'author bypasses public moderation');
 select pg_temp.mod_assert(not exists(select 1 from public.admin_user_overview_v1),'ordinary user can read Admin user overview');
 select pg_temp.mod_assert(not exists(select 1 from public.social_posts where id=current_setting('test.mod_mirror')::uuid),'mirror bypasses parent moderation');
@@ -147,6 +147,16 @@ select public.safety_record_automated_evaluation_v2('a5050000-0000-4000-8000-000
 update public.safety_cases set case_status='failed' where id='a5050000-0000-4000-8000-000000000051';
 select pg_temp.mod_assert((select case_status='needs_review' and final_category='harassment' and priority>=60 from public.safety_cases where id='a5050000-0000-4000-8000-000000000051'),'provider failure lost local abuse signal');
 reset role;
+insert into public.safety_policy_versions(id,policy_key,version,status,policy) values('a5050000-0000-4000-8000-000000000060','moderation-fixture','1','active','{}');
+insert into public.safety_cases(id,content_item_id,policy_version_id,case_status,final_action,decision_source)
+ values('a5050000-0000-4000-8000-000000000052',current_setting('test.mod_item')::uuid,'a5050000-0000-4000-8000-000000000060','queued','allow_log','automated_policy');
+set local role service_role;
+select public.safety_record_automated_evaluation_v2('a5050000-0000-4000-8000-000000000052',current_setting('test.mod_hash'),
+ '[{"signal_type":"specialized_moderation","provider":"openai","model":"fixture","flagged":true,"categories":{"harassment":true},"scores":{"harassment":0.99}}]',
+ '{"caseStatus":"needs_review","finalAction":"temporary_hide","category":"harassment","severity":4,"confidence":0.99,"reasonCodes":["SYNTHETIC_REVIEW_REQUIRED"]}');
+reset role;
+select pg_temp.mod_assert((select lifecycle_status='hidden' from public.safety_content_items where id=current_setting('test.mod_item')::uuid),'active reversible hold did not change public visibility');
+update public.safety_content_items set lifecycle_status='live' where id=current_setting('test.mod_item')::uuid;
 -- Simulate a crashed worker on this isolated fixture. Make no other job due.
 update public.safety_text_evaluation_jobs set available_at=now()+interval '1 day';
 update public.safety_text_evaluation_jobs set status='processing',locked_by='crashed-worker',locked_at=now()-interval '11 minutes',attempt_count=1,available_at=now()
