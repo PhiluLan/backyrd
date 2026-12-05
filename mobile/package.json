@@ -23,7 +23,7 @@
     "release:validate": "node ./scripts/validate-production-release.mjs",
     "release:verify:ios-ipa": "node ./scripts/validate-ios-bundle-identifiers.mjs",
     "release:export:ios": "BACKYRD_RELEASE_BUILD=1 APP_VARIANT=prod npm run release:validate && expo export --platform ios",
-    "release:ota:production": "BACKYRD_RELEASE_BUILD=1 APP_VARIANT=prod npm run release:validate && eas update --channel production --environment production",
+    "release:ota:production": "node ../scripts/ci/publish-certified-ios.mjs",
     "release:build:ios": "BACKYRD_RELEASE_BUILD=1 APP_VARIANT=prod npm run release:validate && eas build --platform ios --profile production",
     "eas-build-post-install": "node ./scripts/eas-build-post-install.mjs",
     "test:moment-place-match": "node --test ./scripts/test-moment-place-match.mjs",

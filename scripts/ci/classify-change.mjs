@@ -7,6 +7,8 @@ import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { DECISION_FEEDBACK_IDENTITY_MIGRATION, NUKNUK_ACTIVITY_MIGRATION } from "../deployment/isolated-research-migration.mjs";
 import { MODERATION_MEDIA_CUTOVER_MIGRATIONS, MODERATION_MEDIA_MIGRATIONS, COMMUNITY_CONTENT_MIGRATION } from "../deployment/nuknuk-beta-feedback-release.mjs";
+import { releaseCertificationScope } from "./release-certification-scope.mjs";
+import { classifyReleaseReceiptChange } from "./release-receipt-change.mjs";
 import { resolveChangeContext } from "./resolve-change-context.mjs";
 import { validatePendingMigrationCorrection } from "./validate-pending-migration-correction.mjs";
 
@@ -240,17 +242,19 @@ export function classifyChange({ root, context, policy }) {
   const supplyChain = changedFiles.some((path) => dependencyManifestPattern.test(path)
     || dependencyLockPattern.test(path)
     || path.startsWith(".github/workflows/"));
+  const receiptOnly = classifyReleaseReceiptChange({ root, baseSha: context.baseSha, headSha: context.headSha, changedFiles });
   const shippedProductionState = changedFiles.includes("delivery/production-state.json");
   const deploymentControl = shippedProductionState || changedFiles.some((path) => path.startsWith("scripts/deployment/") || path.startsWith("supabase/production/") || path === ".github/workflows/supabase-production.yml");
   const documentationOnly = changedFiles.length > 0 && changedFiles.every(provablyNonExecutableDocumentation);
   const machineReadableDocumentation = changedFiles.some((path) => path.startsWith("docs/") && !path.endsWith(".md"));
   const integrationControl = changedFiles.some((path) => startsWithAny(path, policy.integrationControlPrefixes ?? []));
   const privilegedServer = changedFiles.some((path) => startsWithAny(path, policy.privilegedServerPrefixes ?? []));
-  const productRelease = productRuntimeMigration || privilegedServer || shippedProductionState || changedFiles.some((path) => startsWithAny(path, policy.productReleasePrefixes ?? []));
+  const productRelease = productRuntimeMigration || privilegedServer || (shippedProductionState && !receiptOnly) || changedFiles.some((path) => startsWithAny(path, policy.productReleasePrefixes ?? []));
   const retiredChanges = changes.filter(({ path }) => startsWithAny(path, policy.retiredPrefixes ?? []));
   const retiredMutation = retiredChanges.some(({ status }) => status !== "D");
 
   const flags = {
+    receiptOnly: Boolean(receiptOnly),
     mobile: changedFiles.some((path) => startsWithAny(path, policy.surfacePrefixes.mobile)),
     web: changedFiles.some((path) => startsWithAny(path, policy.surfacePrefixes.web)),
     admin: changedFiles.some((path) => startsWithAny(path, policy.surfacePrefixes.admin)),
@@ -311,6 +315,8 @@ export function classifyChange({ root, context, policy }) {
   return {
     schemaVersion: "backyrd-change-plan-v2",
     context,
+    receiptOnly,
+    releaseCertification: releaseCertificationScope(flags),
     changedFiles: unique(changedFiles),
     classes: unique(classes.length ? classes : ["repository-only"]),
     flags,
@@ -357,7 +363,7 @@ export function applyVerifiedGateResume({ fullPlan, deltaPlan, resume }) {
   // Re-evaluate every selected gate when the rules themselves change.
   const routingControlChanged = deltaPlan.changedFiles.some(path => [
     "delivery/change-policy.json", "scripts/ci/classify-change.mjs",
-    "scripts/ci/resolve-prior-gates.mjs", ".github/workflows/risk-gate.yml",
+    "scripts/ci/resolve-prior-gates.mjs", "scripts/ci/release-receipt-change.mjs", "scripts/ci/release-certification-scope.mjs", ".github/workflows/risk-gate.yml",
   ].includes(path));
   const reusable = routingControlChanged ? [] : fullPlan.requiredGates.filter((gate) => !identityBoundGates.has(gate) && !delta.has(gate) && prior.has(gate));
   const reused = new Set(reusable);

@@ -27,7 +27,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: manual-product-artifact-${{ inputs.canonical_main_sha }}-${{ inputs.ios_ota_runtime }}
+  group: manual-product-artifact-${{ inputs.canonical_main_sha }}-${{ inputs.delivery_target }}-${{ inputs.ios_ota_runtime }}
   cancel-in-progress: false
 
 jobs:
@@ -41,13 +41,13 @@ jobs:
         with:
           fetch-depth: 0
           ref: ${{ inputs.canonical_main_sha }}
-      - name: Bind certification to the current canonical Main tip
+      - name: Bind certification to immutable canonical Main ancestry
         env:
           CANONICAL_MAIN_SHA: ${{ inputs.canonical_main_sha }}
         run: |
           test "$GITHUB_SHA" = "$CANONICAL_MAIN_SHA"
           git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main
-          test "$(git rev-parse refs/remotes/origin/main)" = "$CANONICAL_MAIN_SHA"
+          git merge-base --is-ancestor "$CANONICAL_MAIN_SHA" refs/remotes/origin/main
           test "$(git rev-parse HEAD)" = "$CANONICAL_MAIN_SHA"
           git diff --quiet
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
@@ -61,17 +61,21 @@ jobs:
       - run: npm run product-release:test
       - run: node --test scripts/ci/verify-edge-deploy-closure.test.mjs
       - run: npx playwright install chromium
+        if: inputs.delivery_target == 'IOS_OTA'
       - name: Build installed Mobile path
+        if: inputs.delivery_target == 'IOS_OTA'
         working-directory: mobile
         env:
           EXPO_PUBLIC_SUPABASE_URL: https://example.invalid
           EXPO_PUBLIC_SUPABASE_ANON_KEY: ci-public-placeholder-key-000000000000
         run: npm ci && npx expo export --platform web --output-dir "$RUNNER_TEMP/mobile-web"
       - name: Test the exact Mobile export
+        if: inputs.delivery_target == 'IOS_OTA'
         env:
           BACKYRD_PRODUCT_MOBILE_BUNDLE: ${{ runner.temp }}/mobile-web
         run: npm run product-release:e2e
       - name: Build the exact Production iOS OTA input
+        if: inputs.delivery_target == 'IOS_OTA'
         working-directory: mobile
         env:
           BACKYRD_RELEASE_BUILD: '1'
@@ -93,9 +97,13 @@ jobs:
         env:
           SOURCE_SHA: ${{ inputs.canonical_main_sha }}
         run: |
+          profile=BACKEND
+          mobile_args=()
+          if test "${{ inputs.delivery_target }}" = IOS_OTA; then profile=FULL; mobile_args=(--mobile-bundle "$RUNNER_TEMP/mobile-ios"); fi
           base_sha="$(git rev-parse "$SOURCE_SHA^1")"
-          node scripts/ci/product-release-manifest.mjs evidence --source-sha "$SOURCE_SHA" --output "$RUNNER_TEMP/product-release-tests.json"
+          node scripts/ci/product-release-manifest.mjs evidence --certification-profile "$profile" --source-sha "$SOURCE_SHA" --output "$RUNNER_TEMP/product-release-tests.json"
           node scripts/ci/product-release-manifest.mjs build \
+            --certification-profile "$profile" \
             --mode POST_MERGE_MAIN \
             --delivery-target "${{ inputs.delivery_target }}" \
             --base-sha "$base_sha" \
@@ -103,7 +111,7 @@ jobs:
             --checkout-sha "$SOURCE_SHA" \
             --canonical-main-sha "$SOURCE_SHA" \
             --test-evidence "$RUNNER_TEMP/product-release-tests.json" \
-            --mobile-bundle "$RUNNER_TEMP/mobile-ios" \
+            "${mobile_args[@]}" \
             --output "$RUNNER_TEMP/product-release"
           manifest_hash="$(jq -r '.manifestHash' "$RUNNER_TEMP/product-release/release-manifest.json")"
           node scripts/ci/product-release-manifest.mjs verify \

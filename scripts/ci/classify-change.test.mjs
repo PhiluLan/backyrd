@@ -592,3 +592,9 @@ test('cutover classification imports only the exact bounded candidate authority 
  const rejected=plan({files:{[m.path]:source+'\ndelete from public.reviews;','decision-lab/config/anchor.json':JSON.stringify(anchor)}});
  assert.equal(rejected.flags.destructive,true);
 });
+
+test('a production-state edit without the strict matching receipt transition still certifies Product', () => {
+  const result = plan({ files: { 'delivery/production-state.json': '{"claim":"evidence only"}' } });
+  assert.equal(result.flags.receiptOnly, false);
+  assert.ok(result.requiredGates.includes('release-certification'));
+});

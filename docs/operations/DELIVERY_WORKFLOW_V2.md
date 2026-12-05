@@ -166,9 +166,10 @@ shown to humans.
 
 The existing manual Product artifact workflow accepts `delivery_target`:
 `PRODUCT` (default, unchanged backend/migration recovery gates) or `IOS_OTA`.
-Both targets bind the exact canonical Main commit, tested web export, production
-Hermes export, complete sealed bytes, historical recovery evidence and runtime
-closure tests. No artifact is rebuilt for publication.
+Both targets bind the exact canonical Main commit, complete sealed bytes,
+historical recovery evidence and runtime closure tests. IOS_OTA additionally
+binds the tested web export and production Hermes export; PRODUCT/BACKEND
+contains no Mobile update or claim of a Mobile journey. No artifact is rebuilt for publication.
 
 `IOS_OTA` records pending migrations exactly as pending; it does not authorize
 or apply them. Their separately approved backend release may remain pending while
@@ -177,9 +178,11 @@ require `PRODUCT`, and the production preflight independently rejects iOS-only
 artifacts before considering remote observations. iOS publication must verify
 `--expected-delivery-target IOS_OTA` in addition to source, mode and manifest hash.
 An iOS certificate must never be used as database or Edge Function authority.
-Routine Risk Gate certification uses `IOS_OTA` while retaining all Product and
-Edge-runtime tests. A backend deployment requires a separate exact-Main manual
-`PRODUCT` certification and its unchanged migration-specific approval gates.
+Routine Risk Gate certification selects IOS_OTA/FULL for affected client/shared
+boundaries, and PRODUCT/BACKEND for backend-only work. A successful exact-Main
+PRODUCT artifact is used directly by the manual production workflow. A separate
+manual certification is only a fallback for another target or expired artifact;
+migration-specific approval gates remain unchanged.
 
 ### Isolated research migration release (2026-10-24)
 
@@ -354,3 +357,46 @@ required. Signing-key revocation, CDN purge and old-link denial are separate
 observations, not implied by a successful migration. Only after actual verified
 application may `supabase.moderationMediaCutoverRelease` exclude this exact SQL
 from later plans; never advance the global baseline past deferred Booking.
+
+## Founder-approved release optimization — 2026-12-05
+
+This amendment supersedes the earlier requirement to build Mobile for every
+backend certification and to obtain a second manual PRODUCT artifact after a
+successful exact-Main backend certification. It does not waive any production,
+authorization, moderation, consent, migration or recovery boundary.
+
+- **Backend:** `PRODUCT` / `BACKEND` certifies single-route, shared client/backend
+  contracts and real Edge runtime bundles. It contains no Mobile update and
+  makes no browser/device-test claim. Changed clients, shared contracts or CI
+  routing controls retain the `FULL` profile, including the installed Mobile
+  journey and production iOS export. Database execution/ACL tests remain their
+  own input-bound gate.
+- **Build once:** the successful Main Risk workflow's exact PRODUCT artifact is
+  accepted directly by the manual production workflow. The workflow run,
+  repository, event, Main identity, actual certification job, aggregate gate,
+  artifact digest, plan and all deployed bytes are verified. PR candidates are
+  never production authority. Manual certification remains a fallback for an
+  additional delivery target or an expired artifact.
+- **Immutable Main:** an exact canonical Main ancestor may be certified and
+  deployed; unrelated Main work need not be frozen for the entire operation.
+  Serialize conflicting production scopes and preserve current remote-state
+  preflight checks. A new Main tree never inherits a fictitious certification.
+- **Receipts:** only the strict append-only receipt transformation is fast.
+  Existing state and historical receipts remain immutable; scopes can only be
+  archived byte-for-byte and the ordinary code scope restored byte-for-byte
+  from reviewed ancestry. The paired receipt must match independent successful
+  GitHub deployment/certification artifacts. Unknown edits fall back to full
+  certification. Secret/repository and delivery-policy gates still run.
+- **Admin:** prepare shared build dependencies once per CI job, then execute
+  the same contracts, TypeScript, production build and browser journeys.
+- **OTA:** use the sealed IOS_OTA artifact via `publish-certified-ios.mjs`;
+  the production npm shortcut no longer rebundles. FULL evidence, canonical
+  source, trusted green CI, embedded production configuration and exact runtime
+  remain mandatory. Physical-device acceptance is a separate observed result.
+- **Ordering:** publish additive backend dependencies before activating their
+  client UI. Previews are review surfaces, not proof that SQL is already live.
+  Keep old clients compatible while publishing. Never call a deployment finished
+  solely because a preview or CI build passed.
+
+Operational commands, measurements and remaining provider constraints are in
+[Release process optimization](RELEASE_PROCESS_OPTIMIZATION.md).
