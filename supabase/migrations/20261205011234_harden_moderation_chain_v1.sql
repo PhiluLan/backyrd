@@ -181,7 +181,7 @@ as $$
         'mood_a',nullif(trim(r.mood_a),''),
         'mood_b',nullif(trim(r.mood_b),''),
         'created_at',r.created_at,
-        'user',jsonb_build_object('first_name',p.first_name),
+        'user',jsonb_build_object('first_name',case when p.id=any(public.safety_visible_entity_ids_v1('profile',array[p.id])) then p.first_name else 'Mitglied' end),
         'photos',case when nullif(trim(coalesce(r.photo_path,'')),'') is null then '[]'::jsonb
           else jsonb_build_array(jsonb_build_object('url',r.photo_path)) end
       ) order by r.created_at desc)
@@ -494,6 +494,9 @@ begin
  if v_case.case_status='decided' and v_case.decision_source='human' and v_case.decided_by=auth.uid() and v_case.final_action=p_action
   and v_case.explanation_public is not distinct from nullif(btrim(p_public_explanation),'')
   and v_case.explanation_internal is not distinct from nullif(btrim(p_internal_explanation),'')
+  and v_case.final_category is not distinct from coalesce(p_category,v_case.final_category)
+  and v_case.final_severity is not distinct from coalesce(p_severity,v_case.final_severity)
+  and v_case.final_confidence is not distinct from coalesce(p_confidence,v_case.final_confidence)
   and exists(select 1 from public.safety_decision_events e where e.case_id=p_case_id and e.actor_user_id=auth.uid() and e.source='human' and e.action=p_action and e.metadata->>'source_content_hash'=p_expected_content_hash) then
   return jsonb_build_object('ok',true,'case_id',p_case_id,'already_decided',true,'action',p_action);end if;
  if p_action='allow' and v_item.lifecycle_status in ('hidden','removed') and exists(select 1 from public.safety_decision_events e join public.safety_cases hc on hc.id=e.case_id where hc.content_item_id=v_item.id and hc.id<>v_case.id and e.source in ('human','human_admin','appeal_human') and (e.metadata->>'source_content_hash'=p_expected_content_hash or e.metadata->>'source_content_hash' is null)) then raise exception 'existing_decision_use_appeal' using errcode='22023';end if;
@@ -757,6 +760,7 @@ begin
     v_text := concat_ws(
       E'\n',
       nullif(trim(coalesce(new.display_name, '')), ''),
+      nullif(trim(coalesce(new.first_name, '')), ''),
       nullif(trim(coalesce(new.username, '')), ''),
       nullif(trim(coalesce(new.bio, '')), ''),
       nullif(trim(coalesce(new.interests, '')), ''),
@@ -889,7 +893,7 @@ CREATE OR REPLACE VIEW "public"."review_stats" AS
           WHERE ("rl"."review_id" = "r"."id")) "lc" ON (true))
      LEFT JOIN LATERAL ( SELECT "count"(*) AS "cnt"
            FROM "public"."review_comments" "rc"
-          WHERE ("rc"."review_id" = "r"."id")) "cc" ON (true)) WHERE "r"."id"=any(public.safety_visible_entity_ids_v1('review',array["r"."id"]));
+          WHERE ("rc"."review_id" = "r"."id") AND "rc"."id"=any(public.safety_visible_entity_ids_v1('review_comment',array["rc"."id"]))) "cc" ON (true)) WHERE "r"."id"=any(public.safety_visible_entity_ids_v1('review',array["r"."id"]));
 create or replace function public.backyrd_web_top_moments_v1(p_limit integer default 5)
 returns table(
   review_id uuid,spot_id uuid,spot_name text,city text,first_name text,text text,
@@ -897,10 +901,10 @@ returns table(
 )
 language sql stable security definer set search_path=public,pg_catalog as $$
   with likes as (select review_id,count(*)::bigint n from public.review_likes group by review_id),
-  comments as (select review_id,count(*)::bigint n from public.review_comments group by review_id),
+  comments as (select review_id,count(*)::bigint n from public.review_comments where id=any(public.safety_visible_entity_ids_v1('review_comment',array[id])) group by review_id),
   candidates as materialized (
     select r.id review_id,r.spot_id,coalesce(nullif(btrim(s.name),''),'Backyrd Spot') spot_name,
-      s.city,p.first_name,nullif(btrim(coalesce(r.text,'')),'') text,
+      s.city,case when p.id=any(public.safety_visible_entity_ids_v1('profile',array[p.id])) then p.first_name else 'Mitglied' end first_name,nullif(btrim(coalesce(r.text,'')),'') text,
       nullif(btrim(coalesce(r.mood_a,'')),'') mood_a,nullif(btrim(coalesce(r.mood_b,'')),'') mood_b,
       nullif(btrim(coalesce(r.photo_path,'')),'') photo_url,coalesce(l.n,0)::bigint likes_count,
       coalesce(cm.n,0)::bigint comments_count,r.created_at,
@@ -1797,3 +1801,8 @@ create policy safety_ugc_media_bytes_immutable_v1 on storage.objects as restrict
  using(bucket_id not in ('review-photos','profile-photos','social-post-media'))
  with check(bucket_id not in ('review-photos','profile-photos','social-post-media'));
 notify pgrst, 'reload schema';
+
+-- Public identity remains editable by its owner; hidden identity content is not
+-- exposed through raw cross-user joins. Existing privacy policies still apply.
+create policy profiles_safety_visibility_v2 on public.profiles as restrictive for select to authenticated
+ using(id=auth.uid() or public.safety_is_admin_v1() or id=any(public.safety_visible_entity_ids_v1('profile',array[id])));

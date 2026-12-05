@@ -2,6 +2,7 @@
 
 Status: implementation candidate; not a production or beta-safety acceptance.
 Class: DATABASE_PR plus affected Admin, Mobile, Web and privileged Edge checks.
+Work branch: `codex/moderation-chain-hardening`, review PR #873.
 
 ## Canonical chain
 
@@ -52,10 +53,14 @@ Do not merge or release while any selected gate is failing.
 - Actual canonical SQL execution and Admin browser acceptance, not static checks.
 - Source-aware media publication: public Review/profile buckets currently let
   old raw URLs outlive a DB hide. Hiding metadata is not byte revocation.
-- Storage overwrite authorization and all active upload/read consumers must be
-  traced before a compatible private/quarantined media rollout is selected.
-- Owner-change moderation, private profile visibility and comments require
-  explicit end-to-end coverage; current candidate does not certify them all.
+- The candidate now prevents authenticated UGC byte overwrites and key reuse
+  after deletion, including a unique-key race guard. Its SQL behavior is still
+  pending acceptance; privileged recovery and account erasure remain possible.
+- Public media byte revocation still needs a compatible rollout across every
+  active upload/read surface before claiming complete moderation safety.
+- Comment/parent visibility and protected evidence inspection now have SQL
+  acceptance cases. Their actual database results remain pending. Owner-change
+  and remaining identity consumer coverage still need explicit acceptance.
 - Policy remains in its observed shadow mode; automatic enforcement must not be
   activated merely to conceal false negatives. Human-review routing and public
   availability must be evaluated separately.
@@ -63,3 +68,21 @@ Do not merge or release while any selected gate is failing.
 
 Production data is not a fixture. Do not generate live Decisions, Reviews,
 Moments, notices or reports for acceptance without explicit fixture approval.
+
+## Actual work evidence (2026-12-05, not a production receipt)
+
+53 local behavioral tests pass; three Edge Deno checks pass. Admin and Mobile
+TypeScript checks pass. The built Admin passed ten browser journeys at 390px
+and Desktop. The added protected-image failure case passed as a focused retry
+(the initial test matched Next's route announcer as a second alert; the product
+correctly blocked submission). All browser traffic was synthetic; no live
+content, notices, reports or provider calls were created.
+
+Canonical database CI exposed an appeal-notice uniqueness conflict and an old
+media refresh trigger that discarded Mood text. The candidate now reuses the
+existing notice triggers and corrects the existing media trigger; it does not
+add a parallel attachment path. The unchanged caption/Mood acceptance criterion
+is retained and now reports only synthetic observed values on failure. Full SQL
+acceptance, actual schema/ACL fingerprints and release authority remain pending.
+The old fixed Storage policy count was updated together with explicit role/
+operation checks and real metadata-only allow/deny acceptance.

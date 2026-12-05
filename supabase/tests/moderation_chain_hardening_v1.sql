@@ -50,8 +50,12 @@ insert into storage.objects(bucket_id,name,owner) values('social-post-media','a5
 do $$declare n integer;begin
  update storage.objects set metadata='{"mimetype":"image/jpeg","size":999}' where bucket_id='social-post-media' and name='a5050000-0000-4000-8000-000000000002/immutable.jpg';
  get diagnostics n=row_count;perform pg_temp.mod_assert(n=0,'author replaced approved image bytes/metadata');
+ -- Simulate the Storage API's metadata transaction on this synthetic-only key.
+ -- Keep the actual RLS role and every policy enabled; never change this in production.
+ begin delete from storage.objects where bucket_id='social-post-media' and name='a5050000-0000-4000-8000-000000000002/immutable.jpg';raise exception 'Storage direct-delete guard missing';exception when insufficient_privilege then null;end;
+ perform set_config('storage.allow_delete_query','true',true);
  delete from storage.objects where bucket_id='social-post-media' and name='a5050000-0000-4000-8000-000000000002/immutable.jpg';
- get diagnostics n=row_count;perform pg_temp.mod_assert(n=1,'author cannot delete own stored image');
+ get diagnostics n=row_count;perform set_config('storage.allow_delete_query','false',true);perform pg_temp.mod_assert(n=1,'author cannot delete own stored image');
  begin insert into storage.objects(bucket_id,name,owner) values('social-post-media','a5050000-0000-4000-8000-000000000002/immutable.jpg','a5050000-0000-4000-8000-000000000002');raise exception 'old URL accepted new image bytes';exception when insufficient_privilege then null;end;
  begin perform public.safety_media_object_key_is_new_v1('social-post-media','a5050000-0000-4000-8000-000000000004/foreign.jpg');exception when others then raise exception 'key probe failed unexpectedly';end;
  perform pg_temp.mod_assert(not public.safety_media_object_key_is_new_v1('social-post-media','a5050000-0000-4000-8000-000000000004/foreign.jpg'),'key probe exposes another author namespace');
@@ -61,6 +65,22 @@ select set_config('request.jwt.claim.sub','',true);
 set local role anon;
 select pg_temp.mod_assert(exists(select 1 from public.reviews where id='a5050000-0000-4000-8000-000000000020'),'visible review denied');
 select pg_temp.mod_assert(public.backyrd_web_spot_detail_v1('a5050000-0000-4000-8000-000000000010')->'reviews' @> '[{"id":"a5050000-0000-4000-8000-000000000020"}]','Public Web positive fixture is not eligible');
+reset role;
+update public.profiles set first_name='Public synthetic name' where id='a5050000-0000-4000-8000-000000000004';
+select pg_temp.mod_assert(exists(select 1 from public.safety_content_items where entity_type='profile' and entity_id='a5050000-0000-4000-8000-000000000004' and text_content like '%Public synthetic name%'),'public first name omitted from source evidence');
+update public.safety_content_items set lifecycle_status='hidden' where entity_type='profile' and entity_id='a5050000-0000-4000-8000-000000000004';
+set local role anon;
+select pg_temp.mod_assert(public.backyrd_web_spot_detail_v1('a5050000-0000-4000-8000-000000000010')->'reviews' @> '[{"id":"a5050000-0000-4000-8000-000000000021","user":{"first_name":"Mitglied"}}]','definer Web leaks moderated profile identity');
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub','a5050000-0000-4000-8000-000000000004',true);
+select pg_temp.mod_assert(exists(select 1 from public.profiles where id=auth.uid()),'moderated profile owner cannot edit or appeal');
+reset role;
+update public.safety_content_items set lifecycle_status='live' where entity_type='profile' and entity_id='a5050000-0000-4000-8000-000000000004';
+select set_config('request.jwt.claim.sub','',true);
+set local role anon;
+select pg_temp.mod_assert(public.backyrd_web_spot_detail_v1('a5050000-0000-4000-8000-000000000010')->'reviews' @> '[{"id":"a5050000-0000-4000-8000-000000000021","user":{"first_name":"Public synthetic name"}}]','restored public identity unavailable');
+
 do $$begin
  begin perform public.safety_claim_evaluation_jobs_v2('text','unauthorized',1);raise exception 'anon claimed a job';exception when insufficient_privilege then null;end;
  begin perform public.safety_record_automated_evaluation_v2('a5050000-0000-4000-8000-000000000040','x','[]');raise exception 'anon recorded a verdict';exception when insufficient_privilege then null;end;
