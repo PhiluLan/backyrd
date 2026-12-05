@@ -249,3 +249,19 @@ recovery receipt is preserved separately. This updates compatible rendering, not
 Storage privacy/signing keys or automatic shadow enforcement. Advanced moderation
 evidence signing and legacy/cutover acceptance remain separate follow-up work.
 Physical iPhone installation and authenticated Consumer replay remain unverified.
+
+
+## Protected-media cutover candidate (not applied)
+
+The next bounded DATABASE_PR preserves original object ownership and source hashes
+while replacing persisted transport aliases, denying client-minted Storage bearer
+URLs, and retaining current, hash-bound legacy Review evidence for human review.
+It keeps the existing service-only two-phase Spot-photo deletion, checks physical
+shared references, and blocks new references while that object is being deleted.
+The Admin decision controls require actual image load, not merely a resolved URL.
+Acceptance includes positive upload/read, revoked-session and cross-source denial,
+human hide/reversal/removal, source deletion and private audit evidence.
+
+This candidate is not a production receipt. Bucket privacy, old signing-key
+revocation, CDN purge and old-link denial require separate observed release proof.
+The previously shipped client update is compatible; no model change is involved.

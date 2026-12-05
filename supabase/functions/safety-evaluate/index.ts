@@ -1,8 +1,8 @@
+import {resolveSourceSafetyImages} from "../_shared/safety/source-media.ts";
 import { evaluateProhibitedSymbols } from "../_shared/safety/symbol-classifier.ts";
 import { safetyBackendFetch } from "../_shared/safety/transport.ts";
 import {
   canAutomaticallyEvaluateCase,
-  resolveSafetyImages,
 } from "../_shared/safety/moment-media.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.112.4";
 import { consumeLaunchCostBoundary } from "../_shared/launch-cost-boundary.ts";
@@ -254,12 +254,15 @@ Deno.serve(async (req) => {
         ) throw new Error("source_unavailable");
         reviewId = source.data.review_id;
       }
-      imageUrls = await resolveSafetyImages(imageUrls, {
+      imageUrls = await resolveSourceSafetyImages(imageUrls, {
         entityType: content.entity_type,
         entityId: content.entity_id,
         actorId: content.actor_user_id,
         reviewId,
         storageOrigin: supabaseUrl,
+      }, {contentItemId:content.id,contentHash:expectedHash}, async()=>{
+        const result=await admin.rpc("safety_legacy_media_evidence_v1",{p_content_item_id:content.id,p_expected_hash:expectedHash});
+        if(result.error)throw Error("legacy_media_evidence_unavailable");return result.data;
       }, async (bucket, path, expires) => {
         const signed = await admin.storage.from(bucket).createSignedUrl(
           path,

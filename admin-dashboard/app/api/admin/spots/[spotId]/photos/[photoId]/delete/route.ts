@@ -108,6 +108,7 @@ export async function POST(request: Request, context: RouteContext) {
       });
     }
     if (prepared.state !== "PENDING") throw new Error("photo_delete_job_not_pending");
+    if (prepared.storagePath !== storagePath || spotPhotoStoragePath(prepared.url,url) !== storagePath) throw new Error("photo_delete_prepare_identity_invalid");
 
     const storageResult = await client.storage.from("spot-photos").remove([storagePath]);
     if (storageResult.error) {

@@ -1,0 +1,408 @@
+-- Stage C: apply only after the compatible clients and gateway are published.
+-- Source URLs remain reversible aliases; original objects and owners are retained.
+-- Source writes never persist viewer capabilities. Unqualified object keys keep
+-- their domain bucket; an alias cannot move the same hash to another bucket.
+create or replace function public.safety_protected_media_url_v1(p_value text,p_bucket text)
+returns text language plpgsql stable security definer set search_path=pg_catalog,public as $$
+declare v_original text:=public.safety_original_media_reference_v1(p_value);v_ref jsonb;v_encoded text;
+begin
+ v_ref:=public.safety_media_reference_v1(v_original,p_bucket);
+ if v_ref is null then return p_value;end if;
+ v_encoded:=rtrim(translate(replace(encode(convert_to(v_ref::text,'UTF8'),'base64'),E'\n',''),'+/','-_'),'=');
+ return public.safety_media_project_origin_v1()||'/functions/v1/content-media?ref='||v_encoded;
+end;$$;
+revoke all on function public.safety_protected_media_url_v1(text,text) from public,anon,authenticated;
+
+-- Compatibility is limited to pre-existing, source-bound legacy Review media.
+-- Never infer Storage ownership or accept caller-supplied historical bindings.
+insert into public.safety_legacy_media_bindings_v1(entity_type,entity_id,bucket_id,object_path)
+select 'review',r.id,'spot-photos',ref->>1
+from public.reviews r join public.safety_content_items i on i.entity_type='review' and i.entity_id=r.id
+cross join lateral (select public.safety_media_reference_v1(r.photo_path,'spot-photos',false) ref) parsed
+join storage.objects o on o.bucket_id='spot-photos' and o.name=ref->>1
+where r.photo_path!~*'^https?://' and ref->>0='spot-photos' and r.photo_path=any(i.image_urls)
+ and not exists(select 1 from storage.objects current_bucket where current_bucket.bucket_id='review-photos' and current_bucket.name=ref->>1)
+on conflict do nothing;
+
+create or replace function public.safety_legacy_review_media_bucket_v1(p_review_id uuid,p_value text)
+returns text language sql stable security definer set search_path=pg_catalog,public as $$
+ select case when exists(select 1 from public.safety_legacy_media_bindings_v1 b
+  where b.entity_type='review' and b.entity_id=p_review_id and b.bucket_id='spot-photos'
+   and b.object_path=public.safety_media_reference_v1(p_value,'spot-photos')->>1
+   and public.safety_media_reference_v1(p_value,'spot-photos')->>0='spot-photos')
+ or exists(select 1 from public.governance_audit_events a cross join lateral (
+   select a.old_value#>>'{review,photo_path}' as value
+   union all select photo->>'url' from jsonb_array_elements(case when jsonb_typeof(a.old_value->'photos')='array' then a.old_value->'photos' else '[]'::jsonb end) photo
+  ) refs cross join lateral (select public.safety_media_reference_v1(refs.value,'review-photos') ref) parsed
+  where a.event_key='admin_content_delete_v1:review:'||p_review_id::text and a.object_type='review' and a.object_id=p_review_id::text
+   and a.action='admin_content_delete' and a.source='human'
+   and ref->>0='spot-photos' and ref->>2=p_value)
+ then 'spot-photos' else 'review-photos' end;
+$$;
+revoke all on function public.safety_legacy_review_media_bucket_v1(uuid,text) from public,anon,authenticated,service_role;
+
+create or replace function public.safety_active_media_viewer_v1()
+returns boolean language plpgsql stable security definer set search_path=pg_catalog,public as $$
+declare v_uid uuid:=auth.uid();v_session text:=auth.jwt()->>'session_id';
+begin
+ if v_uid is null or v_session is null or v_session!~'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$' then return false;end if;
+ return exists(select 1 from auth.users u where u.id=v_uid and u.deleted_at is null and (u.banned_until is null or u.banned_until<=now()))
+  and exists(select 1 from auth.sessions s where s.id=v_session::uuid and s.user_id=v_uid and (s.not_after is null or s.not_after>now()));
+end;$$;
+revoke all on function public.safety_active_media_viewer_v1() from public,anon,authenticated,service_role;
+-- No arguments: this reveals only the current caller's own session status.
+grant execute on function public.safety_active_media_viewer_v1() to authenticated;
+
+-- This returns compatibility metadata only for the current, hash-bound source.
+-- It cannot be used to manufacture an image reference or reassign ownership.
+create or replace function public.safety_legacy_media_evidence_v1(p_content_item_id uuid,p_expected_hash text)
+returns jsonb language plpgsql stable security definer set search_path=pg_catalog,public as $$
+declare v_item public.safety_content_items%rowtype;v_value text;v_ref jsonb;v_bindings jsonb:='[]'::jsonb;
+begin
+ if coalesce(auth.role(),'')<>'service_role' and (public.safety_is_admin_v1() and public.safety_active_media_viewer_v1()) is not true then raise exception 'private_media_evidence_forbidden' using errcode='42501';end if;
+ select * into v_item from public.safety_content_items where id=p_content_item_id;
+ if not found or p_expected_hash is null or p_expected_hash!~'^[a-f0-9]{64}$' or v_item.content_hash is distinct from p_expected_hash then raise exception 'media_evidence_snapshot_changed' using errcode='40001';end if;
+ if v_item.entity_type='review' then
+  for v_value in select unnest(v_item.image_urls) loop
+   v_ref:=public.safety_media_reference_v1(v_value,public.safety_legacy_review_media_bucket_v1(v_item.entity_id,v_value));
+   if v_ref->>0='spot-photos'
+    and public.safety_legacy_review_media_bucket_v1(v_item.entity_id,v_value)='spot-photos'
+    and (exists(select 1 from public.reviews r where r.id=v_item.entity_id and (public.safety_original_media_reference_v1(r.photo_path)=v_value or exists(select 1 from public.review_photos rp where rp.review_id=r.id and public.safety_original_media_reference_v1(rp.url)=v_value))) or (v_item.lifecycle_status='removed' and not exists(select 1 from public.reviews r where r.id=v_item.entity_id)))
+    and exists(select 1 from storage.objects o where o.bucket_id=v_ref->>0 and o.name=v_ref->>1)
+   then v_bindings:=v_bindings||jsonb_build_array(jsonb_build_object('original',v_value,'bucket',v_ref->>0,'path',v_ref->>1));end if;
+  end loop;
+ end if;
+ return jsonb_build_object('entityType',v_item.entity_type,'entityId',v_item.entity_id,'contentHash',v_item.content_hash,'bindings',v_bindings);
+end;$$;
+revoke all on function public.safety_legacy_media_evidence_v1(uuid,text) from public,anon;
+grant execute on function public.safety_legacy_media_evidence_v1(uuid,text) to authenticated,service_role;
+
+create or replace function public.safety_media_is_readable_v1(p_bucket text,p_path text)
+returns boolean language plpgsql stable security definer set search_path=pg_catalog,public as $$
+declare v_uid uuid:=auth.uid();v_owner uuid;v_origin text:=public.safety_media_project_origin_v1();
+begin
+ if p_bucket not in ('profile-photos','review-photos','spot-photos','social-post-media') or p_bucket is null
+  or p_path is null or length(p_path)=0 or length(p_path)>2048 or p_path~'[\\:?#[:cntrl:]]'
+  or exists(select 1 from unnest(string_to_array(p_path,'/')) part where part in ('','.','..')) then return false;end if;
+ select owner into v_owner from storage.objects where bucket_id=p_bucket and name=p_path;
+ if not found then return false;end if;
+ if v_uid is not null and not public.safety_active_media_viewer_v1() then return false;end if;
+ if public.safety_is_admin_v1() then return true;end if;
+ if v_uid is not null and v_owner=v_uid then return true;end if;
+ -- Historical author evidence is source-bound even when old Storage metadata
+ -- has no owner. It grants no public access and never reassigns the object.
+ if v_uid is not null and p_bucket='spot-photos' and exists(
+  select 1 from public.reviews r join public.safety_legacy_media_bindings_v1 b on b.entity_type='review' and b.entity_id=r.id
+  where r.user_id=v_uid and b.bucket_id=p_bucket and b.object_path=p_path
+   and exists(select 1 from (select r.photo_path value union all select rp.url from public.review_photos rp where rp.review_id=r.id) refs
+    where public.safety_media_reference_v1(refs.value,public.safety_legacy_review_media_bucket_v1(r.id,refs.value))->>0=p_bucket
+     and public.safety_media_reference_v1(refs.value,public.safety_legacy_review_media_bucket_v1(r.id,refs.value))->>1=p_path)
+ ) then return true;end if;
+ if v_uid is not null and p_bucket='spot-photos' and exists(
+  select 1 from public.safety_content_items i cross join lateral unnest(i.image_urls) u
+  where i.entity_type='review' and i.actor_user_id=v_uid and i.lifecycle_status='removed'
+   and public.safety_legacy_review_media_bucket_v1(i.entity_id,u)='spot-photos'
+   and public.safety_media_reference_v1(u,'spot-photos')->>0=p_bucket and public.safety_media_reference_v1(u,'spot-photos')->>1=p_path
+ ) then return true;end if;
+
+ -- Verified Spot managers retain private editing/evidence access, including
+ -- Admin-uploaded covers. Source/object provenance is checked as for public reads.
+ if p_bucket='spot-photos' and v_uid is not null then
+  if exists(select 1 from public.spots s where (s.owner_id=v_uid or s.created_by=v_uid or exists(select 1 from public.spot_claims managed where managed.spot_id=s.id and managed.user_id=v_uid and managed.status='approved'))
+   and public.safety_media_reference_for_origin_v1(s.header_photo_path,'spot-photos',v_origin)->>0=p_bucket and public.safety_media_reference_for_origin_v1(s.header_photo_path,'spot-photos',v_origin)->>1=p_path
+   and (v_owner=s.owner_id or v_owner=s.created_by or public.safety_is_admin_v1(v_owner)
+    or exists(select 1 from public.spot_claims c where c.spot_id=s.id and c.user_id=v_owner and c.status='approved')
+    or exists(select 1 from public.safety_legacy_media_bindings_v1 l where l.entity_type='spot' and l.entity_id=s.id and l.bucket_id=p_bucket and l.object_path=p_path))) then return true;end if;
+  if exists(select 1 from public.spot_photos sp join public.spots s on s.id=sp.spot_id
+   where (s.owner_id=v_uid or s.created_by=v_uid or exists(select 1 from public.spot_claims managed where managed.spot_id=s.id and managed.user_id=v_uid and managed.status='approved'))
+    and public.safety_media_reference_for_origin_v1(sp.url,'spot-photos',v_origin)->>0=p_bucket and public.safety_media_reference_for_origin_v1(sp.url,'spot-photos',v_origin)->>1=p_path
+    and (v_owner=sp.uploaded_by or public.safety_is_admin_v1(v_owner) or exists(select 1 from public.safety_legacy_media_bindings_v1 l where l.entity_type='spot_photo' and l.entity_id=public.safety_stable_entity_uuid_v1('spot_photo',sp.id::text) and l.bucket_id=p_bucket and l.object_path=p_path))) then return true;end if;
+ end if;
+ -- A held asset cannot be republished merely by referencing the same key elsewhere.
+ if exists(select 1 from public.safety_content_items i join public.safety_cases c on c.content_item_id=i.id
+  cross join lateral unnest(i.image_urls) u
+  where i.lifecycle_status in ('hidden','removed') and c.final_action in ('temporary_hide','remove')
+   and (public.safety_media_reference_for_origin_v1(u,case i.entity_type when 'profile' then 'profile-photos' when 'review' then public.safety_legacy_review_media_bucket_v1(i.entity_id,u) when 'social_post' then 'social-post-media' else 'spot-photos' end,v_origin)->>0=p_bucket
+   and public.safety_media_reference_for_origin_v1(u,case i.entity_type when 'profile' then 'profile-photos' when 'review' then public.safety_legacy_review_media_bucket_v1(i.entity_id,u) when 'social_post' then 'social-post-media' else 'spot-photos' end,v_origin)->>1=p_path or (i.entity_type='review' and exists(select 1 from public.safety_legacy_media_bindings_v1 b where b.entity_type='review' and b.entity_id=i.entity_id and b.bucket_id=p_bucket and b.object_path=p_path and public.safety_media_reference_for_origin_v1(u,b.bucket_id,v_origin)->>0=p_bucket and public.safety_media_reference_for_origin_v1(u,b.bucket_id,v_origin)->>1=p_path)))
+ ) then return false;end if;
+ if p_bucket='profile-photos' then
+  return exists(select 1 from public.profiles p
+   where exists(select 1 from auth.users a where a.id=p.id and a.deleted_at is null)
+    and p.id=any(public.safety_visible_entity_ids_v1('profile',array[p.id]))
+    and (left(p_path,length('avatar_'||p.id::text||'_'))='avatar_'||p.id::text||'_' or split_part(p_path,'/',1)=p.id::text)
+    and exists(select 1 from unnest(array[p.avatar_url,p.header_photo_url]) u
+     where public.safety_media_reference_for_origin_v1(u,'profile-photos',v_origin)->>0=p_bucket and public.safety_media_reference_for_origin_v1(u,'profile-photos',v_origin)->>1=p_path));
+ elsif p_bucket in ('review-photos','spot-photos') and exists(
+  select 1 from public.reviews r join public.spots s on s.id=r.spot_id
+  where s.status='approved' and public.safety_public_entity_visible_v2('spot',s.id)
+   and exists(select 1 from auth.users a where a.id=r.user_id and a.deleted_at is null) and r.id=any(public.safety_visible_entity_ids_v1('review',array[r.id]))
+   and (p_bucket='review-photos' and split_part(p_path,'/',1)=r.id::text or exists(select 1 from public.safety_legacy_media_bindings_v1 l where l.entity_type='review' and l.entity_id=r.id and l.bucket_id=p_bucket and l.object_path=p_path))
+   and exists(select 1 from (select r.photo_path as value union all select rp.url from public.review_photos rp where rp.review_id=r.id) refs
+    where public.safety_media_reference_for_origin_v1(refs.value,public.safety_legacy_review_media_bucket_v1(r.id,refs.value),v_origin)->>0=p_bucket and public.safety_media_reference_for_origin_v1(refs.value,public.safety_legacy_review_media_bucket_v1(r.id,refs.value),v_origin)->>1=p_path)
+ ) then return true;
+ end if;
+ if p_bucket='spot-photos' then
+  if exists(select 1 from public.spots s where s.status='approved'
+   and s.id=any(public.safety_visible_entity_ids_v1('spot',array[s.id]))
+   and public.safety_media_reference_for_origin_v1(s.header_photo_path,'spot-photos',v_origin)->>0=p_bucket and public.safety_media_reference_for_origin_v1(s.header_photo_path,'spot-photos',v_origin)->>1=p_path
+   and (v_owner=s.owner_id or v_owner=s.created_by or public.safety_is_admin_v1(v_owner)
+    or exists(select 1 from public.spot_claims c where c.spot_id=s.id and c.user_id=v_owner and c.status='approved')
+    or exists(select 1 from public.safety_legacy_media_bindings_v1 l where l.entity_type='spot' and l.entity_id=s.id and l.bucket_id=p_bucket and l.object_path=p_path))) then return true;end if;
+  return exists(select 1 from public.spot_photos sp join public.spots s on s.id=sp.spot_id
+   where s.status='approved' and s.id=any(public.safety_visible_entity_ids_v1('spot',array[s.id]))
+    and public.safety_stable_entity_uuid_v1('spot_photo',sp.id::text)=any(public.safety_visible_entity_ids_v1('spot_photo',array[public.safety_stable_entity_uuid_v1('spot_photo',sp.id::text)]))
+    and public.safety_media_reference_for_origin_v1(sp.url,'spot-photos',v_origin)->>0=p_bucket and public.safety_media_reference_for_origin_v1(sp.url,'spot-photos',v_origin)->>1=p_path
+    and (v_owner=sp.uploaded_by or public.safety_is_admin_v1(v_owner) or exists(select 1 from public.safety_legacy_media_bindings_v1 l where l.entity_type='spot_photo' and l.entity_id=public.safety_stable_entity_uuid_v1('spot_photo',sp.id::text) and l.bucket_id=p_bucket and l.object_path=p_path)));
+ elsif p_bucket='social-post-media' and v_uid is not null then
+  return exists(select 1 from public.social_post_media m join public.social_posts p on p.id=m.post_id
+   where exists(select 1 from auth.users a where a.id=p.user_id and a.deleted_at is null)
+    and public.social_post_is_visible_v1(p.id) and split_part(p_path,'/',1)=p.user_id::text
+    and public.safety_media_reference_for_origin_v1(m.storage_path,'social-post-media',v_origin)->>0=p_bucket and public.safety_media_reference_for_origin_v1(m.storage_path,'social-post-media',v_origin)->>1=p_path);
+ end if;
+ return false;
+end;$$;
+revoke all on function public.safety_media_is_readable_v1(text,text) from public;
+grant execute on function public.safety_media_is_readable_v1(text,text) to anon,authenticated,service_role;
+
+
+-- Serialize shared Spot references with the existing two-phase deletion job.
+-- Parent row before asset lock is also the order used by the deletion RPC.
+create or replace function public.safety_assert_spot_media_not_deleting_v1(p_spot_id uuid,p_value text,p_previous text)
+returns void language plpgsql security definer set search_path=pg_catalog,public as $$
+declare v_ref jsonb:=public.safety_media_reference_v1(p_value,'spot-photos');v_previous jsonb:=public.safety_media_reference_v1(p_previous,'spot-photos');
+begin
+ if v_ref is null or v_ref->>0<>'spot-photos' then return;end if;
+ if v_previous->>0=v_ref->>0 and v_previous->>1=v_ref->>1 then return;end if;
+ perform 1 from public.spots where id=p_spot_id for key share;
+ perform pg_advisory_xact_lock(hashtextextended('backyrd:spot-media:'||(v_ref->>1),0));
+ if exists(select 1 from public.backyrd_admin_spot_photo_deletions_v1 where state='PENDING' and storage_path=v_ref->>1) then raise exception 'photo_storage_object_deletion_pending' using errcode='23514';end if;
+ if exists(select 1 from public.backyrd_admin_spot_photo_deletions_v1 where state='COMPLETED' and storage_path=v_ref->>1) and not exists(select 1 from storage.objects where bucket_id='spot-photos' and name=v_ref->>1) then raise exception 'photo_storage_object_unavailable' using errcode='23514';end if;
+end;$$;
+revoke all on function public.safety_assert_spot_media_not_deleting_v1(uuid,text,text) from public,anon,authenticated,service_role;
+
+create or replace function public.safety_assert_spot_photo_delete_reference_v1(p_photo_id bigint,p_spot_id uuid,p_storage_path text)
+returns void language plpgsql security definer set search_path=pg_catalog,public as $$
+declare v_photo public.spot_photos%rowtype;v_ref jsonb;
+begin
+ perform 1 from public.spots where id=p_spot_id for update;
+ select * into v_photo from public.spot_photos where id=p_photo_id and spot_id=p_spot_id for update;
+ if not found then raise exception 'photo_not_found' using errcode='22023';end if;
+ v_ref:=public.safety_media_reference_v1(v_photo.url,'spot-photos');
+ if v_ref is null or v_ref->>0<>'spot-photos' or v_ref->>1 is distinct from p_storage_path then raise exception 'photo_delete_identity_changed' using errcode='23514';end if;
+ perform pg_advisory_xact_lock(hashtextextended('backyrd:spot-media:'||p_storage_path,0));
+ if exists(select 1 from public.spot_photos p where p.id<>p_photo_id
+   and public.safety_media_reference_v1(p.url,'spot-photos')->>0='spot-photos' and public.safety_media_reference_v1(p.url,'spot-photos')->>1=p_storage_path)
+  or exists(select 1 from public.spots s where s.id<>p_spot_id
+   and public.safety_media_reference_v1(s.header_photo_path,'spot-photos')->>0='spot-photos' and public.safety_media_reference_v1(s.header_photo_path,'spot-photos')->>1=p_storage_path)
+ then raise exception 'photo_storage_object_has_multiple_references' using errcode='23514';end if;
+end;$$;
+revoke all on function public.safety_assert_spot_photo_delete_reference_v1(bigint,uuid,text) from public,anon,authenticated,service_role;
+
+create or replace function public.safety_protect_source_media_transport_v1()
+returns trigger language plpgsql security definer set search_path=pg_catalog,public as $$
+begin
+ case tg_table_name
+ when 'profiles' then
+  new.avatar_url:=public.safety_protected_media_url_v1(new.avatar_url,'profile-photos');
+  new.header_photo_url:=public.safety_protected_media_url_v1(new.header_photo_url,'profile-photos');
+ when 'reviews' then new.photo_path:=public.safety_protected_media_url_v1(new.photo_path,public.safety_legacy_review_media_bucket_v1(new.id,public.safety_original_media_reference_v1(new.photo_path)));
+ when 'review_photos' then new.url:=public.safety_protected_media_url_v1(new.url,public.safety_legacy_review_media_bucket_v1(new.review_id,public.safety_original_media_reference_v1(new.url)));
+ when 'spot_photos' then
+  perform public.safety_assert_spot_media_not_deleting_v1(new.spot_id,new.url,case when tg_op='UPDATE' then old.url else null end);
+  new.url:=public.safety_protected_media_url_v1(new.url,'spot-photos');
+ when 'spots' then
+  perform public.safety_assert_spot_media_not_deleting_v1(new.id,new.header_photo_path,case when tg_op='UPDATE' then old.header_photo_path else null end);
+  new.header_photo_path:=public.safety_protected_media_url_v1(new.header_photo_path,'spot-photos');
+ when 'social_post_media' then new.public_url:=public.safety_protected_media_url_v1(coalesce(nullif(new.storage_path,''),new.public_url),'social-post-media');
+ else raise exception 'unsupported_media_transport_source';
+ end case;
+ return new;
+end;$$;
+revoke all on function public.safety_protect_source_media_transport_v1() from public,anon,authenticated,service_role;
+create trigger trg_aa_protected_media_transport_v1 before insert or update of avatar_url,header_photo_url on public.profiles for each row execute function public.safety_protect_source_media_transport_v1();
+create trigger trg_aa_protected_media_transport_v1 before insert or update of photo_path on public.reviews for each row execute function public.safety_protect_source_media_transport_v1();
+create trigger trg_aa_protected_media_transport_v1 before insert or update of url on public.review_photos for each row execute function public.safety_protect_source_media_transport_v1();
+create trigger trg_aa_protected_media_transport_v1 before insert or update of url on public.spot_photos for each row execute function public.safety_protect_source_media_transport_v1();
+create trigger trg_aa_protected_media_transport_v1 before insert or update of header_photo_path on public.spots for each row execute function public.safety_protect_source_media_transport_v1();
+create trigger trg_aa_protected_media_transport_v1 before insert or update of public_url,storage_path on public.social_post_media for each row execute function public.safety_protect_source_media_transport_v1();
+
+
+create or replace function public.backyrd_admin_prepare_spot_photo_delete_v1(
+  p_photo_id bigint,
+  p_spot_id uuid,
+  p_actor_id uuid,
+  p_request_id uuid,
+  p_storage_path text
+) returns jsonb
+language plpgsql
+security definer
+set search_path=pg_catalog,public
+as $$
+declare
+  v_photo public.spot_photos%rowtype;
+  v_spot public.spots%rowtype;
+  v_job public.backyrd_admin_spot_photo_deletions_v1%rowtype;
+begin
+  perform public.backyrd_admin_photo_delete_actor_v1(p_actor_id);
+  if p_photo_id is null or p_spot_id is null or p_request_id is null then
+    raise exception 'photo_delete_identity_required' using errcode='22023';
+  end if;
+  if p_storage_path is null or btrim(p_storage_path)='' or length(p_storage_path)>1024
+     or p_storage_path like '/%' or p_storage_path like '%..%'
+     or p_storage_path like E'%\\%' then
+    raise exception 'photo_storage_path_invalid' using errcode='22023';
+  end if;
+
+  select * into v_job
+  from public.backyrd_admin_spot_photo_deletions_v1
+  where request_id=p_request_id;
+  if found then
+    if v_job.photo_id<>p_photo_id or v_job.spot_id<>p_spot_id or v_job.actor_id<>p_actor_id then
+      raise exception 'photo_delete_request_identity_mismatch' using errcode='23514';
+    end if;
+    if v_job.state='PENDING' then
+      if v_job.storage_path is distinct from p_storage_path then raise exception 'photo_delete_identity_changed' using errcode='23514';end if;
+      perform public.safety_assert_spot_photo_delete_reference_v1(p_photo_id,p_spot_id,p_storage_path);
+    end if;
+    return jsonb_build_object(
+      'deletionId',v_job.id,'photoId',v_job.photo_id,'spotId',v_job.spot_id,
+      'url',v_job.source_url,'storagePath',v_job.storage_path,
+      'state',v_job.state,'replayed',true
+    );
+  end if;
+
+  select * into v_spot from public.spots where id=p_spot_id for update;
+  if not found then raise exception 'spot_not_found' using errcode='22023'; end if;
+  select * into v_photo from public.spot_photos
+  where id=p_photo_id and spot_id=p_spot_id for update;
+  if not found then
+    select * into v_job
+    from public.backyrd_admin_spot_photo_deletions_v1
+    where photo_id=p_photo_id and spot_id=p_spot_id and state='COMPLETED'
+    order by completed_at desc limit 1;
+    if found then
+      return jsonb_build_object(
+        'deletionId',v_job.id,'photoId',v_job.photo_id,'spotId',v_job.spot_id,
+        'url',v_job.source_url,'storagePath',v_job.storage_path,
+        'state',v_job.state,'replayed',true
+      );
+    end if;
+    raise exception 'photo_not_found' using errcode='22023';
+  end if;
+  perform public.safety_assert_spot_photo_delete_reference_v1(p_photo_id,p_spot_id,p_storage_path);
+
+  insert into public.backyrd_admin_spot_photo_deletions_v1(
+    request_id,photo_id,spot_id,actor_id,source_url,storage_path,header_was_reference
+  ) values(
+    p_request_id,p_photo_id,p_spot_id,p_actor_id,v_photo.url,p_storage_path,
+    (public.safety_media_reference_v1(v_spot.header_photo_path,'spot-photos')->>0='spot-photos' and public.safety_media_reference_v1(v_spot.header_photo_path,'spot-photos')->>1=p_storage_path)
+  ) returning * into v_job;
+
+  return jsonb_build_object(
+    'deletionId',v_job.id,'photoId',v_job.photo_id,'spotId',v_job.spot_id,
+    'url',v_job.source_url,'storagePath',v_job.storage_path,
+    'state',v_job.state,'headerWasReference',v_job.header_was_reference,
+    'replayed',false
+  );
+end $$;
+
+create or replace function public.backyrd_admin_finalize_spot_photo_delete_v1(
+  p_deletion_id uuid,
+  p_actor_id uuid,
+  p_storage_disposition text
+) returns jsonb
+language plpgsql
+security definer
+set search_path=pg_catalog,public
+as $$
+declare
+  v_job public.backyrd_admin_spot_photo_deletions_v1%rowtype;
+  v_deleted integer:=0;
+  v_header_cleared boolean:=false;
+begin
+  perform public.backyrd_admin_photo_delete_actor_v1(p_actor_id);
+  if p_storage_disposition not in ('DELETED','MISSING') then
+    raise exception 'photo_storage_disposition_invalid' using errcode='22023';
+  end if;
+  select * into v_job from public.backyrd_admin_spot_photo_deletions_v1
+  where id=p_deletion_id for update;
+  if not found then raise exception 'photo_delete_job_not_found' using errcode='22023'; end if;
+  if v_job.actor_id<>p_actor_id then
+    raise exception 'photo_delete_actor_mismatch' using errcode='42501';
+  end if;
+  if v_job.state='COMPLETED' then
+    return jsonb_build_object(
+      'deletedPhotoId',v_job.photo_id,'spotId',v_job.spot_id,
+      'dbDeleted',true,'storageDisposition',v_job.storage_disposition,
+      'headerCleared',v_job.header_was_reference,'replayed',true
+    );
+  end if;
+
+  if v_job.state<>'PENDING' then raise exception 'photo_delete_job_not_pending' using errcode='23514';end if;
+  delete from public.spot_photos
+  where id=v_job.photo_id and spot_id=v_job.spot_id
+    and public.safety_media_reference_v1(url,'spot-photos')->>0='spot-photos' and public.safety_media_reference_v1(url,'spot-photos')->>1=v_job.storage_path;
+  get diagnostics v_deleted=row_count;
+  if v_deleted=0 and exists(select 1 from public.spot_photos where id=v_job.photo_id) then
+    raise exception 'photo_delete_identity_changed' using errcode='23514';
+  end if;
+
+  if v_job.header_was_reference then
+    update public.spots set header_photo_path=null
+    where id=v_job.spot_id and public.safety_media_reference_v1(header_photo_path,'spot-photos')->>0='spot-photos' and public.safety_media_reference_v1(header_photo_path,'spot-photos')->>1=v_job.storage_path;
+    get diagnostics v_deleted=row_count;
+    v_header_cleared:=v_deleted=1;
+  end if;
+
+  update public.backyrd_admin_spot_photo_deletions_v1
+  set state='COMPLETED',storage_disposition=p_storage_disposition,
+      failure_code=null,completed_at=now()
+  where id=v_job.id;
+
+  return jsonb_build_object(
+    'deletedPhotoId',v_job.photo_id,'spotId',v_job.spot_id,
+    'dbDeleted',true,'storageDisposition',p_storage_disposition,
+    'headerCleared',v_header_cleared,'replayed',false
+  );
+end $$;
+
+
+-- Keep the normal Storage API upload/delete paths, but clients cannot mint
+-- arbitrarily long-lived bearer URLs. The exact operation is supplied by Storage.
+create policy safety_protected_media_anon_read_v1 on storage.objects as restrictive for select to anon
+ using(bucket_id not in ('profile-photos','review-photos','spot-photos','social-post-media'));
+create policy safety_protected_media_read_operation_v1 on storage.objects as restrictive for select to authenticated
+ using(bucket_id not in ('profile-photos','review-photos','spot-photos','social-post-media') or (
+  public.safety_active_media_viewer_v1() and (
+   (replace(coalesce(current_setting('storage.operation',true),''),'storage.','') in ('object.upload','object.delete','object.delete_many') and owner=auth.uid())
+   or (replace(coalesce(current_setting('storage.operation',true),''),'storage.','') in ('object.get_authenticated','object.get_authenticated_info','object.head_authenticated_info','object.info_authenticated') and public.safety_media_is_readable_v1(bucket_id,name))
+  )
+ ));
+
+
+-- Bounded, transport-only source backfill. Canonical registry aliases preserve
+-- existing evidence hashes; no blanket verdict reset/provider replay is allowed.
+do $$
+declare v_table text;v_column text;v_bucket text;v_count integer;v_expression text;v_bucket_expression text;v_baseline jsonb;v_whitespace boolean;
+begin
+ select coalesce(jsonb_object_agg(id::text,content_hash),'{}'::jsonb) into v_baseline from public.safety_content_items;
+ for v_table,v_column,v_bucket in values ('profiles','avatar_url','profile-photos'),('profiles','header_photo_url','profile-photos'),('reviews','photo_path','review-photos'),('review_photos','url','review-photos'),('spot_photos','url','spot-photos'),('spots','header_photo_path','spot-photos'),('social_post_media','public_url','social-post-media') loop
+  v_expression:=case when v_table='social_post_media' then 'coalesce(nullif(storage_path,''''),public_url)' else format('%I',v_column) end;
+  v_bucket_expression:=case when v_table='reviews' then 'public.safety_legacy_review_media_bucket_v1(id,public.safety_original_media_reference_v1(photo_path))' when v_table='review_photos' then 'public.safety_legacy_review_media_bucket_v1(review_id,public.safety_original_media_reference_v1(url))' else '$1' end;
+  execute format('select exists(select 1 from public.%I where public.safety_media_reference_v1(%s,$1) is not null and %s is distinct from btrim(%s))',v_table,v_expression,v_expression,v_expression) into v_whitespace using v_bucket;
+  if v_whitespace then raise exception 'protected_media_source_whitespace_requires_review';end if;
+  for n in 1..20 loop
+   execute format('with targets as (select ctid from public.%I where %I is distinct from public.safety_protected_media_url_v1(%s,%s) order by ctid for update skip locked limit 250) update public.%I t set %I=public.safety_protected_media_url_v1(%s,%s) from targets where t.ctid=targets.ctid',v_table,v_column,v_expression,v_bucket_expression,v_table,v_column,v_expression,v_bucket_expression) using v_bucket;
+   get diagnostics v_count=row_count;exit when v_count=0;
+  end loop;
+  execute format('select count(*) from public.%I where %I is distinct from public.safety_protected_media_url_v1(%s,%s)',v_table,v_column,v_expression,v_bucket_expression) into v_count using v_bucket;
+  if v_count<>0 then raise exception 'protected_media_backfill_incomplete';end if;
+ end loop;
+ if exists(select 1 from public.safety_content_items i where v_baseline ? i.id::text and i.content_hash is distinct from v_baseline->>i.id::text) then raise exception 'protected_media_backfill_changed_snapshot';end if;
+end;$$;
+
+
+-- No byte deletion/copy or new bucket is required; account-erasure ownership and
+-- author appeal evidence keep their original objects and keys.
+update storage.buckets set public=false where id in ('profile-photos','review-photos','spot-photos','social-post-media');
+notify pgrst,'reload schema';

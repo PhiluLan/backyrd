@@ -1,7 +1,8 @@
 "use client";
 import {useEffect,useRef,useState,type ImgHTMLAttributes} from "react";
 import {supabase} from "@/lib/supabaseClient";
-import {protectedMediaDisplayUrl,protectedMediaReference,protectedMediaUrl,validatePrivateMediaBatch,type ProtectedMediaBucket} from "../../packages/shared/src/protected-media";
+import {privateMediaAccess} from "@/lib/mediaAccess";
+import {protectedMediaDisplayUrl,protectedMediaReference,protectedMediaUrl,type ProtectedMediaBucket} from "../../packages/shared/src/protected-media";
 
 type Props=Omit<ImgHTMLAttributes<HTMLImageElement>,"src">&{src?:string|null;bucket?:ProtectedMediaBucket};
 /** Local drafts stay local. Private previews use the current authorized Admin session. */
@@ -30,14 +31,8 @@ export function ProtectedImage({src,bucket="spot-photos",alt="",onError,...props
   if(!src||attempted.current||!protectedMediaReference(src,origin,bucket)){setAccess({source:src,url:null,failed:true});return;}
   attempted.current=true;pending.current=true;const version=generation.current;
   try{
-   const before=await supabase.auth.getSession();const session=before.data.session;
-   if(before.error||!session?.access_token)throw Error('session_unavailable');
-   const batch=[{value:src,defaultBucket:bucket}];
-   const result=await supabase.functions.invoke('content-media',{headers:{Authorization:`Bearer ${session.access_token}`},body:{references:batch}});
-   if(result.error)throw Error('media_unavailable');
-   const url=validatePrivateMediaBatch(result.data,batch,origin).get(src)??null;
-   const after=await supabase.auth.getSession();
-   if(after.error||after.data.session?.user.id!==session.user.id||after.data.session?.access_token!==session.access_token)throw Error('session_changed');
+   const urls=await privateMediaAccess([{value:src,defaultBucket:bucket}]);
+   const url=urls.get(src)??null;
    if(version===generation.current)setAccess({source:src,url,failed:!url});
   }catch{if(version===generation.current)setAccess({source:src,url:null,failed:true});}
   finally{if(version===generation.current)pending.current=false;}

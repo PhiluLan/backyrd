@@ -572,3 +572,12 @@ test('media cleanup authority cannot authorize changed bytes or unrelated deleti
  assert.equal(isAuthorizedBoundedMigration('supabase/migrations/20990101000000_unrelated.sql',source,authority),false);
  assert.equal(isAuthorizedBoundedMigration(m.path,source,{}),false);
 });
+
+
+test('protected-media cutover binds only reviewed transport and existing photo-deletion bytes',async()=>{
+ const {MODERATION_MEDIA_CUTOVER_MIGRATIONS}=await import('../deployment/nuknuk-beta-feedback-release.mjs');
+ const m=MODERATION_MEDIA_CUTOVER_MIGRATIONS[0],source=readFileSync(new URL('../../'+m.path,import.meta.url),'utf8');
+ const entry={...m,scope:'PROTECTED_MEDIA_TRANSPORT_AND_EXISTING_TWO_PHASE_PHOTO_DELETE_ONLY'};
+ assert.equal(isAuthorizedBoundedMigration(m.path,source,{authorizedBoundedMigrations:[entry]}),true);
+ for(const [path,text,authority]of [[m.path,source+'\ndelete from public.reviews;',{authorizedBoundedMigrations:[entry]}],['supabase/migrations/20990101000000_other.sql',source,{authorizedBoundedMigrations:[entry]}],[m.path,source,{}],[m.path,source,{authorizedBoundedMigrations:[{...entry,scope:'ANY_DELETE'}]}]])assert.equal(isAuthorizedBoundedMigration(path,text,authority),false);
+});

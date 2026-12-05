@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import {ProtectedImage} from "@/components/ProtectedImage";
 import { useEffect, useMemo, useState } from "react";
 import { resolveAdminSafetyMedia } from "@/lib/safetyMedia";
 import { supabase } from "@/lib/supabaseClient";
@@ -126,6 +127,7 @@ type AppealDraft = {
   contentHash: string;
   evidenceText: string;
   mediaUrls: string[];
+  loadedMedia: string[];
   mediaUnavailable: boolean;
 } | null;
 
@@ -633,7 +635,7 @@ export default function SafetyIntegrityPage() {
     let mediaUrls:string[]=[];let mediaUnavailable=false;
     try{mediaUrls=await resolveAdminSafetyMedia(content);}catch{mediaUnavailable=true;}
     setAppealDraft({
-      mediaUrls,mediaUnavailable,
+      mediaUrls,loadedMedia:[],mediaUnavailable,
       row,
       outcome,
       contentHash: content.content_hash,
@@ -649,7 +651,7 @@ export default function SafetyIntegrityPage() {
   }
 
   async function submitAppealDecision() {
-    if (!appealDraft || appealDraft.mediaUnavailable) return;
+    if (!appealDraft || appealDraft.mediaUnavailable || !appealDraft.mediaUrls.every(url=>appealDraft.loadedMedia.includes(url))) return;
 
     const {
       row,
@@ -1295,10 +1297,10 @@ export default function SafetyIntegrityPage() {
                               (imageUrl, imageIndex) => (
                                 <a
                                   key={`${row.case_id}-${imageIndex}`}
-                                  href={imageUrl}
+                                  href={`/safety-integrity/${row.case_id}`}
                                   target="_blank"
                                   rel="noreferrer"
-                                  title="Originalbild öffnen"
+                                  title="Bild in der Fallakte prüfen"
                                   style={{
                                     display: "block",
                                     overflow: "hidden",
@@ -1324,7 +1326,8 @@ export default function SafetyIntegrityPage() {
                                         "linear-gradient(145deg, rgba(255,255,255,0.035), rgba(0,0,0,0.20))",
                                     }}
                                   >
-                                    <img
+                                    <ProtectedImage
+                                      bucket={row.entity_type==="profile"?"profile-photos":row.entity_type==="review"?"review-photos":row.entity_type==="social_post"?"social-post-media":"spot-photos"}
                                       src={imageUrl}
                                       alt={`Zu prüfendes Bild ${imageIndex + 1}`}
                                       loading="lazy"
@@ -2187,7 +2190,7 @@ export default function SafetyIntegrityPage() {
                 <p style={{ fontWeight: 700, marginTop: 16 }}>Aktueller Inhalt</p>
                 <p style={{ whiteSpace: "pre-wrap" }}>{appealDraft.evidenceText}</p>
                 {appealDraft.mediaUnavailable?<p role="alert">Die Bildbelege konnten nicht geladen werden. Öffne den Einspruch erneut; bis dahin ist keine Entscheidung möglich.</p>:null}
-                {appealDraft.mediaUrls.map((url,index)=><img key={url} src={url} alt={`Bildbeleg ${index+1}`} style={{width:"100%",maxHeight:320,objectFit:"contain"}} onError={()=>setAppealDraft(d=>d?{...d,mediaUnavailable:true}:d)}/>)}
+                {appealDraft.mediaUrls.map((url,index)=><img key={url} src={url} alt={`Bildbeleg ${index+1}`} onLoad={()=>setAppealDraft(d=>d?{...d,loadedMedia:d.loadedMedia.includes(url)?d.loadedMedia:[...d.loadedMedia,url]}:d)} style={{width:"100%",maxHeight:320,objectFit:"contain"}} onError={()=>setAppealDraft(d=>d?{...d,mediaUnavailable:true}:d)}/>)}
                 <a href={`/safety-integrity/${appealDraft.row.case_id}`}>Fallakte mit allen Belegen öffnen →</a>
               </div>
             </div>
@@ -2293,7 +2296,7 @@ export default function SafetyIntegrityPage() {
                 onClick={() => void submitAppealDecision()}
                 disabled={
                   Boolean(workingId) ||
-                  appealDraft.mediaUnavailable || appealDraft.reviewerNote.trim().length < 10 || appealDraft.reviewerNote.trim().length > 2000 ||
+                  appealDraft.mediaUnavailable || !appealDraft.mediaUrls.every(url=>appealDraft.loadedMedia.includes(url)) || appealDraft.reviewerNote.trim().length < 10 || appealDraft.reviewerNote.trim().length > 2000 ||
                   (appealDraft.outcome === "modified" &&
                     !appealDraft.replacementAction)
                 }

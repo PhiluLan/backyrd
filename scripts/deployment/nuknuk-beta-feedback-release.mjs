@@ -19,6 +19,7 @@ export const CONTEXT_V8_TIMEOUT_SCOPE='backyrd.decision-context-v8-timeout-deliv
 export const CONTEXT_V8_TIMEOUT_MIGRATIONS=Object.freeze([
  Object.freeze({path:'supabase/migrations/20261205010631_decision_context_v8_timeout_budget_v1.sql',sha256:'32f51fa1752ab567b4b7f5c2f988c6947cbe01df129466c6298258ceb5c5ce83'}),
 ]);
+export const MODERATION_MEDIA_CUTOVER_MIGRATIONS=Object.freeze([Object.freeze({path:'supabase/migrations/20261205063250_activate_protected_media_delivery_v1.sql',sha256:'723bf035246dd7b0ca7ef90108d24e884ea84e42a8afb7b4f27b9061b33c79c8'})]);
 export const MODERATION_MEDIA_SCOPE='backyrd.moderation-media-preparation-scope@1.0';
 export const MODERATION_MEDIA_MIGRATIONS=Object.freeze([{"path": "supabase/migrations/20261205035556_protect_moderated_media_access_v1.sql", "sha256": "dd236a57ee3117c0058c7b5f294a82da9b106681a0b5eb5b728fe937f191b9f6"}, {"path": "supabase/migrations/20261205041354_enforce_public_moderation_eligibility_v1.sql", "sha256": "50059e72f094678f37c7dc4eb4e1d45c8fcf3409055cdb8c83eb0c86c4c5188d"}, {"path": "supabase/migrations/20261205052401_align_product_context_registry_versions_v1.sql", "sha256": "e8a6ae541e2f0bb54e9f6e15dd3bf16686e7df508e925bf9763b4b4f3d1984a7"}].map(Object.freeze));
 export const MODERATION_MEDIA_FUNCTIONS=Object.freeze(['content-media']);

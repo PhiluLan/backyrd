@@ -1,6 +1,10 @@
 \set ON_ERROR_STOP on
 begin;
 
+-- Own-project media identities remain meaningful under protected transport.
+select vault.update_secret(id,'http://127.0.0.1:54321','backyrd_project_url','Synthetic delete origin') from vault.secrets where name='backyrd_project_url';
+select vault.create_secret('http://127.0.0.1:54321','backyrd_project_url') where not exists(select 1 from vault.secrets where name='backyrd_project_url');
+
 create function pg_temp.del_uuid(p text) returns uuid language sql immutable as $$
  select (substr(md5(p),1,8)||'-'||substr(md5(p),9,4)||'-4'||substr(md5(p),14,3)||'-8'||substr(md5(p),18,3)||'-'||substr(md5(p),21,12))::uuid
 $$;
