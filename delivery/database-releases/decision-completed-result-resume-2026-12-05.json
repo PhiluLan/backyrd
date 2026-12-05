@@ -20,7 +20,7 @@
     }
   ],
   "fingerprints": {
-    "publicAclSha256": "2f3b37eeec45a3918653576c969a67ef16d71db528bb1ae90b8687ec2c768b82",
-    "applicationSchemaSha256": "9c50813ef699d79e68a49c7dd95e0515b19866c7370fa1658ee702eb74583b65"
+    "publicAclSha256": "b918d6273d858a07ab9b5d3bd7127c601411478607de61310faef4b4fa42569e",
+    "applicationSchemaSha256": "f89758384231b3559bf74bd275c148843527f7a2a42f7852691b09f6eac37d69"
   }
 }
