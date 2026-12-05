@@ -131,3 +131,7 @@ function boundedBatchAppliedReceipt(state,read,isAncestor,key,migrations,error){
 export function moderationChainAppliedReceipt(state,read,isAncestor){
  return boundedBatchAppliedReceipt(state,read,isAncestor,'moderationChainRelease',MODERATION_CHAIN_MIGRATIONS,'moderation_chain_applied_receipt_invalid');
 }
+
+export function moderationMediaAppliedReceipt(state,read,isAncestor){
+ return boundedBatchAppliedReceipt(state,read,isAncestor,'moderationMediaPreparationRelease',MODERATION_MEDIA_MIGRATIONS,'moderation_media_applied_receipt_invalid');
+}

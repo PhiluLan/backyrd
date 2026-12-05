@@ -274,7 +274,7 @@
       "deferredMigrationCount": 4,
       "authChanged": false,
       "adminDiagnosticQuotaApplied": false,
-      "note": "Audited code-only release of Decision v218 and Admin diagnostic v13. Global shipped SQL baseline stays unchanged because four Booking migrations remain deferred. Real authenticated diagnostic confirms Volta Bräu and Alchemist with no unknown or failed mandatory facts. No learning or Spot writes. Admin test quota and calendar expiry removed; JWT/Admin/runtime controls remain. Presentation follow-up: selected-offer reason labels Volta offer as Führung, which is not a suitable bar recommendation explanation."
+      "note": "Audited code-only release of Decision v218 and Admin diagnostic v13. Global shipped SQL baseline stays unchanged because four Booking migrations remain deferred. Real authenticated diagnostic confirms Volta Br\u00e4u and Alchemist with no unknown or failed mandatory facts. No learning or Spot writes. Admin test quota and calendar expiry removed; JWT/Admin/runtime controls remain. Presentation follow-up: selected-offer reason labels Volta offer as F\u00fchrung, which is not a suitable bar recommendation explanation."
     },
     "regionalDecisionRelease": {
       "status": "APPLIED_AND_VERIFIED",
@@ -1408,6 +1408,57 @@
         "wholeChainBetaAcceptance": false
       },
       "scope": "Snapshot-bound moderation, owned worker leases, human overrides and appeals, protected evidence and cross-surface metadata visibility. Existing shadow policy unchanged; public media byte revocation and remaining live-device/identity/Owner acceptance remain open."
+    },
+    "moderationMediaPreparationRelease": {
+      "status": "APPLIED_AND_VERIFIED",
+      "sourceSha": "9d3ae406821eaa7da542a9c31c10c19751aef40c",
+      "certificationRunId": 47486393207,
+      "deploymentRunId": 47488653606,
+      "manifestHash": "9bb87fc217b8ff85c17a6370c185071ea8a21b84b8e5b0557139e90a6a81cc23",
+      "auditHash": "1772abb785672d98790b4b024b9571f5bbfe102280e1803aeadc8e906ed8d5c6",
+      "migrations": [
+        {
+          "path": "supabase/migrations/20261205035556_protect_moderated_media_access_v1.sql",
+          "sha256": "dd236a57ee3117c0058c7b5f294a82da9b106681a0b5eb5b728fe937f191b9f6"
+        },
+        {
+          "path": "supabase/migrations/20261205041354_enforce_public_moderation_eligibility_v1.sql",
+          "sha256": "50059e72f094678f37c7dc4eb4e1d45c8fcf3409055cdb8c83eb0c86c4c5188d"
+        },
+        {
+          "path": "supabase/migrations/20261205052401_align_product_context_registry_versions_v1.sql",
+          "sha256": "e8a6ae541e2f0bb54e9f6e15dd3bf16686e7df508e925bf9763b4b4f3d1984a7"
+        }
+      ],
+      "functions": [
+        {
+          "slug": "content-media",
+          "version": 1,
+          "verifyJwt": false,
+          "bundleHash": "f352ca12c8223e8ef1026b9fd0897966f70097f64c77efe1f6aa31dcfc7b6949",
+          "sourceSetHash": "2a6a0fe1328dbb28a175fbaf1fefd892d58fdb34c229dc748efa0281cdb6fa22",
+          "deferredCandidateSourceSetHash": null
+        }
+      ],
+      "verification": {
+        "canonicalDatabaseAcceptancePassed": true,
+        "canonicalDatabaseReceiptHash": "e1d238fbff51c623609984b6db911873b88c350d78bfc13140f71eef2c7ff927",
+        "liveSourceFilesByteMatched": 7,
+        "unchangedExistingFunctions": 31,
+        "liveFunctionCount": 32,
+        "publicImageCanaryByteMatched": true,
+        "publicImageCacheControl": "no-store, max-age=0",
+        "anonymousPrivateGrantStatus": 401,
+        "authChanges": false,
+        "deferredBookingApplied": 0,
+        "contextV8BudgetUnchanged": "15s",
+        "sourceDataTestWrites": 0,
+        "providerTestCallsCreated": 0,
+        "physicalDeviceVerified": false,
+        "publicMediaRevocationVerified": false,
+        "wholeChainBetaAcceptance": false
+      },
+      "scope": "Preparation only: source-authorized media gateway and hard public moderation eligibility; V3 accepts the existing V5/V7 registry/policy pairs. No client OTA, bucket privacy, Storage signing-key, Auth, R14 or training cutover. Existing shadow policy retained."
     }
   },
   "mobile": {
