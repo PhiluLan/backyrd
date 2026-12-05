@@ -175,7 +175,7 @@ await assert.rejects(failedLogout.signOutWithPushCleanup(), /offline/);
 assert.equal(signOutAttempted, false, "a failed push detach must keep the account session for retry");
 
 assert.match(decision, /invokeDecisionProduct/, "Wohin must pass through the sealed Product client boundary");
-assert.match(productDecision, /freshAccessToken/, "Decision requests must carry a fresh authenticated session token to the server boundary");
+assert.match(productDecision, /freshSession/, "Decision requests must carry a fresh authenticated session token to the server boundary");
 assert.match(supabaseClient, /AppState\.addEventListener\("change",/, "native Auth refresh must follow foreground state");
 assert.match(supabaseClient, /supabaseRuntimeConfig/, "the client must use the shared fail-closed runtime configuration");
 assert.match(supabaseRuntimeConfig, /validPair\(native\) \?\? validPair\(update\)/, "a complete valid OTA configuration must recover an incomplete native pair");

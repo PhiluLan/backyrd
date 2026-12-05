@@ -420,3 +420,26 @@ coffee/snack visits retain their existing semantics. A short positive overlap is
 This is a versioned conservative confirmation policy, not an invented user
 requirement. Special closures and verified restrictive calendars still win.
 NukNuk output and stored Spot Knowledge are unchanged.
+
+
+## Decision transport replay and short App switches
+
+A repeated Product request keeps its original Decision identity and durable
+response. The production idempotency port must return the independently stored
+SHA-256 after verifying actor, payload, release, generation and expiry. Replay
+validation checks those sealed bytes, recursive response/envelope/candidate/
+presentation/vector hashes, actor/session/request bindings, original learning
+identities, current privacy state and current eligibility. A later clock or
+decayed preference score is not evidence that the stored response was tampered
+with. New-execution recursive reconstruction remains unchanged. Replays still
+perform a current evaluation; this change does not claim fewer model calls.
+
+On native Mobile a short inactive/background transition does not cancel the
+pending Decision. If its transport fails after such a transition, Mobile waits
+for foreground and resumes at most once within two minutes, using the identical
+request/idempotency key and a fresh token for the same account. Server, semantic,
+auth and ordinary foreground errors are not automatically retried. Duplicate
+consumers share only pending work, scoped to client/account/exact request; settled
+results and credentials are not cached or persisted by this mechanism. Killing
+the process or long background execution is not covered. Physical-iPhone
+foreground/background acceptance remains a separate release check.

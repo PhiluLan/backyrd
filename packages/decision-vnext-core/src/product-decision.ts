@@ -423,6 +423,69 @@ export function validateDecisionProductExecution(input: DecisionProductBuildInpu
   return expected;
 }
 
+/** A durable replay is the original sealed result, not a new evaluation.
+ * The production port supplies the independently stored byte hash after its
+ * actor/payload/release/TTL checks. Rebuilding against a later clock or decayed
+ * taste scores would reject every legitimate retry. Keep new-execution
+ * recursive validation above unchanged; verify replay provenance and bindings
+ * separately, and retain current eligibility and privacy checks.
+ */
+export function validateDecisionProductReplay(input: DecisionProductBuildInput, supplied: unknown, responseHash: string): DecisionProductExecution {
+  const parsed = DecisionProductExecutionSchema.parse(supplied);
+  if (contentHash(parsed) !== responseHash) throw new Error("product_idempotency_replay_hash_mismatch");
+  const current = buildDecisionProductExecution(input);
+  const request = DecisionProductRequestSchema.parse(input.request);
+  const { response, envelope } = parsed;
+  const projection = parseRelevantUserProjection(parsed.projection);
+  const assertHash = (value: object, field: string) => assertContentHash(value as Record<string, unknown>, field);
+  assertHash(response, "resultHash"); assertHash(envelope, "envelopeHash");
+  assertHash(response.interpretation, "interpretationHash");
+  for (const candidate of response.candidates) {
+    assertHash(candidate, "candidateHash"); assertHash(candidate.presentation, "presentationHash");
+    assertHash(candidate.rankVector, "vectorHash");
+  }
+  if (envelope.decisionId !== current.envelope.decisionId || response.decisionId !== envelope.decisionId
+    || envelope.requestHash !== current.envelope.requestHash || response.requestHash !== envelope.requestHash
+    || envelope.idempotencyIdentityHash !== current.envelope.idempotencyIdentityHash
+    || envelope.actor.subjectBindingHash !== input.actor.subjectBindingHash
+    || envelope.actor.sessionBindingHash !== input.actor.sessionBindingHash
+    || envelope.authority.authorizedCity !== input.authority.authorizedCity
+    || response.envelopeHash !== envelope.envelopeHash
+    || envelope.bindings.contextHash !== response.interpretation.interpretationHash
+    || envelope.bindings.userProjectionHash !== projection.projectionHash
+    || projection.decisionId !== envelope.decisionId
+    || (projection.status === "ACTIVE" && projection.subjectBindingHash !== input.actor.subjectBindingHash)
+    || projection.status !== current.projection.status || projection.neutralReason !== current.projection.neutralReason
+    || response.personalization.projectionHash !== projection.projectionHash
+    || response.personalization.state !== projection.status || response.personalization.neutralReason !== projection.neutralReason
+    || envelope.bindings.rankingPolicyHash !== DECISION_PRODUCT_RANKING_POLICY.policyHash
+    || response.rankingPolicyHash !== DECISION_PRODUCT_RANKING_POLICY.policyHash
+    || envelope.bindings.evaluatorContractVersion !== input.evaluatorContractVersion
+    || canonicalJson(response.alternative.requested) !== canonicalJson(request.alternativeRequested)
+    || canonicalJson(response.reject.candidateIds) !== canonicalJson(request.rejectedCandidateIds)) {
+    throw new Error("product_idempotency_replay_binding_invalid");
+  }
+  // A replay cannot revive an option that is no longer eligible or open in the
+  // current canonical evaluation (including moderation and availability).
+  for (const candidate of response.candidates) {
+    const fresh = current.response.candidates.find(item => item.spotId === candidate.spotId);
+    if (!fresh || candidate.rank !== null && fresh.rank === null
+      || fresh.contextualReject !== candidate.contextualReject
+      || fresh.tier !== candidate.tier || fresh.actualAvailability !== candidate.actualAvailability
+      || canonicalJson(fresh.failedHardConstraints) !== canonicalJson(candidate.failedHardConstraints)
+      || canonicalJson(fresh.unknownHardConstraints) !== canonicalJson(candidate.unknownHardConstraints)) {
+      throw new Error("product_idempotency_replay_eligibility_changed");
+    }
+  }
+  const events = buildDecisionLearningEvents({ request, projection, sessionId: input.actor.sessionId,
+    decisionId: envelope.decisionId, contextHash: envelope.bindings.contextHash, occurredAt: envelope.authority.serverTime });
+  if (canonicalJson(events) !== canonicalJson(parsed.learningEvents) || response.learning.eventCount !== events.length
+    || canonicalJson(response.learning) !== canonicalJson(current.response.learning)) {
+    throw new Error("product_idempotency_replay_binding_invalid");
+  }
+  return deepFreeze(parsed);
+}
+
 export type DecisionProductRuntimeBoundary = "REQUEST_START" | "AUTH" | "RATE_LIMIT" | "BODY_PARSE" | "INTERACTION_AUTHORITY" | "INTERPRETATION" | "EVALUATION" | "IDEMPOTENCY" | "LEARNING" | "FINAL_OUTPUT";
 export interface DecisionProductRuntimeTiming {
   readonly stage: DecisionProductRuntimeBoundary;
@@ -443,7 +506,7 @@ export interface DecisionProductRuntimePorts {
   readonly understand?: (request: DecisionProductRequest, actor: DecisionProductAuthenticatedActor, signal: AbortSignal) => Promise<DecisionProductUnderstanding>;
   readonly interpret?: (request: DecisionProductRequest, actor: DecisionProductAuthenticatedActor, signal: AbortSignal) => Promise<DecisionProductRequest>;
   readonly evaluate: (request: DecisionProductRequest, actor: DecisionProductAuthenticatedActor, signal: AbortSignal, meaning?: LibrarianRequest) => Promise<Omit<DecisionProductBuildInput, "request" | "actor">>;
-  readonly idempotency: { commit(input: { subjectBindingHash: string; idempotencyKey: string; payloadHash: string; execution: DecisionProductExecution; feedbackSnapshot?: { query: string; meaning: unknown; reference: unknown; visibleCandidateIds: readonly string[]; projectionVersion: string } }, signal: AbortSignal): Promise<{ status: "CREATED" } | { status: "REPLAYED"; execution: unknown } | { status: "CONFLICT" | "EXPIRED" }> };
+  readonly idempotency: { commit(input: { subjectBindingHash: string; idempotencyKey: string; payloadHash: string; execution: DecisionProductExecution; feedbackSnapshot?: { query: string; meaning: unknown; reference: unknown; visibleCandidateIds: readonly string[]; projectionVersion: string } }, signal: AbortSignal): Promise<{ status: "CREATED" } | { status: "REPLAYED"; execution: unknown; responseHash: string } | { status: "CONFLICT" | "EXPIRED" }> };
   readonly interaction: { resolve(input: { request: DecisionProductInteractionRequest; actor: DecisionProductAuthenticatedActor }, signal: AbortSignal): Promise<
     { status: "AUTHORIZED"; sessionId: string; spotId: string; contextBindingHash: string; occurredAt: string }
     | { status: "SUPPRESSED_NO_CONSENT" }
@@ -588,7 +651,7 @@ export function createDecisionProductHttpHandler(ports: DecisionProductRuntimePo
         feedbackSnapshot: { query: parsedRequest.naturalLanguage, meaning: meaning?.raw ?? null, reference: meaning?.source.reference ?? null,
           visibleCandidateIds: projectMobileDecisionCandidatesV1(execution.response).map(candidate => candidate.spotId), projectionVersion: MOBILE_DECISION_FEEDBACK_PROJECTION_VERSION } }, signal));
       if (committed.status === "CONFLICT" || committed.status === "EXPIRED") throw new DecisionProductError("IDEMPOTENCY_CONFLICT", 409, "Diese Anfrage-ID wurde bereits mit anderen Eingaben verwendet oder ist abgelaufen.");
-      const resolved = committed.status === "REPLAYED" ? validateDecisionProductExecution(expectedInput, committed.execution) : execution;
+      const resolved = committed.status === "REPLAYED" ? validateDecisionProductReplay(expectedInput, committed.execution, committed.responseHash) : execution;
       await at("LEARNING", async (signal) => {
         if (ports.learning.contractVersion !== "backyrd.user-intelligence.product-decision-learning-port@1.0") throw new Error("product_decision_learning_port_version_invalid");
         for (const event of resolved.learningEvents) {

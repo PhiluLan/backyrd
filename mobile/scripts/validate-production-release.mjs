@@ -97,7 +97,7 @@ for (const [label, source, pattern] of [
   ["single Mobile Decision boundary", decision, /invokeDecisionProduct/],
   ["server-ranked Product candidates", decision, /visibleWohinCandidates/],
   ["single-route client execution", decisionClient, /executeDecisionProductSingleRoute/],
-  ["fresh bearer session", decisionClient, /freshAccessToken/],
+  ["fresh bearer session", decisionClient, /freshSession/],
   ["Bearer-only server invocation", decisionClient, /Authorization:\s*`Bearer \$\{accessToken\}`/],
   ["decision-v13 Product transport", decisionBinding, /"transportFunction":\s*"decision-v13"/],
   ["vNext Product request", decisionBinding, /backyrd\.decision-vnext\.product-request@1\.0/],

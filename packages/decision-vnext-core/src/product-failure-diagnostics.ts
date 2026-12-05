@@ -149,6 +149,8 @@ const runtimeReasons = new Set<string>([
   'product_idempotency_created_hash_mismatch',
   'product_idempotency_replay_hash_mismatch',
   'product_idempotency_replay_invalid',
+  'product_idempotency_replay_binding_invalid',
+  'product_idempotency_replay_eligibility_changed',
   'product_idempotency_result_invalid',
   'product_idempotency_store_unavailable',
   'product_interaction_actor_unbound',

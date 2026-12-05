@@ -308,7 +308,7 @@ export function createDecisionProductProductionPorts(input: {
         const storedHash = stringField(value, "responseHash", "product_idempotency_replay_invalid");
         if (createHash("sha256").update(storedBytes, "utf8").digest("hex") !== storedHash) throw new Error("product_idempotency_replay_hash_mismatch");
         let stored: unknown; try { stored = JSON.parse(storedBytes); } catch { throw new Error("product_idempotency_replay_invalid"); }
-        return { status: "REPLAYED", execution: DecisionProductExecutionSchema.parse(stored) } as const;
+        return { status: "REPLAYED", execution: DecisionProductExecutionSchema.parse(stored), responseHash: storedHash } as const;
       },
     },
     interaction: {
