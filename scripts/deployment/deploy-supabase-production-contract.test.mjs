@@ -104,3 +104,23 @@ test('all three moderation handlers deploy the exact sealed artifact',async()=>{
    assert.equal(result.status,allowed?0:1,`${scope}/${count}: ${result.stderr}`);
   }
  });
+
+
+test('preserved Function guard binds canonical modes including the explicit media gateway mode',async()=>{
+ const {spawnSync}=await import('node:child_process');const {mkdtempSync,writeFileSync,rmSync}=await import('node:fs');const {tmpdir}=await import('node:os');const {join}=await import('node:path');
+ const script=await readFile(new URL('./deploy-supabase-production.sh',import.meta.url),'utf8');
+ const expression=script.match(/jq -e --slurpfile live deployment-audit\/functions-before\.json '([\s\S]*?)' "\$plan_path" >\/dev\/null/)[1];
+ const folder=mkdtempSync(join(tmpdir(),'preserved-function-mode-')),file=join(folder,'live.json'),hash='a'.repeat(64);
+ const fixture=(verifyJwt,explicit=true)=>({functions:[{slug:verifyJwt?'existing-private':'content-media',deploy:false,verifyJwt}],isolatedResearchScope:{preservedProductFunctionReceipt:{functions:[{slug:verifyJwt?'existing-private':'content-media',version:1,bundleHash:hash,...(explicit?{verifyJwt}: {})}]}}});
+ const live=plan=>plan.functions.map(f=>({slug:f.slug,status:'ACTIVE',verify_jwt:f.verifyJwt,version:2,ezbr_sha256:hash}));
+ const check=(plan,rows)=>{writeFileSync(file,JSON.stringify(rows));return spawnSync('jq',['-e','--slurpfile','live',file,expression],{input:JSON.stringify(plan),encoding:'utf8'});};
+ try{
+  for(const [mode,explicit]of [[true,true],[true,false],[false,true]]){const plan=fixture(mode,explicit);assert.equal(check(plan,live(plan)).status,0);}
+  const undeclared=fixture(false,false);assert.notEqual(check(undeclared,live(undeclared)).status,0,'JWT-off requires an explicit preserved receipt');
+  for(const mutate of [p=>p.functions[0].verifyJwt=true,p=>p.functions[0].deploy=true,p=>p.functions.pop(),p=>p.isolatedResearchScope.preservedProductFunctionReceipt.functions[0].verifyJwt=true,p=>p.isolatedResearchScope.preservedProductFunctionReceipt.functions[0].bundleHash='not-a-hash']){const plan=fixture(false),rows=live(plan);mutate(plan);assert.notEqual(check(plan,rows).status,0);}
+  for(const mutate of [rows=>rows[0].verify_jwt=true,rows=>rows[0].status='INACTIVE',rows=>rows[0].ezbr_sha256='b'.repeat(64),rows=>rows[0].version=0,rows=>rows[0].version='2',rows=>rows.pop()]){const plan=fixture(false),rows=live(plan);mutate(rows);assert.notEqual(check(plan,rows).status,0);}
+  const research=fixture(false);research.isolatedResearchScope.researchWorkerReceipt=research.isolatedResearchScope.preservedProductFunctionReceipt;delete research.isolatedResearchScope.preservedProductFunctionReceipt;
+  assert.equal(check(research,live(research)).status,0);const wrong=live(research);wrong[0].verify_jwt=true;assert.notEqual(check(research,wrong).status,0);
+  const codeOnly=fixture(false);codeOnly.codeOnlyDeliveryScope=codeOnly.isolatedResearchScope;delete codeOnly.isolatedResearchScope;assert.equal(check(codeOnly,live(codeOnly)).status,0);
+ }finally{rmSync(folder,{recursive:true,force:true});}
+});
