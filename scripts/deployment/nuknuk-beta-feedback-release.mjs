@@ -15,6 +15,7 @@ export const ADMIN_PROFILE_MIGRATIONS=Object.freeze([
 export const COMMUNITY_CONTENT_SCOPE='backyrd.admin-community-content-delivery-scope@1.0';
 export const COMMUNITY_CONTENT_MIGRATION=Object.freeze({path:'supabase/migrations/20261204130840_admin_community_content_removal_v1.sql',sha256:'09e63a6fc48e1071a031ffaaada690ae2acf735922c82a8d9d85e18c8f1cb385'});
 export const COMMUNITY_CONTENT_MIGRATIONS=Object.freeze([COMMUNITY_CONTENT_MIGRATION]);
+export const DECISION_RESULT_READ_FUNCTIONS=Object.freeze(['decision-admin-diagnostic','decision-v13']);
 export const DECISION_RESULT_READ_SCOPE='backyrd.decision-completed-result-delivery-scope@1.0';
 export const DECISION_RESULT_READ_MIGRATIONS=Object.freeze([Object.freeze({path:'supabase/migrations/20261205110117_decision_completed_result_resume_v1.sql',sha256:'9746f556640d8814b898ede37f8a6437ec126c71e540ab247efd2e51d78752fc'})]);
 export const CONTEXT_V8_TIMEOUT_SCOPE='backyrd.decision-context-v8-timeout-delivery-scope@1.0';
@@ -46,7 +47,7 @@ export function validateModerationFunctionBinding(scope,functions){
 }
 
 const batchDefinition=scope=>scope?.contractVersion===DECISION_RESULT_READ_SCOPE
- ? {migrations:DECISION_RESULT_READ_MIGRATIONS,functions:BETA_FEEDBACK_FUNCTIONS}
+ ? {migrations:DECISION_RESULT_READ_MIGRATIONS,functions:DECISION_RESULT_READ_FUNCTIONS}
  : scope?.contractVersion===MODERATION_MEDIA_SNAPSHOT_PREPARATION_SCOPE
  ? {migrations:MODERATION_MEDIA_SNAPSHOT_PREPARATION_MIGRATIONS,functions:[],deferredMigrations:[...DEFERRED_BOOKING_MIGRATIONS,...MODERATION_MEDIA_CUTOVER_MIGRATIONS]}
  : scope?.contractVersion===MODERATION_MEDIA_CUTOVER_SCOPE
