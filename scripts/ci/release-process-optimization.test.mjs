@@ -59,3 +59,9 @@ test('unrelated Main commits cannot cancel the exact artifact a release is waiti
   assert.match(risk, /group: risk-gate-v2-\$\{\{ github.event_name == 'push' && github.sha \|\| github.ref \}\}/);
   assert.match(risk, /cancel-in-progress: \$\{\{ github.event_name == 'pull_request' \}\}/);
 });
+
+test('prior receipt rejection tests execute in both the CI gate and the local delivery command', () => {
+  const path = 'scripts/ci/resolve-prior-gates.test.mjs';
+  assert.ok(JSON.parse(read('package.json')).scripts['ci:delivery-policy'].includes(path));
+  assert.ok(read('.github/workflows/risk-gate.yml').split('\n  delivery-policy:')[1].split('\n  release-certification:')[0].includes(path));
+});
