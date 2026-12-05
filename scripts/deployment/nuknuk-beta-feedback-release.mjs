@@ -152,3 +152,24 @@ export function moderationMediaCutoverAppliedReceipt(state,read,isAncestor){
 export function moderationMediaSnapshotPreparationAppliedReceipt(state,read,isAncestor){
  return boundedBatchAppliedReceipt(state,read,isAncestor,'moderationMediaSnapshotPreparationRelease',MODERATION_MEDIA_SNAPSHOT_PREPARATION_MIGRATIONS,'moderation_media_snapshot_preparation_applied_receipt_invalid');
 }
+
+/** Only the pending media candidate may preserve an intermediate live core build.
+ * The caller has verified both applied-receipt lineage and the bound source tree;
+ * Production additionally verifies the actual live gateway mode and bundle. */
+export function hasPreservedModerationCandidateProof(scope,receipt,bound,candidate,appliedCore){
+ return scope?.contractVersion === MODERATION_MEDIA_SNAPSHOT_PREPARATION_SCOPE
+  && ['safety-evaluate','safety-image-worker'].includes(bound.slug)
+  && receipt.sourceSha === appliedCore?.sourceSha
+  && receipt.deploymentRunId === appliedCore?.deploymentRunId
+  && /^[a-f0-9]{64}$/.test(bound.deferredCandidateSourceSetHash??'')
+  && bound.deferredCandidateSourceSetHash === candidate.sourceSetHash
+  && appliedCore.functions?.some(live => live.slug === bound.slug
+    && live.sourceSetHash === bound.sourceSetHash && live.bundleHash === bound.bundleHash
+    && live.version === bound.version && live.verifyJwt === bound.verifyJwt) === true;
+}
+
+/** The newer preparation must really be applied before inserting the older SQL. */
+export function mediaCutoverNeedsOlderMigrationInsert(scope,pending,appliedPreparation){
+ return !!appliedPreparation && scope?.contractVersion === MODERATION_MEDIA_CUTOVER_SCOPE
+  && equal(pending,MODERATION_MEDIA_CUTOVER_MIGRATIONS);
+}

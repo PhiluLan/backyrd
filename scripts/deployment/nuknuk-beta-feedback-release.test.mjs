@@ -229,3 +229,22 @@ test('snapshot preparation applies only forward DDL, physically deferring immuta
  const active=authority.moderationMediaSnapshotPreparationDeliveryScope;
  if(active){assert.deepEqual(active.migrations,SQL);assert.deepEqual(authority.additiveProductMigrationScope.migrations,SQL);assert.equal(verifiedBetaFeedbackRecovery({...selected,deployFunctions:[]},authority.additiveProductMigrationScope,SQL),true);}
 });
+
+
+test('preserved intermediate safety build requires the actual applied core identity and exact deferred candidate',async()=>{
+ const {hasPreservedModerationCandidateProof:proof,MODERATION_MEDIA_SNAPSHOT_PREPARATION_SCOPE:SCOPE}=await import('./nuknuk-beta-feedback-release.mjs');
+ const s={contractVersion:SCOPE};const bound={slug:'safety-image-worker',version:142,verifyJwt:false,bundleHash:'a'.repeat(64),sourceSetHash:'b'.repeat(64),deferredCandidateSourceSetHash:'c'.repeat(64)};
+ const receipt={sourceSha:'d'.repeat(40),deploymentRunId:42};const candidate={sourceSetHash:'c'.repeat(64)};const core={...receipt,functions:[{...bound}]};
+ const input=()=>structuredClone([s,receipt,bound,candidate,core]);
+ assert.equal(proof(...input()),true);
+ for(const mutate of [v=>v[0].contractVersion='other',v=>v[1].sourceSha='e'.repeat(40),v=>v[1].deploymentRunId++,v=>v[2].slug='decision-v13',v=>v[2].verifyJwt=true,v=>v[2].version++,v=>v[2].bundleHash='f'.repeat(64),v=>v[2].sourceSetHash='f'.repeat(64),v=>v[2].deferredCandidateSourceSetHash=null,v=>v[3].sourceSetHash='f'.repeat(64),v=>v[4]=null]){const i=input();mutate(i);assert.equal(proof(...i),false);}
+});
+
+test('older media cutover insert is disabled until the exact newer preparation is applied',async()=>{
+ const {mediaCutoverNeedsOlderMigrationInsert:needed,MODERATION_MEDIA_CUTOVER_SCOPE:SCOPE,MODERATION_MEDIA_CUTOVER_MIGRATIONS:SQL}=await import('./nuknuk-beta-feedback-release.mjs');
+ const scope={contractVersion:SCOPE};const applied={status:'APPLIED_AND_VERIFIED'}; // validated applied-receipt output, never a proposed scope
+ assert.equal(needed(scope,SQL,applied),true);
+ assert.equal(needed(scope,SQL,null),false);assert.equal(needed({contractVersion:'other'},SQL,applied),false);
+ assert.equal(needed(scope,[...SQL,...DEFERRED_BOOKING_MIGRATIONS],applied),false);
+ assert.equal(needed(scope,[{...SQL[0],sha256:'0'.repeat(64)}],applied),false);
+});
