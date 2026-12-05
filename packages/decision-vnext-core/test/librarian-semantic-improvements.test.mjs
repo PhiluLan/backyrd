@@ -308,7 +308,7 @@ test('pure dining gives primary gastronomy priority without excluding secondary 
  assert.ok(family.body.candidates.every(c=>!c.reasons.some(r=>r.code==='primary-purpose-gastronomy')));
 });
 
-test('standalone coffee prefers a dedicated cafe over incidental restaurant coffee without excluding it',async()=>{
+test('standalone coffee returns dedicated cafes without padding with incidental restaurant coffee',async()=>{
  const incidental=offer('dinner','DINNER',['inside'],[prop('food.drink','Kaffee')]);
  const dedicated=offer('cafe','CAFE');
  const restaurant=originalBinding(1201,profile([incidental]),[worldFact('classification.primary_category','EAT')]);
@@ -316,9 +316,20 @@ test('standalone coffee prefers a dedicated cafe over incidental restaurant coff
  const q=request([fact('coffee','food.drink','coffee')]);
  for(const catalog of [[restaurant,cafe],[cafe,restaurant]]){
   const result=await exercise({text:'Kaffee trinken',meaning:q,catalog});assert.equal(result.status,200);
-  assert.deepEqual(result.body.candidates.filter(c=>c.rank!==null).map(c=>c.spotId),[cafe.decisionProjection.spotId,restaurant.decisionProjection.spotId]);
+  assert.deepEqual(result.body.candidates.filter(c=>c.rank!==null).map(c=>c.spotId),[cafe.decisionProjection.spotId]);
   assert.ok(result.body.candidates[0].reasons.some(r=>r.code==='primary-purpose-coffee'));
+  assert.ok(!result.body.limitations.includes('LIBRARIAN_STANDALONE_COFFEE_SELECTION'),'selection context must not become a false uncertainty in Mobile');
  }
+ const largerCatalog=[cafe,...Array.from({length:6},(_,i)=>originalBinding(1220+i,profile([incidental]),[worldFact('classification.primary_category','EAT')]))];
+ const larger=await exercise({text:'Kaffee trinken',meaning:q,catalog:largerCatalog});
+ assert.deepEqual(larger.body.candidates.filter(c=>c.rank!==null).map(c=>c.spotId),[cafe.decisionProjection.spotId]);
+ const either=request([fact('coffee','food.drink','coffee'),fact('meal','food.meal','meal')],{logic:{kind:'ANY',strength:'REQUIRED',children:[{kind:'FACT',factId:'coffee'},{kind:'FACT',factId:'meal'}]}});
+ const mealRestaurant=originalBinding(1230,profile([offer('meal','DINNER',['inside'],[prop('food.drink','Kaffee')])]),[worldFact('classification.primary_category','EAT')]);
+ const alternatives=await exercise({text:'Kaffee trinken oder essen gehen',meaning:either,catalog:[mealRestaurant,cafe]});
+ assert.equal(alternatives.body.candidates.filter(c=>c.rank!==null).length,2,'an explicit meal alternative must not disappear');
+ const explicitRestaurant=request([fact('coffee','food.drink','coffee'),fact('restaurant','offer.kind','Restaurant')]);
+ const requestedRestaurant=await exercise({text:'Ein Restaurant, in dem ich Kaffee trinken kann',meaning:explicitRestaurant,catalog:[restaurant,cafe]});
+ assert.equal(requestedRestaurant.body.primaryCandidateId,restaurant.decisionProjection.spotId,'an explicit restaurant request keeps its own purpose');
  const closed={...dedicated,properties:[prop('participation.permission','Vorübergehend geschlossen')]};
  const result=await exercise({text:'Kaffee trinken',meaning:q,catalog:[originalBinding(1203,profile([closed]),[worldFact('classification.primary_category','COFFEE_DAYTIME')]),restaurant]});
  assert.deepEqual(result.body.candidates.filter(c=>c.rank!==null).map(c=>c.spotId),[restaurant.decisionProjection.spotId]);
@@ -326,7 +337,7 @@ test('standalone coffee prefers a dedicated cafe over incidental restaurant coff
  const cakeCafe=originalBinding(1211,profile([{...dedicated,properties:[prop('food.dish','Kuchen')]}]));
  const cakeRestaurant=originalBinding(1212,profile([{...incidental,properties:[...incidental.properties,prop('food.dish','Kuchen')]}]),[worldFact('classification.primary_category','EAT')]);
  const dessert=await exercise({text:'Kaffee und Kuchen',meaning:cake,catalog:[cakeRestaurant,cakeCafe]});
- assert.equal(dessert.body.candidates[0].spotId,cakeCafe.decisionProjection.spotId);
+ assert.deepEqual(dessert.body.candidates.filter(c=>c.rank!==null).map(c=>c.spotId),[cakeCafe.decisionProjection.spotId]);
 });
 
 test('an embedded dedicated cafe retains its offer and admission gates and does not replace a museum visit',async()=>{
