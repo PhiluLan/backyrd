@@ -4394,7 +4394,62 @@
       ]
     }
   },
-  "adminModerationInboxDeliveryScope": {
+  "adminModerationInboxRelease": {
+    "schemaVersion": "backyrd.admin-moderation-inbox-release@1",
+    "status": "APPLIED_AND_VERIFIED",
+    "sourceSha": "d918c1669dee89608f456951f62362e3a66e11af",
+    "pr": 893,
+    "prRiskGateRunId": 47540564410,
+    "mainRiskGateRunId": 47541502224,
+    "certificationRunId": 47541521901,
+    "deploymentRunId": 47542516953,
+    "manifestHash": "168f609279f6985f7d00c1db082d8a75d4adf565ebc51e192c09867573ee506c",
+    "auditHash": "661a4b65bd817b4799733f0d3b48e8806f59a3213a642e8570d9333254012a3f",
+    "planHash": "2ecfc50cb5dfaf77ac2a91627a7f64e49417049b29578339dbf9c2684bbde70c",
+    "migrations": [
+      {
+        "path": "supabase/migrations/20261205154012_admin_moderation_task_inbox_v1.sql",
+        "sha256": "a68138f5848a6874ebdc1cca63a303aac34a6698d93dfb1536930a17a1a664a1"
+      }
+    ],
+    "functions": [],
+    "authDeployed": false,
+    "modelChanged": false,
+    "trainingRestarted": false,
+    "web": {
+      "status": "PRODUCTION_VERIFIED",
+      "sourceSha": "d918c1669dee89608f456951f62362e3a66e11af",
+      "githubDeploymentId": 8312142835,
+      "deploymentUrl": "https://backyrd-intelligence-357sriwr1-backyrd.vercel.app",
+      "publicUrl": "https://intelligence.backyrd.ch/safety-integrity",
+      "authenticatedSafariReadVerified": true,
+      "openTasksObserved": 7,
+      "appealsObserved": 1,
+      "productionModerationWrites": 0,
+      "physicalIphoneAcceptance": "NOT_PERFORMED"
+    },
+    "verification": {
+      "browserJourneysPassed": 22,
+      "syntheticWidths": [
+        320,
+        390,
+        1280
+      ],
+      "contractTestsPassed": 292,
+      "contractTestsExistingSkip": 1,
+      "releasePlanTestsPassed": 76,
+      "canonicalDatabaseExecutionRunId": 47539417753,
+      "databaseReceipt": "94c81debfc04c4b823f8783ad8e95c6e286b11cf7d39378b0cda5acdf2b2a74f",
+      "liveFunctionBodySha256": "6689dd4215a7efe6a9ca50dcc3c884753bdc74efedb44f291bc6c5adcacea488",
+      "liveFunctionBudget": "3s",
+      "anonymousExecute": false,
+      "ordinaryAuthenticatedDeniedByAdminGuard": true,
+      "unchangedEdgeFunctionCount": 32,
+      "independentAuditHashMatches": true
+    },
+    "source": "Actual one-RPC Admin publication plus actual Admin Web production delivery. Authenticated Safari read verified the seven-task inbox, one-item appeal filter, full statement/prior reason and explicit disabled-until-complete appeal form. No production content/appeal decision or test fixture was written. Supabase Functions/Auth/Booking, model/training and the entire Mobile/OTA state remain unchanged. Public backyrd-web quota failure is unrelated to the successful Admin project deployment."
+  },
+  "completedAdminModerationInboxDeliveryScope": {
     "contractVersion": "backyrd.admin-moderation-inbox-scope@1.0",
     "functions": [],
     "deferredMigrations": [
@@ -4540,7 +4595,7 @@
     },
     "functionSourceBindings": []
   },
-  "additiveProductMigrationScope": {
+  "completedAdminModerationInboxMigrationScope": {
     "contractVersion": "backyrd.product-v1-additive-migration-scope@1.0",
     "projectRef": "hjgcrrzfjchzqoegcywn",
     "migrations": [
@@ -4556,6 +4611,124 @@
       "runId": 43878789183,
       "artifactId": 14231428566,
       "artifactDigest": "sha256:05df22f9723963b1cf7d0861bfed98154da461ab90405ed79a9ec1ce145323af"
+    }
+  },
+  "codeOnlyDeliveryScope": {
+    "contractVersion": "backyrd.code-only-delivery-scope@1.0",
+    "functions": [
+      "decision-admin-diagnostic",
+      "decision-v13"
+    ],
+    "deferredMigrations": [
+      {
+        "path": "supabase/migrations/20261020184245_booking_restaurant_service_lifecycle_v1.sql",
+        "sha256": "281f102648d780ec6e4ca4fad8a22929747767f656a517288430ec1cfc3388b9"
+      },
+      {
+        "path": "supabase/migrations/20261020185443_booking_reservation_amendments_v1.sql",
+        "sha256": "23ec32e5ccac1f445ca143dd93e34b631bc939eacffb91538e37793b5c1300bc"
+      },
+      {
+        "path": "supabase/migrations/20261020192107_booking_restaurant_walk_ins_v1.sql",
+        "sha256": "69d98e0afa071cc4c531f3743d5fb79084b84cd7d8e324dfc3968b74cdc71bb2"
+      },
+      {
+        "path": "supabase/migrations/20261020195933_booking_restaurant_table_layout_v1.sql",
+        "sha256": "7451adfe549f187623ab51be089d3ddc7554764b125903454d564acac4a1505d"
+      }
+    ],
+    "existingFunctionReceipt": {
+      "sourceSha": "422803e03b910db1770b7a44be1ea78f09a3e0bd",
+      "deploymentRunId": 42385325625,
+      "functions": [
+        {
+          "slug": "decision-north-star-internal",
+          "version": 124,
+          "bundleHash": "ac4ac51b808d058bac3fe752722e7e372299458fd422dfd0f18bc989afcf13ae",
+          "sourceSetHash": "4458bfacc04a503632ff7cdde68be72457add562a4df3b0dffaca7f347a0f59d"
+        },
+        {
+          "slug": "weather-context",
+          "version": 1,
+          "bundleHash": "46e3d05a890d0dcdad797a9a6e2024839142173b0197ccb9650513a1166096be",
+          "sourceSetHash": "f832c85b99821d14075b3999c430145694854a8f8974b7e4dfceaa1401bdc904"
+        }
+      ]
+    },
+    "researchWorkerReceipt": {
+      "sourceSha": "7a133fd3a804e98bf7dd02e637a17786be86439b",
+      "deploymentRunId": 47507010791,
+      "functions": [
+        {
+          "slug": "decision-engine-worker",
+          "version": 189,
+          "verifyJwt": true,
+          "bundleHash": "7834afce51a99c2d5efe74e8df12eb5d307a9baf76186954f1aaa7060cf326d9",
+          "sourceSetHash": "5ea6897d8786c5b424b41e6e73cf3bdf4819958e951615632a9f499abddd7a3f",
+          "deferredCandidateSourceSetHash": null
+        },
+        {
+          "slug": "safety-image-worker",
+          "version": 143,
+          "verifyJwt": false,
+          "bundleHash": "bc3059ec728c6f26a151d4e4059322f68e64142e486732e44e1c2654313805b6",
+          "sourceSetHash": "528665d4165d957a827c93200ebfd9b22a3665c42e97892bef3c02921900eee5",
+          "deferredCandidateSourceSetHash": null
+        },
+        {
+          "slug": "safety-text-worker",
+          "version": 142,
+          "verifyJwt": false,
+          "bundleHash": "ed5e0938ab158cf4bf55c677550822158e91fac334e1fab0c85e1d765230ccf4",
+          "sourceSetHash": "2c4168cb52feee17cac2ccc1c483fa9b5bb8c0e41e5b3981adae265d95d7718e",
+          "deferredCandidateSourceSetHash": null
+        }
+      ]
+    },
+    "decisionFunctionReceipt": {
+      "sourceSha": "d60f92ecb94fa78e7b27ee39d173170004040d73",
+      "deploymentRunId": 46416922376,
+      "functions": [
+        {
+          "slug": "generate-data-export",
+          "version": 137,
+          "verifyJwt": true,
+          "bundleHash": "97bf828322a9e71193c405edb5a234fc3ce3acda337c29d6a2dbccb057873a57",
+          "sourceSetHash": "1ee4a9ae3bc8a2392d116dcf4016161ba8a44dfc22120aaacd47971bf1e87aa8",
+          "deferredCandidateSourceSetHash": null
+        }
+      ]
+    },
+    "source": "Ordinary Decision-only code scope after verified standalone coffee selection delivery. Actual current Decision identities are recorded in coffeeVisitSelectionRelease; all previous Review/Safety/Storage/Context/transport receipts are preserved. SQL0/Authfalse/Booking4deferred; this declaration permits no automatic deployment. The App-switch result read RPC and existing iOS OTA remain unchanged.",
+    "preservedProductFunctionReceipt": {
+      "sourceSha": "7a133fd3a804e98bf7dd02e637a17786be86439b",
+      "deploymentRunId": 47507010791,
+      "functions": [
+        {
+          "slug": "safety-evaluate",
+          "version": 154,
+          "verifyJwt": true,
+          "bundleHash": "a88719aebef1fd6efce4cba72e2c4dd65e4c0094692753b00b3ad46e05060f27",
+          "sourceSetHash": "c4aa15ba0df60f46407d31331f877139c07eee1cce4d0a9bf048fd2612feb021",
+          "deferredCandidateSourceSetHash": null
+        },
+        {
+          "slug": "send-spot-claim-approved-email",
+          "version": 144,
+          "verifyJwt": true,
+          "bundleHash": "64112e17a6c2a97a7d657c8df7935f098e4e4d1d8580dd09b559273635acf631",
+          "sourceSetHash": "033601120f20be073b9b9b064a76bb58d02cacd98637f137eef3739ab69394a0",
+          "deferredCandidateSourceSetHash": null
+        },
+        {
+          "slug": "content-media",
+          "version": 1,
+          "verifyJwt": false,
+          "bundleHash": "f352ca12c8223e8ef1026b9fd0897966f70097f64c77efe1f6aa31dcfc7b6949",
+          "sourceSetHash": "2a6a0fe1328dbb28a175fbaf1fefd892d58fdb34c229dc748efa0281cdb6fa22",
+          "deferredCandidateSourceSetHash": null
+        }
+      ]
     }
   }
 }
