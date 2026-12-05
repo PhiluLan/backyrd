@@ -2845,6 +2845,22 @@
           "bundleHash": "f352ca12c8223e8ef1026b9fd0897966f70097f64c77efe1f6aa31dcfc7b6949",
           "sourceSetHash": "2a6a0fe1328dbb28a175fbaf1fefd892d58fdb34c229dc748efa0281cdb6fa22",
           "deferredCandidateSourceSetHash": null
+        },
+        {
+          "slug": "decision-admin-diagnostic",
+          "version": 106,
+          "verifyJwt": true,
+          "bundleHash": "85e9037403cd9426b7aa414bb22a232d2314b5d1ac7e336b76496277177a0dbd",
+          "sourceSetHash": "b6f3890fb9327b1fb60975966e3fbce58b2dac1336f2ab3a9c441c3394045bc1",
+          "deferredCandidateSourceSetHash": null
+        },
+        {
+          "slug": "decision-v13",
+          "version": 310,
+          "verifyJwt": true,
+          "bundleHash": "90282afc4329c03bbb8751df788dbf14d50f266517517d71c568f6c2b1bf2a68",
+          "sourceSetHash": "f921222b15257cde2a9d9c2b2d996cda810a225fcd8fca519c09787ab0e19086",
+          "deferredCandidateSourceSetHash": null
         }
       ]
     },
