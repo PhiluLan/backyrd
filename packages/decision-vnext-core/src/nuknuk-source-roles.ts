@@ -61,7 +61,7 @@ export function normalizeNuknukSourceRoles(query:string,meaning:Value):Value {
         &&(!Array.isArray(meaning.bindings)||!meaning.bindings.length)){
         const goals=facts.filter(f=>object(f)&&['experience.activity','offer.kind'].includes(String(f.key))&&f.modality==='REQUIRED');
         if(goals.length===1){
-            const occupied=new Set(facts.filter(object).map(f=>f.id));
+            const occupied=new Set([...facts,...(Array.isArray(meaning.entities)?meaning.entities:[])].filter(object).map(f=>f.id));
             let id='sourceIndependentVisit';while(occupied.has(id))id+='_';
             facts.push({id,key:'participation.format',value:{text:'self_guided'},subjectIds:(goals[0] as Value).subjectIds,modality:'REQUIRED',basis:'EXPLICIT'});
         }

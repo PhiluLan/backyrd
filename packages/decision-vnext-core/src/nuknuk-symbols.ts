@@ -15,7 +15,8 @@ export function normalizeUnreferencedFactIds(meaning: ObjectValue): ObjectValue 
     if (new Set(facts.map(f=>f.id)).size === facts.length) return meaning;
     const entities=meaning.entities??[];
     if (!Array.isArray(entities) || !entities.every(e=>object(e) && typeof e.id === "string")) return meaning;
-    const occupied=new Set(entities.map(e=>(e as ObjectValue).id));
+    const uncertainties=Array.isArray(meaning.uncertainties)?meaning.uncertainties:[];
+    const occupied=new Set([...entities,...uncertainties].filter(object).map(e=>e.id));
     const normalized=facts.map((fact,index)=>{
         let id=`sourceFact${index+1}`;while(occupied.has(id))id+="_";occupied.add(id);
         return {...fact,id};
