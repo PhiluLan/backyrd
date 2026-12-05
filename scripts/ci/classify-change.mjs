@@ -196,7 +196,7 @@ export function classifyChange({ root, context, policy }) {
   // path, hash and scope from the candidate; all other authority stays on base.
   const candidateAnchor = JSON.parse(git(root, ["show", `${context.headSha}:${policy.decisionTrustAnchor}`]));
   trustAnchor.authorizedBoundedMigrations=[...(trustAnchor.authorizedBoundedMigrations??[]),
-    ...(candidateAnchor.authorizedBoundedMigrations??[]).filter(entry=>isApprovedCommunityRemoval(entry)||isApprovedMediaCleanup(entry))];
+    ...(candidateAnchor.authorizedBoundedMigrations??[]).filter(entry=>isApprovedCommunityRemoval(entry)||isApprovedMediaCleanup(entry)||isApprovedMediaCutover(entry))];
   const approvedQueryCache = candidateAnchor.authorizedBoundedMigrations?.find((entry) =>
     entry?.path === "supabase/migrations/20261003160222_decision_ai_query_cache_v1.sql"
     && entry.sha256 === "02b6a2541629fde1ec767fe9851d353fa8bd4f08c6a90bbef72033d12cf45d3b"
