@@ -4730,5 +4730,72 @@
         }
       ]
     }
+  },
+  "librarianCrossDomainRelease": {
+    "schemaVersion": "backyrd.librarian-cross-domain-release@1",
+    "status": "APPLIED_AND_VERIFIED",
+    "sourceSha": "2224128a0a5197893563ed90bb4a4bdcae6e090c",
+    "pr": 897,
+    "prRiskGateRunId": 47557670657,
+    "mainRiskGateRunId": 47558171510,
+    "certificationRunId": 47558171510,
+    "certificationProfile": "BACKEND",
+    "deploymentRunId": 47558665512,
+    "manifestHash": "bb476d89461afbd976ac9999027410656809ffe55f2229cd9913778f4ae3382b",
+    "auditHash": "dff2631e3f2a3d07e415a7087af06530a407fcb25c4979f4b5b6ba36df99f742",
+    "planHash": "ee14b1e33a97118b77cd88b6438cf9612b8f5cb2e7148501d44f5dc3fb1503d8",
+    "migrations": [],
+    "functions": [
+      {
+        "slug": "decision-admin-diagnostic",
+        "version": 110,
+        "verifyJwt": true,
+        "bundleHash": "f240fc8bc71b6151ea76576b0c8b1e1cd18072108211925c8f946d427dbfa421",
+        "sourceSetHash": "60f6ff2b277dc48badf7b99c8b6e6894a014636d3ece3824e0cf53a343331fb2",
+        "deferredCandidateSourceSetHash": null
+      },
+      {
+        "slug": "decision-v13",
+        "version": 314,
+        "verifyJwt": true,
+        "bundleHash": "057ecf22e5372de0a4b6187d6e1adb2061e78fc1f7f424ffb9885b7c45d2cdd3",
+        "sourceSetHash": "a1954568d909951d13c8121b3b3a4f8fc1c2a7348929777ab19b2d496e9be644",
+        "deferredCandidateSourceSetHash": null
+      }
+    ],
+    "preservedFunctionCount": 30,
+    "authChanged": false,
+    "bookingApplied": 0,
+    "bookingDeferred": 4,
+    "modelIdentity": {
+      "model": "nuknuk-9b-r14",
+      "adapterSha256": "b585b6cf18d6b6fdad63838ded18336d0c9dcacb52ab89e689b153c163db9edb",
+      "prefixSha256": "d7da7fbb80de6e9d91fe0a0b6268196a1d68ef9f4682a273a072f8cbb6ceaa82",
+      "staticPrefixTokens": 1952
+    },
+    "validation": {
+      "localCorePassed": 1083,
+      "existingSqlRehearsalSkipped": 1,
+      "controlledAuthoredOfferKinds": 57,
+      "approvedVisibleCatalogSpots": 449,
+      "authorizedRegionalCatalogSpots": 439,
+      "frozenModelCatalogReplayCases": 46,
+      "productionSourceInstancesMatched": 157,
+      "anonymousDecisionHttp": 401,
+      "anonymousDiagnosticHttp": 401,
+      "modelChanged": false,
+      "trainingPerformed": false,
+      "otaPublished": false,
+      "productionDecisionFixtures": 0,
+      "authenticatedPhysicalDeviceAccepted": false,
+      "allDomainBetaAcceptance": false
+    },
+    "openAcceptance": [
+      "Actual authenticated App/user-preference check after this publication.",
+      "Missing structured park calendars and room occupancy evidence.",
+      "Sparse retail catalog and missing independent-visit/booking evidence for some museums.",
+      "Bookable inventory is not established by discovery."
+    ],
+    "scope": "Cross-domain purpose ranking, verified beverage inheritance, bounded source retention, descriptive mood modality, scoped service calendars, overnight spill, check-in, novice and public-access restrictions. Typed required/excluded constraints and consent remain binding. No model/adapter/static-prefix, SQL/Auth/Booking or Mobile/OTA change. Fixture/HTTP success does not claim blanket semantic or beta acceptance."
   }
 }
