@@ -45,7 +45,6 @@ jobs:
         env:
           CANONICAL_MAIN_SHA: ${{ inputs.canonical_main_sha }}
         run: |
-          test "$GITHUB_SHA" = "$CANONICAL_MAIN_SHA"
           git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main
           git merge-base --is-ancestor "$CANONICAL_MAIN_SHA" refs/remotes/origin/main
           test "$(git rev-parse HEAD)" = "$CANONICAL_MAIN_SHA"

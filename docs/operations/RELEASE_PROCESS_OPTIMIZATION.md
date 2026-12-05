@@ -107,11 +107,15 @@ Vercel's real automatic unaffected-project skipping saves deployment quota;
 an Ignored Build Step cancellation still counts. Our root workspaces currently
 cover web/packages, while Admin/Mobile and non-workspace changes can be treated
 as global. Merely adding an ignore script cannot honestly fix the rate limit.
-The existing local Vercel API session returned HTTP 403 during this audit; no
-account setting, paid plan, Git integration or deployment trigger was changed.
+The initially expired local Vercel API session returned HTTP 403 and was then
+renewed using the official pinned CLI. A subsequent authenticated read confirmed
+`enableAffectedProjectsDeployments=true` on both backyrd-intelligence and
+backyrd-web. No account setting, paid plan, Git integration or deployment trigger
+was changed.
 Do not disable automatic production without a tested replacement publishing
-path. A workspace/lockfile consolidation and authenticated project-setting check
-must be handled explicitly; existing public-Web quota remains an external limit.
+path. A workspace/lockfile consolidation is needed to make that existing setting
+effective for the currently global paths; toggling it again cannot solve that.
+Existing public-Web quota remains a provider limit.
 See [Vercel monorepos](https://vercel.com/docs/monorepos) and the
 [quota change](https://vercel.com/changelog/skipped-monorepo-deployments-no-longer-count-against-limits).
 
