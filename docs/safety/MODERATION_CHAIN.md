@@ -1,8 +1,8 @@
 # Moderation chain hardening
 
-Status: implementation candidate; not a production or beta-safety acceptance.
+Status: core published and independently verified; not a whole-chain beta-safety acceptance.
 Class: DATABASE_PR plus affected Admin, Mobile, Web and privileged Edge checks.
-Work branch: `codex/moderation-chain-hardening`, review PR #873.
+Implementation: PR #873; production source `febeb837a22fb5d127e547e7a153e0b57baf1bef`.
 
 ## Canonical chain
 
@@ -50,13 +50,14 @@ Do not merge or release while any selected gate is failing.
 
 ## Still required before claiming the whole chain beta-ready
 
-- Final exact artifact certification and actual production acceptance; retain the
-  already-passed SQL receipt and synthetic Admin browser evidence.
+- Core artifact certification and actual production checks passed (below).
+  Retain the SQL receipt and synthetic Admin browser evidence.
 - Source-aware media publication: public Review/profile buckets currently let
   old raw URLs outlive a DB hide. Hiding metadata is not byte revocation.
 - The candidate now prevents authenticated UGC byte overwrites and key reuse
-  after deletion, including a unique-key race guard. Its SQL behavior is still
-  pending acceptance; privileged recovery and account erasure remain possible.
+  after deletion, including a unique-key race guard. Its isolated SQL allow/deny acceptance passed; live RLS and migration presence
+  are confirmed. Physical-device upload acceptance remains open; privileged
+  recovery and account erasure remain possible.
 - Public media byte revocation still needs a compatible rollout across every
   active upload/read surface before claiming complete moderation safety.
 - Comment/parent visibility and protected evidence inspection now have SQL
@@ -101,3 +102,28 @@ three selected safety handlers and requires their missing-configuration failure
 states in an isolated runtime; it makes no provider call. This change modifies
 protected artifact-control inputs, so the affected artifact certification runs
 again. The database inputs remain byte-identical and its execution is reused.
+
+## Actual production core acceptance (2026-12-05)
+
+PR #873 merged after Risk 47472724903 succeeded. Main Risk 47473697279 and
+manual PRODUCT certification 47473711629 succeeded for exact source
+`febeb837a22fb5d127e547e7a153e0b57baf1bef`. Manifest
+`9f88feb97a6ade637395745a6f47b61e51907f53fad6ecc5829c7b66e093e07a`
+was downloaded and fully verified before production run 47474623345 succeeded.
+Independent audit: `c80b20d3f2921a5909faee547c69be67ae96d64411381fdf8fdf80ca45772fd8`.
+
+Only safety-evaluate 153 and safety-image-worker/text-worker 142 changed.
+Fourteen live source files match the certified bytes. All three anonymous
+requests returned 401 without claiming jobs or calling providers. Live read-only
+checks confirm the exact migration, zero unhashed registry items, the private
+media-key ledger's RLS, denied anonymous decisions and denied authenticated
+automated-verdict writes. No deferred Booking migration applied; Context-v8
+remains 15s. Decision 310, Diagnostic 106 and Owner-mail 144 are unchanged.
+Both Main Web deployments report success. No production fixtures, provider test
+calls, training, model changes or physical-device acceptance were performed.
+
+The completed scope is archived in authority and the actual receipt lives in
+`supabase.moderationChainRelease`. Normal code-only delivery is restored. Worker
+receipts bind the newly observed immutable bundles; the older Decision/Mail,
+Context-v8, Admin and iOS receipts remain historical evidence. This does not
+activate shadow policies or assert public-media byte revocation.
