@@ -47,6 +47,20 @@ select public.finalize_review_without_media_v1('a5100000-0000-4000-8000-00000000
 select pg_temp.abuse_assert(public.safety_review_publication_status_v1('a5100000-0000-4000-8000-000000000021')->>'status'='PUBLISHED','legitimate criticism hidden');
 update public.reviews set text='Ihr seid alles Arschlöcher' where id='a5100000-0000-4000-8000-000000000021';
 select pg_temp.abuse_assert(public.safety_review_publication_status_v1('a5100000-0000-4000-8000-000000000021')->>'status'='PENDING_REVIEW','edit bypassed hold');
+-- Adding attachments keeps the hold, deduplicates the author notice and cannot
+-- let a provider job claim or release the case. Synthetic URLs never get fetched.
+insert into public.review_photos(id,review_id,url,uploaded_by) values
+ ('a5100000-0000-4000-8000-000000000070','a5100000-0000-4000-8000-000000000021','https://media.example.invalid/held.jpg','a5100000-0000-4000-8000-000000000002');
+select pg_temp.abuse_assert((select lifecycle_status='hidden' and cardinality(image_urls)=1 from public.safety_content_items where entity_type='review' and entity_id='a5100000-0000-4000-8000-000000000021'),'attachment bypassed hold');
+select pg_temp.abuse_assert((select count(*)=1 from public.safety_user_notices where metadata->>'review_id'='a5100000-0000-4000-8000-000000000021' and title='Dein Beitrag wird geprüft'),'attachment duplicated notice');
+select pg_temp.abuse_assert(not exists(select 1 from public.safety_claim_evaluation_jobs_v2('image','abuse-fixture-worker',5) j where j->>'content_item_id'=(select id::text from public.safety_content_items where entity_type='review' and entity_id='a5100000-0000-4000-8000-000000000021')),'held image job claimed');
+update public.reviews set text='Der Service war schlecht.' where id='a5100000-0000-4000-8000-000000000021';
+select pg_temp.abuse_assert(public.safety_review_publication_status_v1('a5100000-0000-4000-8000-000000000021')->>'status'='PENDING_REVIEW','clean edit self-released hold');
+select pg_temp.abuse_assert(public.safety_record_automated_evaluation_v2(
+ (select c.id from public.safety_cases c join public.safety_content_items i on i.id=c.content_item_id where i.entity_type='review' and i.entity_id='a5100000-0000-4000-8000-000000000021'),
+ (select content_hash from public.safety_content_items where entity_type='review' and entity_id='a5100000-0000-4000-8000-000000000021'),
+ '[{"signal_type":"specialized_moderation","provider":"openai","model":"synthetic-no-provider-call","flagged":false,"categories":{},"scores":{}}]',
+ '{"caseStatus":"decided","finalAction":"allow","category":"none","severity":0,"confidence":0,"reasonCodes":[]}')->>'reason'='prepublication_hold_requires_human_review','clean edit worker released hold');
 -- Another authenticated user cannot inspect this author's unpublished case.
 select set_config('request.jwt.claim.sub','a5100000-0000-4000-8000-000000000003',true);
 select set_config('request.jwt.claims','{"sub":"a5100000-0000-4000-8000-000000000003","role":"authenticated","session_id":"a5100000-0000-4000-8000-000000000003"}',true);
