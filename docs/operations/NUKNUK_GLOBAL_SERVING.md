@@ -113,22 +113,22 @@ Git maintenance growth before expanding the beta.
 ## Short App-switch result recovery — 2026-12-05
 
 The completed-result release is actually applied from Main `c11344a11be6200c8cdca1698524cb4c7a7b1a2e`:
-Decision312 and Diagnostic108, plus the service-only result-read RPC. The
+Decision 312 and Diagnostic 108, plus the service-only result-read RPC. The
 canonical backend receipt is `supabase.decisionCompletedResultRelease` in
 `delivery/production-state.json`; the preceding Review/Safety/Storage receipts
 remain intact. Original account/payload/release seals, current consent and hard
 visibility, unchanged World/event sources and original learning completion are
 checked before the original result is returned. Recovery performs no model,
 context-evaluation or learning write. R14 and its serving configuration are
-unchanged. The RPC has a3s budget; the existing context-v8 budget remains15s.
+unchanged. The RPC has a 3 s budget; the existing context-v8 budget remains 15 s.
 
-Production iOS1.1.2 update `01a24637-f212-7c32-8a4e-d63bbc0ec5ee` is publicly
-verified against its certified artifact, including all51 non-launch assets and
+Production iOS 1.1.2 update `01a24637-f212-7c32-8a4e-d63bbc0ec5ee` is publicly
+verified against its certified artifact, including all 51 non-launch assets and
 the actual Hermes bytes. The preceding full Review OTA receipt is archived as
 `mobile.completedReviewAbusePrepublicationIosRelease`. The active SQL/additive
 scopes are archived and the normal Decision-only code scope is restored; this
-receipt step does not deploy again. Existing daily media backup47510451030 was
-used under the unchanged24h workflow check; no new data export was started.
+receipt step does not deploy again. Existing daily media backup 47510451030 was
+used under the unchanged 24-hour workflow check; no new data export was started.
 
 Physical-device acceptance remains open: install the new update, issue the
 coffee request, briefly switch Apps, and verify that the original result appears
