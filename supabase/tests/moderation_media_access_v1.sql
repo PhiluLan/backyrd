@@ -135,6 +135,16 @@ select pg_temp.media_assert(not public.safety_media_is_readable_v1('spot-photos'
 select pg_temp.media_assert(not exists(select 1 from public.spots where id='a5060000-0000-4000-8000-000000000010'),'held spot directly readable');
 select pg_temp.media_assert(not (select eligible from public.distribution_trust_filter_entities_v1('spot',array['a5060000-0000-4000-8000-000000000010'::uuid],'decision')),'normal ranking bypasses moderation');
 reset role;
+select set_config('request.jwt.claim.sub','a5060000-0000-4000-8000-000000000004',true);
+select set_config('request.jwt.claims','{"role":"authenticated","sub":"a5060000-0000-4000-8000-000000000004","session_id":"a5060000-0000-4000-8000-000000000004"}',true);
+set local role authenticated;
+select pg_temp.media_assert(exists(select 1 from public.spots where id='a5060000-0000-4000-8000-000000000010'),'owner cannot manage held source');
+do $$begin
+ begin perform public.spot_detail_product_profile_v1('a5060000-0000-4000-8000-000000000010','MOBILE');raise exception 'owner bypassed public detail hold';exception when no_data_found then null;end;
+end$$;
+reset role;
+select set_config('request.jwt.claim.sub','',true);
+
 select set_config('request.jwt.claims','{"role":"service_role"}',true);
 set local role service_role;
 do $$declare branch record;begin
