@@ -32,15 +32,30 @@ begin
  from resolved r;
 end $$;
 
--- Explicitly authorized management keeps access to its own hidden source.
--- Public projections/Decision context below never inherit that management bypass.
+-- Use the existing bounded definer predicate: anon cannot execute the private
+-- admin-role helper directly, and no broad grant is added for that helper.
+create or replace function public.safety_content_is_readable_v1(p_entity_type text,p_entity_id uuid)
+returns boolean language sql stable security definer set search_path=pg_catalog,public as $$
+ select case when coalesce(public.safety_is_admin_v1(),false) then true
+  when p_entity_type='review' then p_entity_id=any(public.safety_visible_entity_ids_v1('review',array[p_entity_id]))
+  when p_entity_type='social_post' then p_entity_id=any(public.safety_visible_social_post_ids_v1(array[p_entity_id]))
+  when p_entity_type='review_comment' then auth.uid() is not null and p_entity_id=any(public.safety_visible_entity_ids_v1('review_comment',array[p_entity_id])) and exists(select 1 from public.review_comments c where c.id=p_entity_id and c.review_id=any(public.safety_visible_entity_ids_v1('review',array[c.review_id])))
+  when p_entity_type='social_comment' then auth.uid() is not null and p_entity_id=any(public.safety_visible_entity_ids_v1('social_comment',array[p_entity_id])) and exists(select 1 from public.social_comments c where c.id=p_entity_id and public.social_post_is_visible_v1(c.post_id))
+  when p_entity_type='spot' then exists(select 1 from public.spots s where s.id=p_entity_id
+    and (s.owner_id=auth.uid() or s.created_by=auth.uid() or public.safety_public_entity_visible_v2('spot',s.id)))
+  when p_entity_type='spot_photo' then exists(select 1 from public.spot_photos sp
+    where public.safety_stable_entity_uuid_v1('spot_photo',sp.id::text)=p_entity_id
+     and (sp.uploaded_by=auth.uid() or (public.safety_public_entity_visible_v2('spot',sp.spot_id)
+      and public.safety_public_entity_visible_v2('spot_photo',p_entity_id))))
+  else false end;
+$$;
+revoke all on function public.safety_content_is_readable_v1(text,uuid) from public;
+grant execute on function public.safety_content_is_readable_v1(text,uuid) to anon,authenticated,service_role;
+
 create policy spots_safety_visibility_v1 on public.spots as restrictive for select to anon,authenticated
- using(public.safety_is_admin_v1() or owner_id=auth.uid() or created_by=auth.uid()
-  or public.safety_public_entity_visible_v2('spot',id));
+ using(public.safety_content_is_readable_v1('spot',id));
 create policy spot_photos_safety_visibility_v1 on public.spot_photos as restrictive for select to anon,authenticated
- using(public.safety_is_admin_v1() or uploaded_by=auth.uid()
-  or (public.safety_public_entity_visible_v2('spot',spot_id)
-   and public.safety_public_entity_visible_v2('spot_photo',public.safety_stable_entity_uuid_v1('spot_photo',id::text))));
+ using(public.safety_content_is_readable_v1('spot_photo',public.safety_stable_entity_uuid_v1('spot_photo',id::text)));
 
 create or replace function public.backyrd_decision_vnext_product_context_v8(
   p_auth_user_id uuid,p_subject_binding_hash text,p_target_city text,p_primary_intent text,

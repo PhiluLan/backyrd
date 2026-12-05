@@ -107,7 +107,7 @@
       },
       {
         "path": "supabase/migrations/20261205041354_enforce_public_moderation_eligibility_v1.sql",
-        "sha256": "16a44c067f80c4d5ec8fca48823ff5ad37e2de50a5098e983a1991f8e76de32f"
+        "sha256": "50059e72f094678f37c7dc4eb4e1d45c8fcf3409055cdb8c83eb0c86c4c5188d"
       },
       {
         "path": "supabase/migrations/20261205052401_align_product_context_registry_versions_v1.sql",
@@ -2561,7 +2561,7 @@
       },
       {
         "path": "supabase/migrations/20261205041354_enforce_public_moderation_eligibility_v1.sql",
-        "sha256": "16a44c067f80c4d5ec8fca48823ff5ad37e2de50a5098e983a1991f8e76de32f"
+        "sha256": "50059e72f094678f37c7dc4eb4e1d45c8fcf3409055cdb8c83eb0c86c4c5188d"
       },
       {
         "path": "supabase/migrations/20261205052401_align_product_context_registry_versions_v1.sql",
