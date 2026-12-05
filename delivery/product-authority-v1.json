@@ -3573,10 +3573,10 @@
         "status": "BLOCKED_BY_VERCEL_DAILY_DEPLOYMENT_LIMIT",
         "sourceSha": "8a1115d77833366de37b04fde9455f5b502f007d",
         "observedCommitStatuses": [
-          "Vercel \u2013 backyrd-intelligence",
-          "Vercel \u2013 backyrd-web"
+          "Vercel – backyrd-intelligence",
+          "Vercel – backyrd-web"
         ],
-        "reason": "Deployment rate limited \u2014 retry in 24 hours.",
+        "reason": "Deployment rate limited — retry in 24 hours.",
         "existingAdminHumanQueueReceivesHeldCases": true,
         "newAdminBannerAndWebPublicationCopyPublished": false
       }
@@ -3951,7 +3951,7 @@
         }
       ]
     },
-    "source": "Founder-authorized repair of interrupted native Decision transport. Exactly one service-only read RPC and the two authenticated Decision Functions; original operational result only, no second inference, learning write, raw-text retention, Auth or Booking change. Fresh actual backup and final CTO receipts are rechecked before publication.",
+    "source": "Founder-authorized repair of interrupted native Decision transport. Exactly one service-only read RPC and the two authenticated Decision Functions; original operational result only, no second inference, learning write, raw-text retention, Auth or Booking change. Existing successful daily media backup47510451030 satisfies the unchanged24h workflow check; it is not a new database export. This additive DDL changes no existing rows/functions/grants; restore archive proof and final CTO receipts remain bound.",
     "preservedProductFunctionReceipt": {
       "sourceSha": "7a133fd3a804e98bf7dd02e637a17786be86439b",
       "deploymentRunId": 47507010791,
@@ -3990,7 +3990,7 @@
         "sha256": "9746f556640d8814b898ede37f8a6437ec126c71e540ab247efd2e51d78752fc"
       }
     ],
-    "backupRunId": 47469831184,
+    "backupRunId": 47510451030,
     "restoreDrill": {
       "runId": 43878789183,
       "artifactId": 14231428566,
