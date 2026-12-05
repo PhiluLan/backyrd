@@ -42,6 +42,9 @@ do $$declare v_url text;begin
  v_url:=public.safety_protected_media_url_v1('avatar_a5080000-0000-4000-8000-000000000002_cutover.jpg','profile-photos')||'&cap=synthetic';
  update public.profiles set avatar_url=v_url where id='a5080000-0000-4000-8000-000000000002';
  perform pg_temp.cut_assert((select position('&cap=' in avatar_url)=0 from public.profiles where id='a5080000-0000-4000-8000-000000000002'),'viewer capability persisted');
+ perform pg_temp.cut_assert(public.safety_media_reference_v1(v_url||'&cap=other') is null,'duplicate capability accepted');
+ begin update public.profiles set avatar_url=v_url||'&cap=other' where id='a5080000-0000-4000-8000-000000000002';raise exception 'invalid private transport persisted';exception when invalid_parameter_value then perform pg_temp.cut_assert(sqlerrm='protected_media_reference_invalid','wrong malformed-transport denial');end;
+
 end$$;
 -- Unqualified keys retain their domain bucket even in an otherwise valid alias.
 do $$declare v_payload text;v_url text;begin
@@ -90,8 +93,10 @@ set local role authenticated;
 select pg_temp.cut_assert(not public.safety_media_is_readable_v1('spot-photos','historical-review-cutover.jpg'),'expired author session can access evidence');
 reset role;
 update auth.sessions set not_after=null where user_id='a5080000-0000-4000-8000-000000000002';
-select pg_temp.cut_actor('a5080000-0000-4000-8000-000000000001');set local role authenticated;
-select public.safety_admin_decide_user_content_v2(current_setting('test.cut.case')::uuid,current_setting('test.cut.hash'),'allow',null,null,null,'Synthetischer Inhalt wurde nach Prüfung freigegeben.','Transaction-local reversal','{HUMAN_REVIEW}');
+select pg_temp.cut_actor('a5080000-0000-4000-8000-000000000002');set local role authenticated;
+select set_config('test.cut.appeal',(public.safety_submit_appeal_v1(current_setting('test.cut.case')::uuid,'context_misunderstood','Bitte den Kontext dieses synthetischen Bildbelegs erneut prüfen.')->>'appeal_id'),true);
+select pg_temp.cut_actor('a5080000-0000-4000-8000-000000000001');
+select public.safety_admin_decide_appeal_v2(current_setting('test.cut.appeal')::uuid,current_setting('test.cut.hash'),'overturned','Synthetischer Inhalt wurde nach menschlicher Einspruchsprüfung freigegeben.','allow');
 reset role;
 select pg_temp.cut_actor(null,'anon');set local role anon;
 select pg_temp.cut_assert(public.safety_media_is_readable_v1('spot-photos','historical-review-cutover.jpg'),'human reversal did not restore gateway availability');
@@ -128,12 +133,20 @@ select pg_temp.cut_assert((public.backyrd_admin_finalize_spot_photo_delete_v1(cu
 reset role;
 select pg_temp.cut_assert((select header_photo_path is null from public.spots where id='a5080000-0000-4000-8000-000000000011'),'same-image header was not cleared');
 -- Hard source deletion keeps the existing restricted audit, not public provenance.
+-- A second genuine source of the same historical image proves that a human
+-- image hold cannot be bypassed through the first, still-live Review.
+insert into public.safety_legacy_media_bindings_v1(entity_type,entity_id,bucket_id,object_path) values('review','a5080000-0000-4000-8000-000000000021','spot-photos','historical-review-cutover.jpg');
+select pg_temp.cut_actor('a5080000-0000-4000-8000-000000000002');
+insert into public.reviews(id,spot_id,user_id,text,photo_path) values('a5080000-0000-4000-8000-000000000021','a5080000-0000-4000-8000-000000000011','a5080000-0000-4000-8000-000000000002','Synthetic second historical review','historical-review-cutover.jpg');
+select set_config('test.cut.item',(select id::text from public.safety_content_items where entity_type='review' and entity_id='a5080000-0000-4000-8000-000000000021'),true);
+select set_config('test.cut.hash',(select content_hash from public.safety_content_items where id=current_setting('test.cut.item')::uuid),true);
+select set_config('test.cut.case',(select id::text from public.safety_cases where content_item_id=current_setting('test.cut.item')::uuid order by created_at desc limit 1),true);
 select pg_temp.cut_actor('a5080000-0000-4000-8000-000000000001');set local role authenticated;
 select public.safety_admin_decide_user_content_v2(current_setting('test.cut.case')::uuid,current_setting('test.cut.hash'),'remove','harassment',1,0.9,'Synthetischer Inhalt wird nach menschlicher Prüfung entfernt.','Transaction-local acceptance','{HUMAN_REVIEW}');
-select public.admin_remove_community_content_v1('review','a5080000-0000-4000-8000-000000000020','Synthetische Löschprüfung mit erhaltenem privaten Beleg.');
+select public.admin_remove_community_content_v1('review','a5080000-0000-4000-8000-000000000021','Synthetische Löschprüfung mit erhaltenem privaten Beleg.');
 select pg_temp.cut_assert(jsonb_array_length(public.safety_legacy_media_evidence_v1(current_setting('test.cut.item')::uuid,current_setting('test.cut.hash'))->'bindings')=1,'private audited evidence vanished on source deletion');
 reset role;
-select pg_temp.cut_assert(not exists(select 1 from public.safety_legacy_media_bindings_v1 where entity_type='review' and entity_id='a5080000-0000-4000-8000-000000000020'),'public compatibility binding survived source deletion');
+select pg_temp.cut_assert(not exists(select 1 from public.safety_legacy_media_bindings_v1 where entity_type='review' and entity_id='a5080000-0000-4000-8000-000000000021'),'public compatibility binding survived source deletion');
 select pg_temp.cut_actor(null,'anon');set local role anon;
 select pg_temp.cut_assert(not public.safety_media_is_readable_v1('spot-photos','historical-review-cutover.jpg'),'deleted review image public');
 reset role;

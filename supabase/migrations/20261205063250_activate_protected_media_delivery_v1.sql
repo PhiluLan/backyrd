@@ -1,5 +1,38 @@
 -- Stage C: apply only after the compatible clients and gateway are published.
 -- Source URLs remain reversible aliases; original objects and owners are retained.
+-- PostgreSQL regex repetition bounds stop at 255: validate capability length
+-- separately so valid private gateway aliases can be unwrapped and stripped.
+create or replace function public.safety_media_reference_for_origin_v1(p_value text,p_default_bucket text,p_origin text,p_allow_alias boolean default true)
+returns jsonb language plpgsql immutable security definer set search_path=pg_catalog,public as $$
+declare v_value text:=btrim(p_value);v_origin text:=p_origin;v_bucket text:=p_default_bucket;v_path text;v_match text[];v_encoded text;v_payload jsonb;v_original jsonb;
+begin
+ if v_value is null or length(v_value)=0 or length(v_value)>16000 or v_origin is null then return null;end if;
+ if p_allow_alias and left(v_value,length(v_origin||'/functions/v1/content-media?ref='))=v_origin||'/functions/v1/content-media?ref=' then
+  v_encoded:=substr(v_value,length(v_origin||'/functions/v1/content-media?ref=')+1);
+  if position('&' in v_encoded)>0 then
+   if length(substr(v_encoded,position('&' in v_encoded)))>8197 or substr(v_encoded,position('&' in v_encoded))!~'^&cap=[A-Za-z0-9_-]+$' then return null;end if;
+   v_encoded:=split_part(v_encoded,'&',1);
+  end if;
+  if length(v_encoded)>12000 or v_encoded!~'^[A-Za-z0-9_-]+$' then return null;end if;
+  v_payload:=convert_from(decode(translate(v_encoded,'-_','+/')||repeat('=',(4-length(v_encoded)%4)%4),'base64'),'UTF8')::jsonb;
+  if jsonb_typeof(v_payload)<>'array' or jsonb_array_length(v_payload)<>3 then return null;end if;
+  v_original:=public.safety_media_reference_for_origin_v1(v_payload->>2,v_payload->>0,v_origin,false);
+  if v_original is null or v_original->>0 is distinct from v_payload->>0 or v_original->>1 is distinct from v_payload->>1 then return null;end if;
+  return v_original;
+ end if;
+ if v_value~*'^https?://' then
+  if left(lower(v_value),length(v_origin))<>lower(v_origin) or substr(v_value,length(v_origin)+1,1)<>'/' then return null;end if;
+  v_match:=regexp_match(substr(v_value,length(v_origin)+1),'^/storage/v1/object/(public|sign|authenticated)/([^/]+)/([^?#]+)(\?[^#]*)?$');
+  if v_match is null then return null;end if;
+  v_bucket:=v_match[2];v_path:=public.safety_decode_media_path_v1(v_match[3]);
+ else v_path:=v_value;end if;
+ if v_bucket not in ('profile-photos','review-photos','spot-photos','social-post-media') or v_bucket is null or v_path is null or length(v_path)=0 or length(v_path)>2048
+  or v_path~'[\\:?#[:cntrl:]]' or exists(select 1 from unnest(string_to_array(v_path,'/')) part where part in ('','.','..')) then return null;end if;
+ return jsonb_build_array(v_bucket,v_path,v_value);
+exception when others then return null;
+end;$$;
+revoke all on function public.safety_media_reference_for_origin_v1(text,text,text,boolean) from public,anon,authenticated;
+
 -- Source writes never persist viewer capabilities. Unqualified object keys keep
 -- their domain bucket; an alias cannot move the same hash to another bucket.
 create or replace function public.safety_protected_media_url_v1(p_value text,p_bucket text)
@@ -7,7 +40,10 @@ returns text language plpgsql stable security definer set search_path=pg_catalog
 declare v_original text:=public.safety_original_media_reference_v1(p_value);v_ref jsonb;v_encoded text;
 begin
  v_ref:=public.safety_media_reference_v1(v_original,p_bucket);
- if v_ref is null then return p_value;end if;
+ if v_ref is null then
+  if left(p_value,length(public.safety_media_project_origin_v1()||'/functions/v1/content-media?'))=public.safety_media_project_origin_v1()||'/functions/v1/content-media?' then raise exception 'protected_media_reference_invalid' using errcode='22023';end if;
+  return p_value;
+ end if;
  v_encoded:=rtrim(translate(replace(encode(convert_to(v_ref::text,'UTF8'),'base64'),E'\n',''),'+/','-_'),'=');
  return public.safety_media_project_origin_v1()||'/functions/v1/content-media?ref='||v_encoded;
 end;$$;
@@ -15,12 +51,19 @@ revoke all on function public.safety_protected_media_url_v1(text,text) from publ
 
 -- Compatibility is limited to pre-existing, source-bound legacy Review media.
 -- Never infer Storage ownership or accept caller-supplied historical bindings.
+-- This one association was observed read-only before rollout. Freeze its source,
+-- object, path digest and historical timestamps; later user-created rows cannot
+-- acquire a privileged compatibility binding merely by referencing an old key.
 insert into public.safety_legacy_media_bindings_v1(entity_type,entity_id,bucket_id,object_path)
 select 'review',r.id,'spot-photos',ref->>1
 from public.reviews r join public.safety_content_items i on i.entity_type='review' and i.entity_id=r.id
 cross join lateral (select public.safety_media_reference_v1(r.photo_path,'spot-photos',false) ref) parsed
 join storage.objects o on o.bucket_id='spot-photos' and o.name=ref->>1
-where r.photo_path!~*'^https?://' and ref->>0='spot-photos' and r.photo_path=any(i.image_urls)
+where r.id='211f963e-d437-4e91-a24e-65a9b7e61ff7'
+ and o.id='66c5657a-e1f1-48e8-9be0-7eee9f9a326e'
+ and encode(extensions.digest(o.name,'sha256'),'hex')='d25a83527fdd2ad3d497391981bd765bdc5d5a1d4dc4be2d01f22739e2783153'
+ and r.created_at='2025-09-29T08:21:55.142956Z'::timestamptz and o.created_at='2025-09-29T08:21:54.943055Z'::timestamptz
+ and r.photo_path!~*'^https?://' and ref->>0='spot-photos' and r.photo_path=any(i.image_urls)
  and not exists(select 1 from storage.objects current_bucket where current_bucket.bucket_id='review-photos' and current_bucket.name=ref->>1)
 on conflict do nothing;
 
