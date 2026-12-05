@@ -1322,6 +1322,33 @@
         "isolatedBuiltBrowserCasesPassed": 8
       },
       "note": "Applied through the exact certified canonical Main workflow. Audit independently reproduced; live SQL function bodies match the certified migration SHA256, grants and both removal guards verified read-only. No live content removed for testing; Admin success and ordinary-user/anonymous denial tested in the isolated canonical database. No Function, Auth, model, OTA or Booking deployment. UI activates only after this backend receipt."
+    },
+    "decisionContextV8TimeoutRelease": {
+      "status": "APPLIED_AND_VERIFIED",
+      "sourceSha": "91802b47f732e2bf343044805ba9dbbb68fec2ff",
+      "certificationRunId": 47461858615,
+      "deploymentRunId": 47462814292,
+      "manifestHash": "939664c80f53fe99cc88cf7944bc3541f1d21b11e9cc97e028e4e03846a11c0e",
+      "auditHash": "f89ae2057428771e040903fb01ae2ea4131afb82c3c2b627bbceb6bafe52e281",
+      "migrations": [
+        {
+          "path": "supabase/migrations/20261205010631_decision_context_v8_timeout_budget_v1.sql",
+          "sha256": "32f51fa1752ab567b4b7f5c2f988c6947cbe01df129466c6298258ceb5c5ce83"
+        }
+      ],
+      "verification": {
+        "liveBudget": "15s",
+        "bodySha256": "053544756beebccb9b7a722e9b9e4bd78bd53d1f3f96468900468d441121f319",
+        "bodyUnchanged": true,
+        "grantsOwnerAndRoleLimitsUnchanged": true,
+        "functionDeployments": 0,
+        "authChanges": false,
+        "deferredBookingCount": 4,
+        "isolatedRestChecksPassed": 5,
+        "canonicalDatabaseAcceptancePassed": true,
+        "authenticatedConsumerReplayVerified": false
+      },
+      "scope": "Existing outer context-v8 function statement timeout only; no body, grant, role-wide, model, adapter, prompt or ranking change."
     }
   },
   "mobile": {

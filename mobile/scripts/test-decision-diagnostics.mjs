@@ -65,7 +65,9 @@ test('technical failures offer manual recovery and never blame a clear wish',()=
  }
  assert.match(userFacingError({code:'decision_nuknuk_busy'}),/viel los/);
  assert.match(userFacingError({code:'decision_request_timeout'}),/zu lange/);
- assert.match(userFacingError({code:'decision_service_unavailable'}),/nicht erreichbar/);
+ for(const code of ['decision_service_unavailable','decision_single_route_unavailable']) {
+  const recovery=decisionFailureRecovery({code});assert.match(recovery.message,/Bei der Suche hat’s gerade gehakt/);assert.doesNotMatch(recovery.message,/NukNuk.*nicht erreichbar/);assert.equal(recovery.action,'RETRY');
+ }
  const unsupported=decisionFailureRecovery({code:'decision_unsupported_capability'});assert.equal(unsupported.action,'EDIT');assert.equal(unsupported.label,'Wunsch anpassen');
  assert.equal(decisionFailureRecovery(new Error('untrusted random provider text')),null);
 });

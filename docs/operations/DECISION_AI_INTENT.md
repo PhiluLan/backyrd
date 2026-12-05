@@ -362,3 +362,14 @@ catalog or model is used. The proof does not establish a faster catalog query or
 physical-device acceptance. Rollback is a forward migration resetting only the
 v8 timeout and reloading schema metadata. Actual deployment and live identity
 verification are recorded separately in the release receipt.
+
+The timeout-only repair was applied from Main `91802b47` by Production run
+`47462814292`, certified by `47461858615`. Independent audit
+`f89ae2057428771e040903fb01ae2ea4131afb82c3c2b627bbceb6bafe52e281`
+passed; the live v8 timeout is 15s, with identical body/owner/ACL and unchanged
+global role limits. Decision 310, Diagnostic 106 and Owner mail 144 were preserved.
+`supabase.decisionContextV8TimeoutRelease` records the real receipt. The exact
+SQL scope is archived and the prior code-only scope restored; Booking stays
+deferred. The App generic-error copy is delivered separately, without claiming
+that every unavailable search is a model outage. Physical-device acceptance
+and a new authenticated user Decision are not implied by the SQL audit.
