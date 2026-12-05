@@ -10,7 +10,7 @@ import { NOV14_ADMIN_MIGRATIONS, NOV16_EAT_MIGRATIONS } from "./preapplied-admin
 import { moodLearningAppliedReceipt, nuknukFailureAppliedReceipt, spotKnowledgeAppliedReceipt, adminFeedbackInboxAppliedReceipt, DECISION_FEEDBACK_IDENTITY_SCOPE, DECISION_FEEDBACK_IDENTITY_MIGRATION, decisionFeedbackIdentityAppliedReceipt, nuknukActivityAppliedReceipt, scopeNuknukActivityMigrations, analyticsPageviewsAppliedReceipt, scopeAnalyticsPageviewsMigrations, ANALYTICS_PAGEVIEWS_MIGRATION, spotSearchFreshnessAppliedReceipt, baselPlaceSourcesAppliedReceipt, baselOvertureAppliedReceipt, worldResearchBatchesAppliedReceipt, baselPlaceImportCreateAppliedReceipt, spotCategoryApprovalAppliedReceipt, spotCrawlerAppliedReceipt, crawlerApprovalAppliedReceipt, crawlerBasicsAppliedReceipt, crawlerShortlistAppliedReceipt, crawlerVisitAppliedReceipt, decisionContextTimeoutAppliedReceipt, decisionProductFeedbackAppliedReceipt } from "./isolated-research-migration.mjs";
 import { betaSocialAppliedReceipt, scopeBetaSocialMigrations, BETA_SOCIAL_FUNCTIONS, ANALYTICS_PRIVACY_REPAIR_MIGRATION, analyticsPrivacyAppliedReceipt, betaSecurityAppliedReceipt, scopeBetaSecurityMigrations, seasonalEventAppliedReceipt, scopeSeasonalEventMigrations, regionalDecisionAppliedReceipt, scopeRegionalDecisionMigrations, AREA_RESERVATION_MIGRATION, areaReservationAppliedReceipt, ADMIN_CATEGORY_MIGRATION, adminCategoryAppliedReceipt, researchAppliedReceipt, scopeResearchMigrations, scopeVoltaMigrations, voltaAppliedReceipt, RESEARCH_SAFETY_MIGRATION, RESEARCH_RHASSOUL_MIGRATION, researchRhassoulAppliedReceipt, RESEARCH_SAFETY_DEFERRED_FUNCTION_CHANGES } from "./isolated-research-migration.mjs";
 
-import { moderationChainAppliedReceipt, validateModerationFunctionBinding, contextV8TimeoutAppliedReceipt, communityContentAppliedReceipt, adminProfileAppliedReceipt, scopeBetaFeedbackMigrations, betaFeedbackAppliedReceipt } from './nuknuk-beta-feedback-release.mjs';
+import { moderationMediaAppliedReceipt, moderationChainAppliedReceipt, validateModerationFunctionBinding, contextV8TimeoutAppliedReceipt, communityContentAppliedReceipt, adminProfileAppliedReceipt, scopeBetaFeedbackMigrations, betaFeedbackAppliedReceipt } from './nuknuk-beta-feedback-release.mjs';
 
 const sha256 = (value) => createHash("sha256").update(value).digest("hex");
 const HASH = /^[0-9a-f]{64}$/;
@@ -645,6 +645,10 @@ export const buildProductionPlan = ({ repo, baseSha, headSha }) => {
     try{git(repo,["merge-base","--is-ancestor",source,headSha]);return true;}catch{return false;}
   });
   if(appliedModerationChain)for(const m of appliedModerationChain.migrations)preappliedPaths.add(m.path);
+  const appliedModerationMedia=moderationMediaAppliedReceipt(state,head.read,source=>{
+    try{git(repo,["merge-base","--is-ancestor",source,headSha]);return true;}catch{return false;}
+  });
+  if(appliedModerationMedia)for(const m of appliedModerationMedia.migrations)preappliedPaths.add(m.path);
   const appliedContextV8Timeout=contextV8TimeoutAppliedReceipt(state,head.read,source=>{try{git(repo,["merge-base","--is-ancestor",source,headSha]);return true;}catch{return false;}});
   for(const migration of appliedContextV8Timeout?.migrations??[])preappliedPaths.add(migration.path);
   const allPending = migrations.filter((entry) => !preappliedPaths.has(entry.path));
@@ -842,7 +846,7 @@ export const buildProductionPlan = ({ repo, baseSha, headSha }) => {
     appliedCrawlerApproval,
     appliedCrawlerBasics,
     appliedCrawlerShortlist,
-    appliedCrawlerVisit, appliedDecisionContextTimeout, appliedDecisionProductFeedback, appliedDecisionFeedbackIdentity, appliedAdminFeedbackInbox, appliedSpotKnowledge, appliedBetaFeedback, appliedNuknukFailure, appliedMoodLearning, appliedContextV8Timeout, appliedModerationChain,
+    appliedCrawlerVisit, appliedDecisionContextTimeout, appliedDecisionProductFeedback, appliedDecisionFeedbackIdentity, appliedAdminFeedbackInbox, appliedSpotKnowledge, appliedBetaFeedback, appliedNuknukFailure, appliedMoodLearning, appliedContextV8Timeout, appliedModerationChain, appliedModerationMedia,
     appliedSeasonalEvent,
     appliedAreaReservation,
     isolatedResearchScope: isolatedResearchScope ?? null,

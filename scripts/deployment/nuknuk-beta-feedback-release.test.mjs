@@ -177,3 +177,17 @@ test('media preparation is limited to its exact preparation migrations and sourc
  for(const patch of [{verifyJwt:true},{sourceSetHash:'b'.repeat(64)},{slug:'another'}])assert.throws(()=>validateModerationFunctionBinding(candidate,[{...functions[0],...patch}]),/binding_invalid/);
  for(const mutate of [v=>v.pending.push(BETA_FEEDBACK_MIGRATIONS[0]),v=>v.deployFunctions.push('decision-v13'),v=>v.authDeploy=true,v=>v.scope.restoreDrill={},v=>v.scope.executionAuthorized=true]){const value=input();mutate(value);assert.throws(()=>scopeBetaFeedbackMigrations(value),/delivery_scope_invalid/);}
 });
+
+ test('applied media preparation receipts bind all immutable migrations and canonical lineage',async()=>{
+  const {MODERATION_MEDIA_MIGRATIONS,moderationMediaAppliedReceipt}=await import('./nuknuk-beta-feedback-release.mjs');
+  const read=path=>readFileSync(new URL('../../'+path,import.meta.url));
+  const receipt={status:'APPLIED_AND_VERIFIED',migrations:MODERATION_MEDIA_MIGRATIONS,sourceSha:'c'.repeat(40),deploymentRunId:1,manifestHash:'d'.repeat(64)};
+  const state=()=>({supabase:{moderationMediaPreparationRelease:structuredClone(receipt)}});
+  assert.equal(moderationMediaAppliedReceipt({},read,()=>true),null);
+  assert.deepEqual(moderationMediaAppliedReceipt(state(),read,()=>true),receipt);
+  for(const mutate of [r=>r.migrations.pop(),r=>r.migrations[0].sha256='0'.repeat(64),r=>r.status='PENDING',r=>r.sourceSha='bad',r=>r.deploymentRunId=0,r=>r.manifestHash='bad']){
+   const value=state();mutate(value.supabase.moderationMediaPreparationRelease);assert.throws(()=>moderationMediaAppliedReceipt(value,read,()=>true),/applied_receipt_invalid/);
+  }
+  assert.throws(()=>moderationMediaAppliedReceipt(state(),read,()=>false),/applied_receipt_invalid/);
+  assert.throws(()=>moderationMediaAppliedReceipt(state(),()=>Buffer.from('changed bytes'),()=>true),/applied_receipt_invalid/);
+ });

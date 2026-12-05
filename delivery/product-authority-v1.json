@@ -102,16 +102,8 @@
     "projectRef": "hjgcrrzfjchzqoegcywn",
     "migrations": [
       {
-        "path": "supabase/migrations/20261205035556_protect_moderated_media_access_v1.sql",
-        "sha256": "dd236a57ee3117c0058c7b5f294a82da9b106681a0b5eb5b728fe937f191b9f6"
-      },
-      {
-        "path": "supabase/migrations/20261205041354_enforce_public_moderation_eligibility_v1.sql",
-        "sha256": "50059e72f094678f37c7dc4eb4e1d45c8fcf3409055cdb8c83eb0c86c4c5188d"
-      },
-      {
-        "path": "supabase/migrations/20261205052401_align_product_context_registry_versions_v1.sql",
-        "sha256": "e8a6ae541e2f0bb54e9f6e15dd3bf16686e7df508e925bf9763b4b4f3d1984a7"
+        "path": "supabase/migrations/20261205010631_decision_context_v8_timeout_budget_v1.sql",
+        "sha256": "32f51fa1752ab567b4b7f5c2f988c6947cbe01df129466c6298258ceb5c5ce83"
       }
     ],
     "executionAuthorized": false,
@@ -2415,7 +2407,25 @@
       ]
     }
   },
-  "moderationMediaDeliveryScope": {
+  "completedModerationMediaPriorAdditiveScope": {
+    "contractVersion": "backyrd.product-v1-additive-migration-scope@1.0",
+    "projectRef": "hjgcrrzfjchzqoegcywn",
+    "migrations": [
+      {
+        "path": "supabase/migrations/20261205010631_decision_context_v8_timeout_budget_v1.sql",
+        "sha256": "32f51fa1752ab567b4b7f5c2f988c6947cbe01df129466c6298258ceb5c5ce83"
+      }
+    ],
+    "executionAuthorized": false,
+    "restoreDrillStatus": "ISOLATED_DATABASE_AND_MEDIA_RESTORE_PASS",
+    "guaranteedDatabaseRollback": false,
+    "restoreDrillReceipt": {
+      "runId": 43878789183,
+      "artifactId": 14231428566,
+      "artifactDigest": "sha256:05df22f9723963b1cf7d0861bfed98154da461ab90405ed79a9ec1ce145323af"
+    }
+  },
+  "completedModerationMediaPreparationDeliveryScope": {
     "contractVersion": "backyrd.moderation-media-preparation-scope@1.0",
     "functions": [
       "content-media"
@@ -2569,13 +2579,21 @@
       }
     ]
   },
-  "completedModerationMediaPriorAdditiveScope": {
+  "completedModerationMediaPreparationAdditiveScope": {
     "contractVersion": "backyrd.product-v1-additive-migration-scope@1.0",
     "projectRef": "hjgcrrzfjchzqoegcywn",
     "migrations": [
       {
-        "path": "supabase/migrations/20261205010631_decision_context_v8_timeout_budget_v1.sql",
-        "sha256": "32f51fa1752ab567b4b7f5c2f988c6947cbe01df129466c6298258ceb5c5ce83"
+        "path": "supabase/migrations/20261205035556_protect_moderated_media_access_v1.sql",
+        "sha256": "dd236a57ee3117c0058c7b5f294a82da9b106681a0b5eb5b728fe937f191b9f6"
+      },
+      {
+        "path": "supabase/migrations/20261205041354_enforce_public_moderation_eligibility_v1.sql",
+        "sha256": "50059e72f094678f37c7dc4eb4e1d45c8fcf3409055cdb8c83eb0c86c4c5188d"
+      },
+      {
+        "path": "supabase/migrations/20261205052401_align_product_context_registry_versions_v1.sql",
+        "sha256": "e8a6ae541e2f0bb54e9f6e15dd3bf16686e7df508e925bf9763b4b4f3d1984a7"
       }
     ],
     "executionAuthorized": false,
@@ -2585,6 +2603,124 @@
       "runId": 43878789183,
       "artifactId": 14231428566,
       "artifactDigest": "sha256:05df22f9723963b1cf7d0861bfed98154da461ab90405ed79a9ec1ce145323af"
+    }
+  },
+  "codeOnlyDeliveryScope": {
+    "contractVersion": "backyrd.code-only-delivery-scope@1.0",
+    "functions": [
+      "decision-admin-diagnostic",
+      "decision-v13"
+    ],
+    "deferredMigrations": [
+      {
+        "path": "supabase/migrations/20261020184245_booking_restaurant_service_lifecycle_v1.sql",
+        "sha256": "281f102648d780ec6e4ca4fad8a22929747767f656a517288430ec1cfc3388b9"
+      },
+      {
+        "path": "supabase/migrations/20261020185443_booking_reservation_amendments_v1.sql",
+        "sha256": "23ec32e5ccac1f445ca143dd93e34b631bc939eacffb91538e37793b5c1300bc"
+      },
+      {
+        "path": "supabase/migrations/20261020192107_booking_restaurant_walk_ins_v1.sql",
+        "sha256": "69d98e0afa071cc4c531f3743d5fb79084b84cd7d8e324dfc3968b74cdc71bb2"
+      },
+      {
+        "path": "supabase/migrations/20261020195933_booking_restaurant_table_layout_v1.sql",
+        "sha256": "7451adfe549f187623ab51be089d3ddc7554764b125903454d564acac4a1505d"
+      }
+    ],
+    "existingFunctionReceipt": {
+      "sourceSha": "422803e03b910db1770b7a44be1ea78f09a3e0bd",
+      "deploymentRunId": 42385325625,
+      "functions": [
+        {
+          "slug": "decision-north-star-internal",
+          "version": 124,
+          "bundleHash": "ac4ac51b808d058bac3fe752722e7e372299458fd422dfd0f18bc989afcf13ae",
+          "sourceSetHash": "4458bfacc04a503632ff7cdde68be72457add562a4df3b0dffaca7f347a0f59d"
+        },
+        {
+          "slug": "weather-context",
+          "version": 1,
+          "bundleHash": "46e3d05a890d0dcdad797a9a6e2024839142173b0197ccb9650513a1166096be",
+          "sourceSetHash": "f832c85b99821d14075b3999c430145694854a8f8974b7e4dfceaa1401bdc904"
+        }
+      ]
+    },
+    "researchWorkerReceipt": {
+      "sourceSha": "febeb837a22fb5d127e547e7a153e0b57baf1bef",
+      "deploymentRunId": 47474623345,
+      "functions": [
+        {
+          "slug": "decision-engine-worker",
+          "version": 189,
+          "verifyJwt": true,
+          "bundleHash": "7834afce51a99c2d5efe74e8df12eb5d307a9baf76186954f1aaa7060cf326d9",
+          "sourceSetHash": "5ea6897d8786c5b424b41e6e73cf3bdf4819958e951615632a9f499abddd7a3f",
+          "deferredCandidateSourceSetHash": null
+        },
+        {
+          "slug": "safety-image-worker",
+          "version": 142,
+          "verifyJwt": false,
+          "bundleHash": "6b80d89f1ecfae31b7c38baa509cf9ba1bd6f775f35394f9347cdf8d97cbd2c7",
+          "sourceSetHash": "5ab6020fe629a59204f8a44b28e9476a9ba2a5874f624449d27d9a0181102535",
+          "deferredCandidateSourceSetHash": null
+        },
+        {
+          "slug": "safety-text-worker",
+          "version": 142,
+          "verifyJwt": false,
+          "bundleHash": "ed5e0938ab158cf4bf55c677550822158e91fac334e1fab0c85e1d765230ccf4",
+          "sourceSetHash": "2c4168cb52feee17cac2ccc1c483fa9b5bb8c0e41e5b3981adae265d95d7718e",
+          "deferredCandidateSourceSetHash": null
+        }
+      ]
+    },
+    "decisionFunctionReceipt": {
+      "sourceSha": "d60f92ecb94fa78e7b27ee39d173170004040d73",
+      "deploymentRunId": 46416922376,
+      "functions": [
+        {
+          "slug": "generate-data-export",
+          "version": 137,
+          "verifyJwt": true,
+          "bundleHash": "97bf828322a9e71193c405edb5a234fc3ce3acda337c29d6a2dbccb057873a57",
+          "sourceSetHash": "1ee4a9ae3bc8a2392d116dcf4016161ba8a44dfc22120aaacd47971bf1e87aa8",
+          "deferredCandidateSourceSetHash": null
+        }
+      ]
+    },
+    "source": "Preparation release 47488653606 is applied and verified. Preserve content-media 1, Safety 153/142/142, Decision 310/106 and Mail 144; no media privacy or key cutover. Global baseline remains unchanged across four deferred Booking migrations.",
+    "preservedProductFunctionReceipt": {
+      "sourceSha": "9d3ae406821eaa7da542a9c31c10c19751aef40c",
+      "deploymentRunId": 47488653606,
+      "functions": [
+        {
+          "slug": "safety-evaluate",
+          "version": 153,
+          "verifyJwt": true,
+          "bundleHash": "0a4b523bdb17deabecc931956fae633b1c41ff95c7239fcfb7349d481297398d",
+          "sourceSetHash": "963c3788604333c5b1541bf1d2dbfa8e5c571c7e37773c7dbdf33e57d5cf4d3c",
+          "deferredCandidateSourceSetHash": null
+        },
+        {
+          "slug": "send-spot-claim-approved-email",
+          "version": 144,
+          "verifyJwt": true,
+          "bundleHash": "64112e17a6c2a97a7d657c8df7935f098e4e4d1d8580dd09b559273635acf631",
+          "sourceSetHash": "033601120f20be073b9b9b064a76bb58d02cacd98637f137eef3739ab69394a0",
+          "deferredCandidateSourceSetHash": null
+        },
+        {
+          "slug": "content-media",
+          "version": 1,
+          "verifyJwt": false,
+          "bundleHash": "f352ca12c8223e8ef1026b9fd0897966f70097f64c77efe1f6aa31dcfc7b6949",
+          "sourceSetHash": "2a6a0fe1328dbb28a175fbaf1fefd892d58fdb34c229dc748efa0281cdb6fa22",
+          "deferredCandidateSourceSetHash": null
+        }
+      ]
     }
   }
 }
