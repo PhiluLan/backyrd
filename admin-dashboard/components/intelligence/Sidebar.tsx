@@ -1,5 +1,6 @@
 "use client";
 
+import { ModerationBell } from "@/components/moderation/ModerationBell";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Fragment, useEffect, useState } from "react";
@@ -13,7 +14,7 @@ const navigationItems: NavigationItem[] = [
   {href:"/events",label:"Events",icon:"◷",paths:["/events"],children:[["/events","Alle Events"],["/events/new","Event anlegen"],["/events/seasonal","Saisonale Events"]]},
   {href:"/nuknuk",label:"Decision & NukNuk",icon:"✦",paths:["/nuknuk","/decision-diagnostics","/feedback"],children:[["/nuknuk","Anfragen & Status"],["/feedback","Produkt-Feedback"],["/decision-diagnostics","Anfrage testen"]]},
   {href:"/users",label:"Menschen & Owner",icon:"◎",paths:["/users","/user-intelligence","/claims","/partners"],children:[["/users","Nutzer"],["/claims","Owner-Anfragen"],["/partners","Owner & Spots"],["/user-intelligence","Geschmack & Lernsignale"],["/users/invite","Konto einladen"]]},
-  {href:"/safety-integrity",label:"Moderation",icon:"!",paths:["/safety-integrity","/trust-moderation","/reviews","/moments"],children:[["/safety-integrity","Meldungen & Fälle"],["/trust-moderation","Owner-Änderungen"],["/reviews","Reviews"],["/moments","Momente"],["/safety-integrity/overview","Bearbeitungsqualität"],["/safety-integrity/enforcement","Kontomaßnahmen"]]},
+  {href:"/safety-integrity",label:"Moderation",icon:"!",paths:["/safety-integrity","/trust-moderation","/reviews","/moments"],children:[["/safety-integrity","Offene Aufgaben"],["/trust-moderation","Owner-Änderungen"],["/reviews","Reviews"],["/moments","Momente"],["/safety-integrity/overview","Bearbeitungsqualität"],["/safety-integrity/enforcement","Kontomaßnahmen"]]},
   {href:"/growth",label:"Analytics",icon:"↗",paths:["/growth"],children:[["/growth","Nutzung & Messabdeckung"],["/growth/pages","Seiten & Screens"],["/growth/seo","Website & SEO"]]},
   {href:"/system",label:"System & Einstellungen",icon:"⚙",paths:["/system","/founder","/errors","/founder/operations","/founder/engineering","/privacy","/moods","/taxonomy","/reference-locations","/spots/presentation","/decision"],children:[["/founder","Product-Betrieb"],["/system","App-Telemetrie"],["/errors","Fehler"],["/founder/operations","Betriebswerte"],["/founder/engineering","Entwicklung"],["/privacy","Datenschutz & Recht"],["/moods","Mood-Begriffe"],["/taxonomy","Kategorien"],["/reference-locations","Referenzorte & Nähe"],["/spots/presentation","Spot-Darstellung"],["/decision","Decision-Archiv"]]},
 ];
@@ -106,7 +107,7 @@ export function IntelligenceSidebar() {
           </div>
         </Link>
 
-        <button
+        <div className="admin-mobileActions"><ModerationBell /><button
           type="button"
           className="bi-mobileMenuButton"
           aria-label={mobileOpen ? "Menü schließen" : "Menü öffnen"}
@@ -116,7 +117,7 @@ export function IntelligenceSidebar() {
           <span />
           <span />
           <span />
-        </button>
+        </button></div>
       </header>
 
       <nav className="bi-mobileQuickNav" aria-label="Schnellnavigation">

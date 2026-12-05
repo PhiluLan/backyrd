@@ -280,3 +280,16 @@ test('Review abuse release applies one immutable SQL, preserves other domains an
  assert.throws(()=>applied({supabase:{reviewAbusePrepublicationRelease:receipt}},read,()=>false),/receipt_invalid/);assert.throws(()=>applied({supabase:{reviewAbusePrepublicationRelease:receipt}},()=>Buffer.from('changed'),()=>true),/receipt_invalid/);
  const active=authority.reviewAbusePrepublicationDeliveryScope;if(active){assert.deepEqual(active.migrations,SQL);assert.deepEqual(authority.additiveProductMigrationScope.migrations,SQL);}
 });
+
+test('moderation inbox release binds one read migration and prohibits runtime/Auth or extra SQL',async()=>{
+ const {MODERATION_INBOX_SCOPE,MODERATION_INBOX_MIGRATIONS:SQL,moderationInboxAppliedReceipt}=await import('./nuknuk-beta-feedback-release.mjs');
+ const input=()=>({scope:{...structuredClone(scope),contractVersion:MODERATION_INBOX_SCOPE,migrations:SQL,functions:[]},baseSha:scope.baseSha,pending:[...DEFERRED_BOOKING_MIGRATIONS,...SQL],deployFunctions:[],authDeploy:false,retiredFunctions:[]});
+ assert.deepEqual(scopeBetaFeedbackMigrations(input()).pendingMigrations,SQL);
+ for(const change of [v=>v.deployFunctions.push('decision-v13'),v=>v.authDeploy=true,v=>v.pending.push(BETA_FEEDBACK_MIGRATIONS[0]),v=>v.pending.pop(),v=>v.scope.migrations=[{...SQL[0],sha256:'0'.repeat(64)}]]){const v=input();change(v);assert.throws(()=>scopeBetaFeedbackMigrations(v),/delivery_scope_invalid/);}
+ const read=path=>readFileSync(new URL('../../'+path,import.meta.url));
+ const receipt={status:'APPLIED_AND_VERIFIED',migrations:SQL,sourceSha:'a'.repeat(40),deploymentRunId:1,manifestHash:'b'.repeat(64)};
+ assert.equal(moderationInboxAppliedReceipt({},read,()=>true),null);
+ assert.deepEqual(moderationInboxAppliedReceipt({supabase:{adminModerationInboxRelease:receipt}},read,()=>true),receipt);
+ assert.throws(()=>moderationInboxAppliedReceipt({supabase:{adminModerationInboxRelease:receipt}},read,()=>false),/applied_receipt_invalid/);
+ assert.throws(()=>moderationInboxAppliedReceipt({supabase:{adminModerationInboxRelease:receipt}},()=>Buffer.from('changed'),()=>true),/applied_receipt_invalid/);
+});

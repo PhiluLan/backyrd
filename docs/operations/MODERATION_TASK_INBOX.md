@@ -1,0 +1,13 @@
+# Admin moderation task inbox
+
+The canonical `/safety-integrity` route is a work queue, not a stream of every automatic assessment. Open appeals take precedence over their original case; the case detail shows the author's statement and an explicit appeal decision. Content and report tasks use the existing snapshot-bound human-decision RPCs. Integrity signals remain evidence, never proof or an account sanction.
+
+`safety_admin_task_inbox_v1` is a read-only, authenticated Admin-only RPC. Filtering, exact totals and stable pagination run on the server; the notification bell uses its count-only mode without content previews. Counts refresh on visible-page intervals, focus, navigation and confirmed moderation mutations. They represent open work, not unread notifications. A failed fetch is unknown, never zero.
+
+Harmless automatically allowed items are excluded from human work and decision history. Contradictory or failed automatic assessments remain explicitly visible in “Automatische Prüfprobleme”; no case is silently resolved, deleted or reclassified as proven abuse. Orphaned reports against final decisions are in that technical lane until their association/closure is clarified. Reports attached to an open case appear as that case's evidence, not duplicate tasks. User appeals replace the original case task until resolved.
+
+Open tasks, completed decisions and technical problems have separate views. Card previews are bounded to 280 characters and do not contain private image URLs. Full text, report context and protected media remain on the authorized canonical detail screen. Appeals require an explicit outcome and meaningful reason, the current content hash and fully loaded image evidence. An unconfirmed write requires a reload before another attempt. A completed case does not offer a second ordinary decision.
+
+Acceptance covers isolated SQL authorization (Admin allowed, ordinary user and anonymous denied), real hold/removal/appeal flow, clean-profile exclusion, duplicate report/case prevention, technical-state visibility and complete pagination. Built-browser journeys exercise 320/390/1280px, bell, appeal acceptance/history and failed reads/writes; existing media/snapshot checks remain mandatory. These synthetic checks do not claim a physical iPhone or authenticated production acceptance.
+
+Release scope: exactly the inbox read RPC migration and Admin UI, no enforcement-policy, model, prompt, function, Auth, Booking or mobile OTA changes. Roll back the UI through the prior certified deployment; the additive read RPC can remain unused. Production schema changes follow the manual exact-Main workflow.
