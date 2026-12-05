@@ -274,7 +274,7 @@
       "deferredMigrationCount": 4,
       "authChanged": false,
       "adminDiagnosticQuotaApplied": false,
-      "note": "Audited code-only release of Decision v218 and Admin diagnostic v13. Global shipped SQL baseline stays unchanged because four Booking migrations remain deferred. Real authenticated diagnostic confirms Volta Br\u00e4u and Alchemist with no unknown or failed mandatory facts. No learning or Spot writes. Admin test quota and calendar expiry removed; JWT/Admin/runtime controls remain. Presentation follow-up: selected-offer reason labels Volta offer as F\u00fchrung, which is not a suitable bar recommendation explanation."
+      "note": "Audited code-only release of Decision v218 and Admin diagnostic v13. Global shipped SQL baseline stays unchanged because four Booking migrations remain deferred. Real authenticated diagnostic confirms Volta Bräu and Alchemist with no unknown or failed mandatory facts. No learning or Spot writes. Admin test quota and calendar expiry removed; JWT/Admin/runtime controls remain. Presentation follow-up: selected-offer reason labels Volta offer as Führung, which is not a suitable bar recommendation explanation."
     },
     "regionalDecisionRelease": {
       "status": "APPLIED_AND_VERIFIED",
@@ -1349,6 +1349,65 @@
         "authenticatedConsumerReplayVerified": false
       },
       "scope": "Existing outer context-v8 function statement timeout only; no body, grant, role-wide, model, adapter, prompt or ranking change."
+    },
+    "moderationChainRelease": {
+      "status": "APPLIED_AND_VERIFIED",
+      "sourceSha": "febeb837a22fb5d127e547e7a153e0b57baf1bef",
+      "certificationRunId": 47473711629,
+      "deploymentRunId": 47474623345,
+      "manifestHash": "9f88feb97a6ade637395745a6f47b61e51907f53fad6ecc5829c7b66e093e07a",
+      "auditHash": "c80b20d3f2921a5909faee547c69be67ae96d64411381fdf8fdf80ca45772fd8",
+      "migrations": [
+        {
+          "path": "supabase/migrations/20261205011234_harden_moderation_chain_v1.sql",
+          "sha256": "7d9969607467b59c161460eff6fdceb0474328fce1e034bc08155204a1a817fe"
+        }
+      ],
+      "functions": [
+        {
+          "slug": "safety-evaluate",
+          "version": 153,
+          "verifyJwt": true,
+          "bundleHash": "0a4b523bdb17deabecc931956fae633b1c41ff95c7239fcfb7349d481297398d",
+          "sourceSetHash": "963c3788604333c5b1541bf1d2dbfa8e5c571c7e37773c7dbdf33e57d5cf4d3c",
+          "deferredCandidateSourceSetHash": null
+        },
+        {
+          "slug": "safety-image-worker",
+          "version": 142,
+          "verifyJwt": false,
+          "bundleHash": "6b80d89f1ecfae31b7c38baa509cf9ba1bd6f775f35394f9347cdf8d97cbd2c7",
+          "sourceSetHash": "5ab6020fe629a59204f8a44b28e9476a9ba2a5874f624449d27d9a0181102535",
+          "deferredCandidateSourceSetHash": null
+        },
+        {
+          "slug": "safety-text-worker",
+          "version": 142,
+          "verifyJwt": false,
+          "bundleHash": "ed5e0938ab158cf4bf55c677550822158e91fac334e1fab0c85e1d765230ccf4",
+          "sourceSetHash": "2c4168cb52feee17cac2ccc1c483fa9b5bb8c0e41e5b3981adae265d95d7718e",
+          "deferredCandidateSourceSetHash": null
+        }
+      ],
+      "verification": {
+        "canonicalDatabaseAcceptancePassed": true,
+        "canonicalDatabaseReceiptHash": "4144b64468d85632a6944f80878852f8722f0ed366e9f691f8cd26800dcc853b",
+        "liveSourceFilesByteMatched": 14,
+        "anonymousEndpointsDenied": 3,
+        "unhashedRegistryItems": 0,
+        "mediaLedgerRlsEnabled": true,
+        "anonCanDecide": false,
+        "authenticatedCanAutomaticallyRecord": false,
+        "authChanges": false,
+        "deferredBookingApplied": 0,
+        "contextV8BudgetUnchanged": "15s",
+        "providerTestCallsCreated": 0,
+        "productionFixturesCreated": 0,
+        "physicalDeviceVerified": false,
+        "publicMediaRevocationVerified": false,
+        "wholeChainBetaAcceptance": false
+      },
+      "scope": "Snapshot-bound moderation, owned worker leases, human overrides and appeals, protected evidence and cross-surface metadata visibility. Existing shadow policy unchanged; public media byte revocation and remaining live-device/identity/Owner acceptance remain open."
     }
   },
   "mobile": {
