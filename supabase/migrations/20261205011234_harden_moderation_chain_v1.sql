@@ -455,14 +455,7 @@ begin
       'under_review'
     );
 
-  if p_action<>'allow' and v_item.actor_user_id is not null then
-    insert into public.safety_user_notices(user_id,case_id,notice_type,title,body,action_label,action_path,metadata)
-    values(v_item.actor_user_id,p_case_id,'information',
-      case p_action when 'remove' then 'Dein Inhalt wurde entfernt' when 'temporary_hide' then 'Dein Inhalt wurde vorübergehend ausgeblendet' else 'Die Sichtbarkeit deines Inhalts wurde eingeschränkt' end,
-      btrim(p_public_explanation),'Entscheidung ansehen','/safety-center',
-      jsonb_build_object('source','human_moderation','action',p_action,'decision_event_id',v_decision_event_id));
-  end if;
-
+  -- Existing safety_decision_notice_trigger creates the author notice transactionally.
   return jsonb_build_object(
     'ok', true,
     'case_id', p_case_id,
@@ -1182,9 +1175,7 @@ begin
     )
   ) returning id into v_decision_event_id;
 
-  insert into public.safety_user_notices(user_id,case_id,notice_type,title,body,action_label,action_path,metadata)
-  values(v_appeal.appellant_user_id,v_case.id,'information','Dein Einspruch wurde geprüft',btrim(p_reviewer_note),'Entscheidung ansehen','/safety-center',jsonb_build_object('source','appeal_human','appeal_id',p_appeal_id,'outcome',p_outcome,'decision_event_id',v_decision_event_id));
-
+  -- Existing safety_appeal_notice_trigger delivers the outcome once.
   return jsonb_build_object(
     'ok', true,
     'appeal_id', p_appeal_id,
@@ -1226,7 +1217,7 @@ begin
  when 'review' then return exists(select 1 from public.reviews r where r.id=p_entity_id and not public.users_are_blocked_v1(auth.uid(),r.user_id) and public.safety_content_is_readable_v1('review',r.id));
  when 'social_comment' then return exists(select 1 from public.social_comments c where c.id=p_entity_id and c.status='published' and not public.users_are_blocked_v1(auth.uid(),c.user_id) and public.social_post_is_visible_v1(c.post_id) and c.id=any(public.safety_visible_entity_ids_v1('social_comment',array[c.id])));
  when 'review_comment' then return exists(select 1 from public.review_comments c join public.reviews r on r.id=c.review_id where c.id=p_entity_id and not public.users_are_blocked_v1(auth.uid(),c.user_id) and public.safety_content_is_readable_v1('review',r.id) and c.id=any(public.safety_visible_entity_ids_v1('review_comment',array[c.id])));
- when 'profile' then return exists(select 1 from public.profiles p where p.id=p_entity_id and (p.id=auth.uid() or not p.is_private) and not public.users_are_blocked_v1(auth.uid(),p.id));
+ when 'profile' then return exists(select 1 from public.profiles p where p.id=p_entity_id and (p.id=auth.uid() or not p.is_private) and not public.users_are_blocked_v1(auth.uid(),p.id) and p.id=any(public.safety_visible_entity_ids_v1('profile',array[p.id])));
  when 'spot' then return exists(select 1 from public.spots p where p.id=p_entity_id and p.status='approved');
  else return false;
  end case;
@@ -1698,4 +1689,51 @@ end;$$;
 revoke all on function public.safety_refresh_moment_registry_media_v2() from public,anon,authenticated,service_role;
 create trigger trg_safety_registry_moment_media_v2 after insert or update or delete on public.social_post_media
  for each row execute function public.safety_refresh_moment_registry_media_v2();
+notify pgrst, 'reload schema';
+
+CREATE OR REPLACE FUNCTION "public"."get_social_comments_v1"("p_post_id" "uuid", "p_limit" integer DEFAULT 50) RETURNS TABLE("comment_id" "uuid", "post_id" "uuid", "user_id" "uuid", "display_name" "text", "username" "text", "avatar_url" "text", "body" "text", "created_at" timestamp with time zone)
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+declare
+  v_user_id uuid := auth.uid();
+  v_limit integer := greatest(1, least(coalesce(p_limit, 50), 100));
+begin
+  if v_user_id is null then
+    raise exception 'not_authenticated' using errcode = '28000';
+  end if;
+
+  return query
+  select
+    c.id as comment_id,
+    c.post_id,
+    c.user_id,
+
+    case when pr.id=any(public.safety_visible_entity_ids_v1('profile',array[pr.id])) then coalesce(
+      nullif(to_jsonb(pr)->>'display_name', ''),
+      nullif(to_jsonb(pr)->>'first_name', ''),
+      nullif(to_jsonb(pr)->>'username', ''),
+      'User'
+    ) else 'Mitglied' end as display_name,
+    case when pr.id=any(public.safety_visible_entity_ids_v1('profile',array[pr.id])) then nullif(to_jsonb(pr)->>'username','') else null::text end as username,
+    case when pr.id=any(public.safety_visible_entity_ids_v1('profile',array[pr.id])) then nullif(to_jsonb(pr)->>'avatar_url','') else null::text end as avatar_url,
+
+    c.body,
+    c.created_at
+  from public.social_comments c
+  left join public.profiles pr on pr.id = c.user_id
+  where c.post_id = p_post_id
+    and c.status = 'published'
+    and public.social_post_is_visible_v1(p_post_id)
+    and not public.users_are_blocked_v1(auth.uid(),c.user_id)
+    and c.id=any(public.safety_visible_entity_ids_v1('social_comment',array[c.id]))
+  order by c.created_at asc
+  limit v_limit;
+end;
+$$;
+
+create policy social_comments_safety_visibility_v2 on public.social_comments as restrictive for select to anon,authenticated
+ using(public.safety_is_admin_v1() or (id=any(public.safety_visible_entity_ids_v1('social_comment',array[id])) and post_id=any(public.safety_visible_social_post_ids_v1(array[post_id]))));
+create policy review_comments_safety_visibility_v2 on public.review_comments as restrictive for select to anon,authenticated
+ using(public.safety_is_admin_v1() or (id=any(public.safety_visible_entity_ids_v1('review_comment',array[id])) and public.safety_content_is_readable_v1('review',review_id)));
 notify pgrst, 'reload schema';

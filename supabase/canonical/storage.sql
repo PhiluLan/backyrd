@@ -188,3 +188,9 @@ drop policy if exists spot_bulk_images_admin_insert on storage.objects;
 create policy spot_bulk_images_admin_insert on storage.objects for insert to authenticated
 with check (bucket_id='spot-photos' and owner=auth.uid() and public.is_admin_v1(auth.uid())
  and name ~ ('^(bulk-placeholders|bulk-images)/'||auth.uid()::text||'/[0-9a-f-]{36}\.(jpg|png|webp)$'));
+
+-- Human moderators inspect hidden UGC using short-lived signed URLs.
+-- This SELECT policy grants neither uploads, mutations nor anonymous access.
+drop policy if exists safety_admin_media_inspection_v2 on storage.objects;
+create policy safety_admin_media_inspection_v2 on storage.objects for select to authenticated
+using (bucket_id in ('review-photos','profile-photos','social-post-media') and public.safety_is_admin_v1());

@@ -33,7 +33,7 @@ test('Nicht verfügbare geschützte Bildbelege blockieren eine Moderationsentsch
  const writes=await setup(page,true);
  await page.route('**/storage/v1/object/sign/review-photos/**',r=>r.fulfill({status:403,json:{message:'denied'}}));
  await page.goto(`/safety-integrity/${caseId}`);
- await expect(page.getByRole('alert')).toContainText('Bildbelege konnten nicht vollständig geladen werden');
+ await expect(page.getByRole('alert').filter({hasText:'Bildbelege konnten nicht vollständig geladen werden'})).toBeVisible();
  await page.getByRole('button',{name:'Entfernen',exact:false}).click();
  await page.getByLabel('Grund der Maßnahme',{exact:true}).selectOption('harassment');
  await page.getByPlaceholder('Begründe die Entscheidung für die betroffene Person (mindestens 10 Zeichen) …').fill('Der Text ist synthetisch, die Bilder sind noch nicht prüfbar.');

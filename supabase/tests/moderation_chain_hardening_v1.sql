@@ -23,6 +23,26 @@ select set_config('request.jwt.claim.sub','a5050000-0000-4000-8000-000000000002'
 select set_config('test.mod_item',(select id::text from public.safety_content_items where entity_type='review' and entity_id='a5050000-0000-4000-8000-000000000020'),true);
 select set_config('test.mod_mirror',(select id::text from public.social_posts where review_id='a5050000-0000-4000-8000-000000000020' limit 1),true);
 select pg_temp.mod_assert(nullif(current_setting('test.mod_mirror'),'') is not null,'canonical mirror missing');
+insert into public.social_comments(id,post_id,user_id,body) values('a5050000-0000-4000-8000-000000000080',current_setting('test.mod_mirror')::uuid,'a5050000-0000-4000-8000-000000000002','Synthetic comment');
+insert into public.review_comments(id,review_id,user_id,text) values('a5050000-0000-4000-8000-000000000081','a5050000-0000-4000-8000-000000000020','a5050000-0000-4000-8000-000000000002','Synthetic review comment');
+set local role authenticated;
+select set_config('request.jwt.claim.sub','a5050000-0000-4000-8000-000000000003',true);
+select pg_temp.mod_assert(exists(select 1 from public.get_social_comments_v1(current_setting('test.mod_mirror')::uuid) where comment_id='a5050000-0000-4000-8000-000000000080'),'visible comment not readable');
+reset role;
+update public.safety_content_items set lifecycle_status='hidden' where entity_type in ('social_comment','review_comment') and entity_id in ('a5050000-0000-4000-8000-000000000080','a5050000-0000-4000-8000-000000000081');
+set local role authenticated;
+select pg_temp.mod_assert(not exists(select 1 from public.get_social_comments_v1(current_setting('test.mod_mirror')::uuid) where comment_id='a5050000-0000-4000-8000-000000000080'),'definer comments leaks moderated comment');
+select pg_temp.mod_assert(not exists(select 1 from public.review_comments where id='a5050000-0000-4000-8000-000000000081'),'raw review comments leaks moderated comment');
+reset role;
+update public.safety_content_items set lifecycle_status='live' where entity_type in ('social_comment','review_comment') and entity_id in ('a5050000-0000-4000-8000-000000000080','a5050000-0000-4000-8000-000000000081');
+-- Metadata-only Storage fixture; no real object or signed URL is created.
+insert into storage.objects(bucket_id,name,owner) values('social-post-media','a5050000-0000-4000-8000-000000000002/moderation-hidden.jpg','a5050000-0000-4000-8000-000000000002');
+set local role authenticated;
+select pg_temp.mod_assert(not exists(select 1 from storage.objects where bucket_id='social-post-media' and name='a5050000-0000-4000-8000-000000000002/moderation-hidden.jpg'),'ordinary user can read unrelated private media');
+select set_config('request.jwt.claim.sub','a5050000-0000-4000-8000-000000000001',true);
+select pg_temp.mod_assert(exists(select 1 from storage.objects where bucket_id='social-post-media' and name='a5050000-0000-4000-8000-000000000002/moderation-hidden.jpg'),'Admin cannot inspect private media evidence');
+reset role;
+select set_config('request.jwt.claim.sub','',true);
 set local role anon;
 select pg_temp.mod_assert(exists(select 1 from public.reviews where id='a5050000-0000-4000-8000-000000000020'),'visible review denied');
 select pg_temp.mod_assert(public.backyrd_web_spot_detail_v1('a5050000-0000-4000-8000-000000000010')->'reviews' @> '[{"id":"a5050000-0000-4000-8000-000000000020"}]','Public Web positive fixture is not eligible');
@@ -32,6 +52,7 @@ do $$begin
 end$$;
 reset role;
 update public.safety_content_items set lifecycle_status='hidden' where id=current_setting('test.mod_item')::uuid;
+select set_config('request.jwt.claim.sub','',true);
 set local role anon;
 select pg_temp.mod_assert(not exists(select 1 from public.reviews where id='a5050000-0000-4000-8000-000000000020'),'hidden review leaks through direct REST');
 select pg_temp.mod_assert(not exists(select 1 from public.review_photos where review_id='a5050000-0000-4000-8000-000000000020'),'hidden Review photo metadata leaks');
@@ -45,6 +66,7 @@ select set_config('request.jwt.claim.sub','a5050000-0000-4000-8000-000000000002'
 select pg_temp.mod_assert(not exists(select 1 from public.reviews where id='a5050000-0000-4000-8000-000000000020'),'author bypasses public moderation');
 select pg_temp.mod_assert(not exists(select 1 from public.admin_user_overview_v1),'ordinary user can read Admin user overview');
 select pg_temp.mod_assert(not exists(select 1 from public.social_posts where id=current_setting('test.mod_mirror')::uuid),'mirror bypasses parent moderation');
+select pg_temp.mod_assert(not exists(select 1 from public.get_social_comments_v1(current_setting('test.mod_mirror')::uuid)),'comments RPC exposes hidden parent');
 do $$begin
  begin perform public.safety_admin_decide_user_content_v2(current_setting('test.mod_case',true)::uuid,'hash','remove');raise exception 'ordinary user moderated';exception when insufficient_privilege then null;end;
  begin perform public.safety_admin_decide_user_content_v1('a5050000-0000-4000-8000-000000000040','remove');raise exception 'legacy client bypasses snapshot';exception when insufficient_privilege then null;end;
@@ -110,7 +132,7 @@ select set_config('request.jwt.claim.sub','a5050000-0000-4000-8000-000000000001'
 select public.safety_admin_decide_user_content_v2(current_setting('test.mod_case')::uuid,current_setting('test.mod_hash'),'remove',p_category=>'other',p_public_explanation=>'Dieser synthetische Inhalt wird überprüft.',p_internal_explanation=>'PRIVATE MODERATION NOTE');
 select pg_temp.mod_assert((public.safety_admin_decide_user_content_v2(current_setting('test.mod_case')::uuid,current_setting('test.mod_hash'),'remove',p_category=>'other',p_public_explanation=>'Dieser synthetische Inhalt wird überprüft.',p_internal_explanation=>'PRIVATE MODERATION NOTE')->>'already_decided')::boolean,'human retry is not idempotent');
 reset role;
-select pg_temp.mod_assert(exists(select 1 from public.safety_user_notices where case_id=current_setting('test.mod_case')::uuid and action_path='/safety-center' and body not like '%PRIVATE MODERATION NOTE%'),'no safe author notice / appeal entry point');
+select pg_temp.mod_assert(exists(select 1 from public.safety_user_notices where case_id=current_setting('test.mod_case')::uuid and notice_type='moderation_decision' and action_path='/safety-center' and body not like '%PRIVATE MODERATION NOTE%'),'no safe author notice / appeal entry point');
 set local role service_role;
 do $$declare r jsonb;begin
  r:=public.safety_record_automated_evaluation_v2(current_setting('test.mod_case')::uuid,current_setting('test.mod_hash'),
@@ -149,6 +171,7 @@ select set_config('request.jwt.claim.sub','a5050000-0000-4000-8000-000000000001'
 select public.safety_admin_decide_appeal_v2(current_setting('test.mod_appeal')::uuid,current_setting('test.mod_hash'),'overturned','Die synthetische Aussage ist nach erneuter Prüfung zulässig.','allow');
 reset role;
 select pg_temp.mod_assert((select lifecycle_status='live' from public.safety_content_items where id=current_setting('test.mod_item')::uuid),'human appeal did not restore the source');
+select set_config('request.jwt.claim.sub','',true);
 set local role anon;
 select pg_temp.mod_assert(exists(select 1 from public.reviews where id='a5050000-0000-4000-8000-000000000020'),'restored review still hidden');
 reset role;
